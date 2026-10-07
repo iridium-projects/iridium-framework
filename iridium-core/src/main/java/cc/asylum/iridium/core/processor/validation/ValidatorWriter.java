@@ -54,6 +54,7 @@ public final class ValidatorWriter {
     if (fields.isEmpty()) {
       return false;
     }
+
     SourceWriter.writeJava(filer, pkg, name, generated -> generate(generated, type, fields), type);
     return true;
   }

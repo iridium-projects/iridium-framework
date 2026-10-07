@@ -29,6 +29,7 @@ include("iridium-log")
 include("iridium-web")
 include("iridium-codegen")
 include("iridium-config")
+include("iridium-event")
 
 gradle.beforeProject {
     group = "cc.asylum"

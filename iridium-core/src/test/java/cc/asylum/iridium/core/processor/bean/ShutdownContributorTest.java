@@ -38,13 +38,15 @@ final class ShutdownContributorTest {
     final ExecutableElement blank = method("", owner, 0);
     final ExecutableElement unclaimed = method("stop", missing, 1);
     final ExecutableElement orphan = method("halt", stray, 2);
-    when(round.getElementsAnnotatedWith(OnShutdown.class)).thenAnswer(invocation -> Set.<Element>of(close, blank, unclaimed, orphan));
+    when(round.getElementsAnnotatedWith(OnShutdown.class)).thenAnswer(_ -> Set.<Element>of(close, blank, unclaimed, orphan));
+
     final Processing processing = new Processing(
       mock(javax.lang.model.util.Types.class),
       mock(javax.lang.model.util.Elements.class),
       messager,
       mock(javax.annotation.processing.Filer.class),
       round);
+
     final BeanRegistration registration = new BeanRegistration(processing, Registrar.of("Reg", Runnable.class, BeanPool.class, "pool"));
     registration.claim(owner, "owner");
 
@@ -55,30 +57,34 @@ final class ShutdownContributorTest {
 
   private static TypeElement owner(final String simple, final String qualified, final boolean registered) {
     final TypeElement type = mock(TypeElement.class);
-    when(type.getKind()).thenAnswer(invocation -> ElementKind.CLASS);
-    when(type.getSimpleName()).thenAnswer(invocation -> Mirrors.name(simple));
-    when(type.getQualifiedName()).thenAnswer(invocation -> Mirrors.name(qualified));
-    when(type.asType()).thenAnswer(invocation -> Mirrors.declared(qualified));
+    when(type.getKind()).thenAnswer(_ -> ElementKind.CLASS);
+    when(type.getSimpleName()).thenAnswer(_ -> Mirrors.name(simple));
+    when(type.getQualifiedName()).thenAnswer(_ -> Mirrors.name(qualified));
+    when(type.asType()).thenAnswer(_ -> Mirrors.declared(qualified));
+
     if (!registered) {
-      when(type.getAnnotationMirrors()).thenAnswer(invocation -> List.of());
+      when(type.getAnnotationMirrors()).thenAnswer(_ -> List.of());
       return type;
     }
+
     final AnnotationMirror mirror = mock(AnnotationMirror.class);
     final DeclaredType annotationType = mock(DeclaredType.class);
     final TypeElement annotation = mock(TypeElement.class);
-    when(annotation.getAnnotation(Register.class)).thenAnswer(invocation -> register());
-    when(annotationType.asElement()).thenAnswer(invocation -> annotation);
-    when(mirror.getAnnotationType()).thenAnswer(invocation -> annotationType);
-    when(type.getAnnotationMirrors()).thenAnswer(invocation -> List.of(mirror));
+    when(annotation.getAnnotation(Register.class)).thenAnswer(_ -> register());
+    when(annotationType.asElement()).thenAnswer(_ -> annotation);
+    when(mirror.getAnnotationType()).thenAnswer(_ -> annotationType);
+    when(type.getAnnotationMirrors()).thenAnswer(_ -> List.of(mirror));
+
     return type;
   }
 
   private static ExecutableElement method(final String name, final TypeElement owner, final int priority) {
     final ExecutableElement method = mock(ExecutableElement.class);
-    when(method.getKind()).thenAnswer(invocation -> ElementKind.METHOD);
-    when(method.getSimpleName()).thenAnswer(invocation -> Mirrors.name(name));
-    when(method.getEnclosingElement()).thenAnswer(invocation -> owner);
-    when(method.getAnnotation(OnShutdown.class)).thenAnswer(invocation -> shutdown(priority));
+    when(method.getKind()).thenAnswer(_ -> ElementKind.METHOD);
+    when(method.getSimpleName()).thenAnswer(_ -> Mirrors.name(name));
+    when(method.getEnclosingElement()).thenAnswer(_ -> owner);
+    when(method.getAnnotation(OnShutdown.class)).thenAnswer(_ -> shutdown(priority));
+
     return method;
   }
 

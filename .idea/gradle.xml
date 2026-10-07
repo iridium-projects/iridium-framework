@@ -30,6 +30,7 @@
             <option value="$PROJECT_DIR$/iridium-codegen" />
             <option value="$PROJECT_DIR$/iridium-config" />
             <option value="$PROJECT_DIR$/iridium-core" />
+            <option value="$PROJECT_DIR$/iridium-event" />
             <option value="$PROJECT_DIR$/iridium-log" />
             <option value="$PROJECT_DIR$/iridium-web" />
           </set>
