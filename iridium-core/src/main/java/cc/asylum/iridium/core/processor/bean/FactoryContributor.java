@@ -11,7 +11,7 @@ import cc.asylum.iridium.core.bean.Bean;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
 
-@Service(order = 10)
+@Service(before = BeanContributor.class)
 public final class FactoryContributor implements BeanContributor {
 
   @Override

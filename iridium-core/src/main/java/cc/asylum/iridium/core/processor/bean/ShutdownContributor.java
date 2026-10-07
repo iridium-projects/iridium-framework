@@ -16,7 +16,7 @@ import cc.asylum.iridium.core.hook.ShutdownHook;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
 
-@Service(order = 20)
+@Service
 public final class ShutdownContributor implements BeanContributor {
 
   @Override

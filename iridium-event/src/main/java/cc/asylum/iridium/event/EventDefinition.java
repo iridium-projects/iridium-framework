@@ -10,8 +10,9 @@ public interface EventDefinition<E> {
 
   default void dispatch(final E event) {
     final EventHandler<E>[] handlers = handlers();
-    for (int i = 0; i < handlers.length; i++) {
-      handlers[i].run(event);
+
+    for (final EventHandler<E> handler : handlers) {
+      handler.run(event);
     }
   }
 }

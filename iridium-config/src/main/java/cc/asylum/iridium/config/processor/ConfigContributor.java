@@ -11,7 +11,7 @@ import javax.lang.model.element.TypeElement;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
-@Service(order = -10)
+@Service(before = BeanContributor.class)
 public final class ConfigContributor implements BeanContributor {
 
   @Override

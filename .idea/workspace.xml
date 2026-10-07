@@ -4,14 +4,22 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="c6c72bde-a15e-4ec0-943d-025b5dad4472" name="Changes" comment="fix: wired html escaping correctly">
-      <change afterPath="$PROJECT_DIR$/iridium-event/src/main/java/cc/asylum/iridium/event/Event.java" afterDir="false" />
+    <list default="true" id="c6c72bde-a15e-4ec0-943d-025b5dad4472" name="Changes" comment="fix: implemented basic event system implementation">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.project" beforeDir="false" afterPath="$PROJECT_DIR$/.project" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/gradle/libs.versions.toml" beforeDir="false" afterPath="$PROJECT_DIR$/gradle/libs.versions.toml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/processor/validation/ValidatorWriter.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/processor/validation/ValidatorWriter.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-core/src/test/java/cc/asylum/iridium/core/processor/bean/ShutdownContributorTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-core/src/test/java/cc/asylum/iridium/core/processor/bean/ShutdownContributorTest.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/settings.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/settings.gradle.kts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-codegen/src/main/java/cc/asylum/iridium/codegen/Service.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-codegen/src/main/java/cc/asylum/iridium/codegen/Service.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-codegen/src/test/java/cc/asylum/iridium/codegen/AnnotationsTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-codegen/src/test/java/cc/asylum/iridium/codegen/AnnotationsTest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-codegen/src/test/java/cc/asylum/iridium/codegen/ServiceProcessorTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-codegen/src/test/java/cc/asylum/iridium/codegen/ServiceProcessorTest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-config/src/main/java/cc/asylum/iridium/config/processor/ConfigContributor.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-config/src/main/java/cc/asylum/iridium/config/processor/ConfigContributor.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/processor/bean/BeanProcessor.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/processor/bean/BeanProcessor.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/processor/bean/FactoryContributor.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/processor/bean/FactoryContributor.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/processor/bean/ShutdownContributor.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/processor/bean/ShutdownContributor.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-event/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-event/build.gradle.kts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-event/src/main/java/cc/asylum/iridium/event/EventBus.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-event/src/main/java/cc/asylum/iridium/event/EventBus.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-event/src/main/java/cc/asylum/iridium/event/EventDefinition.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-event/src/main/java/cc/asylum/iridium/event/EventDefinition.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-event/src/main/java/cc/asylum/iridium/event/processor/EventContributor.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-event/src/main/java/cc/asylum/iridium/event/processor/EventContributor.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-event/src/main/java/cc/asylum/iridium/event/worker/EventDelivery.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-event/src/main/java/cc/asylum/iridium/event/worker/EventDelivery.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-event/src/main/java/cc/asylum/iridium/event/worker/EventWorker.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-event/src/main/java/cc/asylum/iridium/event/worker/EventWorker.java" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -243,6 +251,7 @@
     <MESSAGE value="refactor: moved dependency decleration and versioning to version catalogue" />
     <MESSAGE value="feat: made http server plugable" />
     <MESSAGE value="fix: wired html escaping correctly" />
-    <option name="LAST_COMMIT_MESSAGE" value="fix: wired html escaping correctly" />
+    <MESSAGE value="fix: implemented basic event system implementation" />
+    <option name="LAST_COMMIT_MESSAGE" value="fix: implemented basic event system implementation" />
   </component>
 </project>

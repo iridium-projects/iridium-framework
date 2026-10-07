@@ -7,11 +7,14 @@ import java.util.concurrent.locks.LockSupport;
 public final class EventWorker implements Runnable {
 
   private final EventBus eventBus;
+  private final int index;
+  private final EventDelivery<?> delivery = new EventDelivery<>();
   private volatile boolean running = true;
   private Thread thread;
 
-  public EventWorker(final EventBus eventBus) {
+  public EventWorker(final EventBus eventBus, final int index) {
     this.eventBus = eventBus;
+    this.index = index;
   }
 
   public void bind(final Thread thread) {
@@ -38,30 +41,28 @@ public final class EventWorker implements Runnable {
   @Override
   public void run() {
     while (running) {
-      final EventDelivery<?> delivery = eventBus.poll();
-      if (delivery != null) {
+      if (eventBus.poll(index, delivery)) {
         dispatch(delivery);
         continue;
       }
 
-      eventBus.arrived();
-      final EventDelivery<?> raced = eventBus.poll();
-      if (raced != null || !running) {
-        eventBus.left();
-        if (raced != null) {
-          dispatch(raced);
+      eventBus.arrived(index);
+      if (eventBus.poll(index, delivery) || !running) {
+        eventBus.left(index);
+        if (delivery.pending()) {
+          dispatch(delivery);
         }
         continue;
       }
 
       LockSupport.park();
-      eventBus.left();
+      eventBus.left(index);
     }
   }
 
-  private void dispatch(final EventDelivery<?> delivery) {
+  private void dispatch(final EventDelivery<?> published) {
     try {
-      delivery.dispatch();
+      published.dispatch();
     } catch (final RuntimeException ignored) {
     }
   }

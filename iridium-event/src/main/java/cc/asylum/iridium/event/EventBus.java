@@ -3,38 +3,41 @@ package cc.asylum.iridium.event;
 import cc.asylum.iridium.config.Value;
 import cc.asylum.iridium.core.component.Component;
 import cc.asylum.iridium.core.hook.OnShutdown;
+import cc.asylum.iridium.core.result.Err;
+import cc.asylum.iridium.core.result.Ok;
 import cc.asylum.iridium.core.result.Result;
 import cc.asylum.iridium.core.result.Unit;
 import cc.asylum.iridium.event.exception.QueueOverflowException;
 import cc.asylum.iridium.event.exception.UnknownEventException;
 import cc.asylum.iridium.event.worker.EventDelivery;
 import cc.asylum.iridium.event.worker.EventWorker;
-import cc.asylum.iridium.core.result.Err;
-import cc.asylum.iridium.core.result.Ok;
-import org.jctools.queues.MpmcArrayQueue;
 
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.IdentityHashMap;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 @Component
 public final class EventBus {
 
+  private static final int LANES = 4;
   private static final Result<Unit, QueueOverflowException> PUBLISHED = new Ok<>(Unit.INSTANCE);
   private static final Result<Unit, QueueOverflowException> FULL = new Err<>(new QueueOverflowException());
   private static final Result<Unit, Exception> NULL_EVENT = new Err<>(new NullPointerException("event"));
   private static final Result<Unit, Exception> UNKNOWN = new Err<>(new UnknownEventException(Object.class));
 
-  private final MpmcArrayQueue<EventDelivery<?>> queue;
+  private final EventLane[] lanes = new EventLane[LANES];
   private final EventWorker[] workers;
-  private final AtomicInteger parked = new AtomicInteger();
+  private final int[] parked = new int[LANES];
+  private final AtomicInteger lane = new AtomicInteger();
   private final Map<Class<?>, EventDefinition<?>> definitions = new IdentityHashMap<>();
   private volatile boolean running = true;
 
   public EventBus(
       final @Value("${iridium.event.queueSlots:4096}") int queueSlots,
       final @Value("${iridium.event.workers:0}") int workers) {
-    this.queue = new MpmcArrayQueue<>(queueSlots);
+    for (int i = 0; i < LANES; i++) {
+      lanes[i] = new EventLane(queueSlots);
+    }
     this.workers = start(workers < 1 ? Runtime.getRuntime().availableProcessors() : workers);
   }
 
@@ -61,23 +64,27 @@ public final class EventBus {
 
   @SuppressWarnings({ "unchecked", "rawtypes" })
   private Result offer(final EventDefinition<?> definition, final Object event) {
-    if (!running || !queue.offer(new EventDelivery<>((EventDefinition<Object>) definition, event))) {
+    final int index = laneIndex();
+    if (!running || !lanes[index].offer(definition, event)) {
       return FULL;
     }
-    signal();
+
+    if (parked[index] != 0) {
+      workers[index].wake();
+    }
     return PUBLISHED;
   }
 
-  public EventDelivery<?> poll() {
-    return queue.poll();
+  public boolean poll(final int worker, final EventDelivery<?> delivery) {
+    return lanes[worker & (LANES - 1)].poll(delivery);
   }
 
-  public void arrived() {
-    parked.incrementAndGet();
+  public void arrived(final int worker) {
+    parked[worker & (LANES - 1)] = 1;
   }
 
-  public void left() {
-    parked.decrementAndGet();
+  public void left(final int worker) {
+    parked[worker & (LANES - 1)] = 0;
   }
 
   @OnShutdown
@@ -91,31 +98,34 @@ public final class EventBus {
       worker.join();
     }
 
-    EventDelivery<?> left;
-    while ((left = queue.poll()) != null) {
-      left.dispatch();
-    }
+    final EventDelivery<?> left = new EventDelivery<>();
+    boolean drained;
+    do {
+      drained = false;
+      for (int i = 0; i < workers.length; i++) {
+        while (poll(i, left)) {
+          left.dispatch();
+          drained = true;
+        }
+      }
+    } while (drained);
   }
 
-  private void signal() {
-    if (parked.get() == 0) {
-      return;
+  private int laneIndex() {
+    final Integer owned = Lane.local(this);
+    if (owned != null) {
+      return owned;
     }
 
-    for (final EventWorker worker : workers) {
-      if (parked.get() == 0) {
-        return;
-      }
-
-      worker.wake();
-    }
+    final int claimed = lane.getAndIncrement() & (LANES - 1);
+    Lane.bind(this, claimed);
+    return claimed;
   }
 
   private EventWorker[] start(final int count) {
     final EventWorker[] started = new EventWorker[count];
-
     for (int i = 0; i < count; i++) {
-      final EventWorker worker = new EventWorker(this);
+      final EventWorker worker = new EventWorker(this, i);
       final Thread thread = new Thread(worker, "iridium-event-" + i);
       thread.setDaemon(true);
       worker.bind(thread);
@@ -124,5 +134,20 @@ public final class EventBus {
     }
 
     return started;
+  }
+
+  private static final class Lane extends ThreadLocal<Integer> {
+
+    private static final Lane INDEX = new Lane();
+    private static final ThreadLocal<EventBus> OWNER = new ThreadLocal<>();
+
+    static Integer local(final EventBus bus) {
+      return OWNER.get() == bus ? INDEX.get() : null;
+    }
+
+    static void bind(final EventBus bus, final int lane) {
+      OWNER.set(bus);
+      INDEX.set(lane);
+    }
   }
 }

@@ -22,7 +22,8 @@ final class AnnotationsTest {
   @Test
   void serviceDefaults() throws Exception {
     assertEquals(0, ((Class<?>[]) Service.class.getMethod("value").getDefaultValue()).length);
-    assertEquals(0, Service.class.getMethod("order").getDefaultValue());
+    assertEquals(0, ((Class<?>[]) Service.class.getMethod("before").getDefaultValue()).length);
+    assertEquals(0, ((Class<?>[]) Service.class.getMethod("after").getDefaultValue()).length);
     assertEquals(false, Service.class.getMethod("isolating").getDefaultValue());
   }
 

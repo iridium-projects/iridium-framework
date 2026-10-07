@@ -12,6 +12,7 @@ shadow = "9.4.0"
 foojay = "1.0.0"
 archunit = "1.5.1"
 jctools = "4.0.7"
+jmh = "1.37"
 
 [libraries]
 lombok = { module = "org.projectlombok:lombok", version.ref = "lombok" }
@@ -27,6 +28,8 @@ iridium-hot-reloading = { module = "cc.asylum:iridium-hot-reloading", version.re
 shadow = { module = "com.gradleup.shadow:shadow-gradle-plugin", version.ref = "shadow" }
 archunit-junit5 = { module = "com.tngtech.archunit:archunit-junit5", version.ref = "archunit" }
 jctools = { module = "org.jctools:jctools-core", version.ref = "jctools"}
+jmh-core = { module = "org.openjdk.jmh:jmh-core", version.ref = "jmh" }
+jmh-generator = { module = "org.openjdk.jmh:jmh-generator-annprocess", version.ref = "jmh" }
 
 [plugins]
 foojay = { id = "org.gradle.toolchains.foojay-resolver-convention", version.ref = "foojay" }

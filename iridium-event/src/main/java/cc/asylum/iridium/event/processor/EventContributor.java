@@ -32,7 +32,7 @@ import java.util.List;
 import java.util.Map;
 
 @Internal
-@Service(order = 15)
+@Service
 public final class EventContributor implements BeanContributor {
 
   @Override
@@ -51,11 +51,6 @@ public final class EventContributor implements BeanContributor {
     if (byType.isEmpty()) {
       return;
     }
-    
-    if (!registration.claimed("eventBus")) {
-      registration.error(byType.values().iterator().next().getFirst(), "no bean registered for 'eventBus'");
-      return;
-    }
 
     int id = 0;
     for (final Map.Entry<TypeMirror, List<ExecutableElement>> entry : byType.entrySet()) {
@@ -63,6 +58,8 @@ public final class EventContributor implements BeanContributor {
       final List<ExecutableElement> handlers = entry.getValue();
       final String nested = nestedName(registration, type);
       final TypeRef eventType = Types.of(type);
+      final TypeRef handlerArray = TypeRef.parameterized(EventHandler.class, eventType).array();
+      final Expr[] handlerExprs = handlerExprs(registration, eventType, handlers);
       final int assigned = id++;
 
       registration.nest(types -> types.nest(nested, definition -> {
@@ -71,7 +68,10 @@ public final class EventContributor implements BeanContributor {
         definition.constructor(constructor -> {
           constructor.parameter(BeanPool.class, "pool");
           constructor.body(body -> {
-            body.assign(Expr.this_().field("handlers"), Expr.newArray(Types.of(EventHandler.class), handlerExprs(registration, handlers)));
+            body.assign(
+                Expr.this_().field("handlers"),
+                Expr.newArray(Types.of(EventHandler.class), handlerExprs)
+                    .cast(handlerArray));
           });
         });
 
@@ -91,9 +91,10 @@ public final class EventContributor implements BeanContributor {
         });
 
       }));
+
       registration.registrar.line(
           registration.pool().invoke("get", Exprs.classLit(EventBus.class))
-              .invoke("register", Expr.new_(TypeRef.of(nested), new Expr[] {registration.pool()})));
+              .invoke("register", Expr.new_(TypeRef.of(nested), registration.pool())));
     }
   }
 
@@ -149,21 +150,22 @@ public final class EventContributor implements BeanContributor {
         return existing;
       }
     }
+
     keys.put(type, type);
     return type;
   }
 
-  private static Expr[] handlerExprs(final BeanRegistration registration, final List<ExecutableElement> handlers) {
+  private static Expr[] handlerExprs(final BeanRegistration registration, final TypeRef eventType, final List<ExecutableElement> handlers) {
     final Expr[] exprs = new Expr[handlers.size()];
     for (int i = 0; i < handlers.size(); i++) {
       final ExecutableElement method = handlers.get(i);
       final TypeElement owner = (TypeElement) method.getEnclosingElement();
-      final VariableElement parameter = method.getParameters().getFirst();
+      final String name = method.getParameters().getFirst().getSimpleName().toString();
 
-      exprs[i] = Exprs.lambda(parameter.getSimpleName().toString(), Exprs.invoke(
+      exprs[i] = Exprs.lambda(name, Exprs.invoke(
           registration.pool().invoke("get", Exprs.classLit(owner)),
           method.getSimpleName().toString(),
-          List.of(Exprs.name(parameter.getSimpleName().toString()))));
+          List.of(Exprs.name(name).cast(eventType))));
     }
     return exprs;
   }

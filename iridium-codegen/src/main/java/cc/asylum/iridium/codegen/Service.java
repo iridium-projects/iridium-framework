@@ -11,7 +11,9 @@ public @interface Service {
 
   Class<?>[] value() default {};
 
-  int order() default 0;
+  Class<?>[] before() default {};
+
+  Class<?>[] after() default {};
 
   boolean isolating() default false;
 }

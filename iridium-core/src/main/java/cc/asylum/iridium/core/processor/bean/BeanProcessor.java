@@ -19,9 +19,11 @@ import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.TypeElement;
 import java.util.ArrayList;
-import java.util.Comparator;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.ServiceLoader;
 import java.util.Set;
 
@@ -40,9 +42,9 @@ public final class BeanProcessor extends Processor {
     final BeanRegistration registration = new BeanRegistration(processing, registrar);
 
     final List<BeanContributor> contributors = contributors();
-    contributors.stream().filter(contributor -> order(contributor) < 0).forEach(contributor -> contributor.contribute(registration));
+    contributors.stream().filter(BeanProcessor::beforeComponents).forEach(contributor -> contributor.contribute(registration));
     registerAnnotated(registration);
-    contributors.stream().filter(contributor -> order(contributor) >= 0).forEach(contributor -> contributor.contribute(registration));
+    contributors.stream().filter(contributor -> !beforeComponents(contributor)).forEach(contributor -> contributor.contribute(registration));
 
     if (registrar.empty()) {
       return;
@@ -90,11 +92,67 @@ public final class BeanProcessor extends Processor {
   }
 
   private static List<BeanContributor> contributors() {
-    return ServiceLoader.load(BeanContributor.class, BeanContributor.class.getClassLoader()).stream().map(ServiceLoader.Provider::get).sorted(Comparator.comparingInt(BeanProcessor::order)).toList();
+    final List<BeanContributor> loaded = ServiceLoader.load(BeanContributor.class, BeanContributor.class.getClassLoader())
+        .stream()
+        .map(ServiceLoader.Provider::get)
+        .toList();
+    return sort(loaded);
   }
 
-  private static int order(final BeanContributor contributor) {
+  private static boolean beforeComponents(final BeanContributor contributor) {
+    return edges(contributor).contains(BeanContributor.class);
+  }
+
+  private static List<BeanContributor> sort(final List<BeanContributor> contributors) {
+    final Map<BeanContributor, Set<BeanContributor>> deps = new IdentityHashMap<>();
+    for (final BeanContributor contributor : contributors) {
+      deps.put(contributor, dependencies(contributor, contributors));
+    }
+
+    final List<BeanContributor> ordered = new ArrayList<>();
+    final Set<BeanContributor> placed = Collections.newSetFromMap(new IdentityHashMap<>());
+    while (placed.size() < contributors.size()) {
+      boolean progressed = false;
+      for (final BeanContributor contributor : contributors) {
+        if (placed.contains(contributor) || !placed.containsAll(deps.get(contributor))) {
+          continue;
+        }
+
+        ordered.add(contributor);
+        placed.add(contributor);
+        progressed = true;
+      }
+
+      if (!progressed) {
+        contributors.stream().filter(contributor -> !placed.contains(contributor)).forEach(ordered::add);
+        break;
+      }
+    }
+    return ordered;
+  }
+
+  private static Set<BeanContributor> dependencies(final BeanContributor contributor, final List<BeanContributor> contributors) {
+    final Set<Class<?>> required = edges(contributor);
+    final Set<BeanContributor> deps = Collections.newSetFromMap(new IdentityHashMap<>());
+
+    for (final BeanContributor candidate : contributors) {
+      if (candidate != contributor && required.contains(candidate.getClass())) {
+        deps.add(candidate);
+      }
+    }
+
+    return deps;
+  }
+
+  private static Set<Class<?>> edges(final BeanContributor contributor) {
     final Service service = contributor.getClass().getAnnotation(Service.class);
-    return service == null ? 0 : service.order();
+    if (service == null) {
+      return Set.of();
+    }
+
+    final Set<Class<?>> required = new LinkedHashSet<>();
+    Collections.addAll(required, service.before());
+    Collections.addAll(required, service.after());
+    return required;
   }
 }

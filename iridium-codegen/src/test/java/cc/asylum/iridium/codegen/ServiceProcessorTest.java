@@ -174,8 +174,12 @@ final class ServiceProcessorTest {
       }
 
       @Override
-      public int order() {
-        return 0;
+      public Class<?>[] before() {
+        return new Class<?>[0];
+      }
+
+      public Class<?>[] after() {
+        return new Class<?>[0];
       }
 
       @Override
