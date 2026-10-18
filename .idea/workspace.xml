@@ -6,20 +6,6 @@
   <component name="ChangeListManager">
     <list default="true" id="c6c72bde-a15e-4ec0-943d-025b5dad4472" name="Changes" comment="fix: implemented basic event system implementation">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/gradle/libs.versions.toml" beforeDir="false" afterPath="$PROJECT_DIR$/gradle/libs.versions.toml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-codegen/src/main/java/cc/asylum/iridium/codegen/Service.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-codegen/src/main/java/cc/asylum/iridium/codegen/Service.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-codegen/src/test/java/cc/asylum/iridium/codegen/AnnotationsTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-codegen/src/test/java/cc/asylum/iridium/codegen/AnnotationsTest.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-codegen/src/test/java/cc/asylum/iridium/codegen/ServiceProcessorTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-codegen/src/test/java/cc/asylum/iridium/codegen/ServiceProcessorTest.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-config/src/main/java/cc/asylum/iridium/config/processor/ConfigContributor.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-config/src/main/java/cc/asylum/iridium/config/processor/ConfigContributor.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/processor/bean/BeanProcessor.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/processor/bean/BeanProcessor.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/processor/bean/FactoryContributor.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/processor/bean/FactoryContributor.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/processor/bean/ShutdownContributor.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/processor/bean/ShutdownContributor.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-event/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-event/build.gradle.kts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-event/src/main/java/cc/asylum/iridium/event/EventBus.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-event/src/main/java/cc/asylum/iridium/event/EventBus.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-event/src/main/java/cc/asylum/iridium/event/EventDefinition.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-event/src/main/java/cc/asylum/iridium/event/EventDefinition.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-event/src/main/java/cc/asylum/iridium/event/processor/EventContributor.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-event/src/main/java/cc/asylum/iridium/event/processor/EventContributor.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-event/src/main/java/cc/asylum/iridium/event/worker/EventDelivery.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-event/src/main/java/cc/asylum/iridium/event/worker/EventDelivery.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-event/src/main/java/cc/asylum/iridium/event/worker/EventWorker.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-event/src/main/java/cc/asylum/iridium/event/worker/EventWorker.java" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -94,28 +80,28 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent"><![CDATA[{
-  "keyToString": {
-    "Gradle.iridium-framework [:iridium-demo-hello:cc.asylum.iridium.demo.hello.Application.main()].executor": "Run",
-    "Gradle.iridium-framework [:iridium-demo-hello:run].executor": "Run",
-    "Gradle.iridium-framework [assemble].executor": "Run",
-    "Gradle.iridium-framework [build].executor": "Run",
-    "ModuleVcsDetector.initialDetectionPerformed": "true",
-    "RunOnceActivity.ShowReadmeOnStart": "true",
-    "RunOnceActivity.git.unshallow": "true",
-    "RunOnceActivity.typescript.service.memoryLimit.init": "true",
-    "codeWithMe.voiceChat.enabledByDefault": "false",
-    "git-widget-placeholder": "feat/event-system",
-    "git.auto.fetch.suggestion.counter": "2",
-    "kotlin-language-version-configured": "true",
-    "last_opened_file_path": "/home/ly/Projects/iridium/iridium-hot-reloading",
-    "nodejs_package_manager_path": "npm",
-    "project.structure.last.edited": "Modules",
-    "project.structure.proportion": "0.15",
-    "project.structure.side.proportion": "0.2",
-    "settings.editor.selected.configurable": "preferences.lookFeel"
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;Gradle.iridium-framework [:iridium-demo-hello:cc.asylum.iridium.demo.hello.Application.main()].executor&quot;: &quot;Run&quot;,
+    &quot;Gradle.iridium-framework [:iridium-demo-hello:run].executor&quot;: &quot;Run&quot;,
+    &quot;Gradle.iridium-framework [assemble].executor&quot;: &quot;Run&quot;,
+    &quot;Gradle.iridium-framework [build].executor&quot;: &quot;Run&quot;,
+    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
+    &quot;codeWithMe.voiceChat.enabledByDefault&quot;: &quot;false&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;feat/event-system&quot;,
+    &quot;git.auto.fetch.suggestion.counter&quot;: &quot;2&quot;,
+    &quot;kotlin-language-version-configured&quot;: &quot;true&quot;,
+    &quot;last_opened_file_path&quot;: &quot;/home/ly/Projects/iridium/iridium-hot-reloading&quot;,
+    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
+    &quot;project.structure.last.edited&quot;: &quot;Modules&quot;,
+    &quot;project.structure.proportion&quot;: &quot;0.15&quot;,
+    &quot;project.structure.side.proportion&quot;: &quot;0.2&quot;,
+    &quot;settings.editor.selected.configurable&quot;: &quot;preferences.lookFeel&quot;
   }
-}]]></component>
+}</component>
   <component name="RunManager" selected="Gradle.iridium-framework [assemble]">
     <configuration name="Application" type="Application" factoryName="Application" temporary="true" nameIsGenerated="true">
       <option name="MAIN_CLASS_NAME" value="cc.asylum.iridium.demo.hello.Application" />
