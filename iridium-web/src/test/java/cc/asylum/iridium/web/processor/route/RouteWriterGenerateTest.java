@@ -4,7 +4,7 @@ import cc.asylum.forgery.model.TypeRef;
 import cc.asylum.forgery.type.ClassBuilder;
 import cc.asylum.iridium.codegen.Processing;
 import cc.asylum.iridium.codegen.write.NestedTypes;
-import cc.asylum.iridium.core.validation.Valid;
+import cc.asylum.iridium.validation.Valid;
 import cc.asylum.iridium.web.controller.RestController;
 import cc.asylum.iridium.web.controller.mapping.HttpMapping;
 import cc.asylum.iridium.web.controller.parameter.BindingSource;

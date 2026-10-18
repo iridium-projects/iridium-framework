@@ -5,7 +5,77 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="c6c72bde-a15e-4ec0-943d-025b5dad4472" name="Changes" comment="fix: implemented basic event system implementation">
+      <change beforePath="$PROJECT_DIR$/.idea/gradle.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/gradle.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-config/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-config/build.gradle.kts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-config/src/main/java/cc/asylum/iridium/config/processor/walk/ConfigWalk.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-config/src/main/java/cc/asylum/iridium/config/processor/walk/ConfigWalk.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-config/src/test/java/cc/asylum/iridium/config/processor/walk/ConfigWalkTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-config/src/test/java/cc/asylum/iridium/config/processor/walk/ConfigWalkTest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/processor/validation/ValidationModel.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/processor/ValidationModel.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/processor/validation/ValidationProcessor.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/processor/ValidationProcessor.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/processor/validation/ValidatorWriter.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/processor/ValidatorWriter.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/processor/validation/check/ConstraintCheck.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/processor/check/ConstraintCheck.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/processor/validation/check/ConstraintChecks.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/processor/check/ConstraintChecks.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/processor/validation/check/FlagChecks.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/processor/check/FlagChecks.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/processor/validation/check/NumericChecks.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/processor/check/NumericChecks.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/processor/validation/check/PresenceChecks.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/processor/check/PresenceChecks.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/processor/validation/check/TemporalChecks.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/processor/check/TemporalChecks.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/processor/validation/check/TextChecks.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/processor/check/TextChecks.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/processor/validation/check/ValidatedField.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/processor/check/ValidatedField.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/processor/validation/check/Violations.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/processor/check/Violations.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/result/Err.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/result/Err.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/result/Ok.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/result/Ok.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/result/Result.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/result/Result.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/validation/ConstraintViolation.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/ConstraintViolation.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/validation/Escaper.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/Escaper.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/validation/Valid.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/Valid.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/validation/Validation.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/Validation.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/validation/ValidationRegistrar.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/ValidationRegistrar.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/validation/Validator.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/Validator.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/validation/ValidatorRegistry.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/ValidatorRegistry.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/validation/annotation/AssertFalse.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/annotation/AssertFalse.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/validation/annotation/AssertTrue.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/annotation/AssertTrue.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/validation/annotation/Constraint.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/annotation/Constraint.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/validation/annotation/Digits.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/annotation/Digits.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/validation/annotation/Email.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/annotation/Email.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/validation/annotation/EscapeHtml.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/annotation/EscapeHtml.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/validation/annotation/Future.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/annotation/Future.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/validation/annotation/Max.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/annotation/Max.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/validation/annotation/Min.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/annotation/Min.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/validation/annotation/Negative.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/annotation/Negative.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/validation/annotation/NegativeOrZero.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/annotation/NegativeOrZero.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/validation/annotation/NotBlank.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/annotation/NotBlank.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/validation/annotation/NotEmpty.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/annotation/NotEmpty.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/validation/annotation/NotNull.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/annotation/NotNull.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/validation/annotation/Nullable.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/annotation/Nullable.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/validation/annotation/Past.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/annotation/Past.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/validation/annotation/Pattern.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/annotation/Pattern.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/validation/annotation/Positive.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/annotation/Positive.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/validation/annotation/PositiveOrZero.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/annotation/PositiveOrZero.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/validation/annotation/Size.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/annotation/Size.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/test/java/cc/asylum/iridium/core/component/ComponentTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-core/src/test/java/cc/asylum/iridium/core/component/ComponentTest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/test/java/cc/asylum/iridium/core/processor/Mirrors.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-core/src/test/java/cc/asylum/iridium/core/processor/Mirrors.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/test/java/cc/asylum/iridium/core/processor/validation/ValidationModelTest.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/test/java/cc/asylum/iridium/core/processor/validation/ValidationProcessorTest.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/test/java/cc/asylum/iridium/core/processor/validation/ValidatorWriterTest.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/test/java/cc/asylum/iridium/core/processor/validation/check/ConstraintChecksTest.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/test/java/cc/asylum/iridium/core/processor/validation/check/FlagChecksTest.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/test/java/cc/asylum/iridium/core/processor/validation/check/NumericChecksTest.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/test/java/cc/asylum/iridium/core/processor/validation/check/PresenceChecksTest.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/test/java/cc/asylum/iridium/core/processor/validation/check/TemporalChecksTest.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/test/java/cc/asylum/iridium/core/processor/validation/check/TextChecksTest.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/test/java/cc/asylum/iridium/core/processor/validation/check/ViolationsTest.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/test/java/cc/asylum/iridium/core/validation/ConstraintViolationTest.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/test/java/cc/asylum/iridium/core/validation/Marked.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/test/java/cc/asylum/iridium/core/validation/SampleValidationRegistrar.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/test/java/cc/asylum/iridium/core/validation/ValidationTest.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/test/java/cc/asylum/iridium/core/validation/ValidatorRegistryTest.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/test/resources/META-INF/services/cc.asylum.iridium.core.validation.ValidationRegistrar" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-web/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-web/build.gradle.kts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-web/src/main/java/cc/asylum/iridium/web/processor/route/RouteWriter.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-web/src/main/java/cc/asylum/iridium/web/processor/route/RouteWriter.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-web/src/main/java/cc/asylum/iridium/web/webserver/WebServer.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-web/src/main/java/cc/asylum/iridium/web/webserver/WebServer.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-web/src/test/java/cc/asylum/iridium/web/processor/route/RouteWriterGenerateTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-web/src/test/java/cc/asylum/iridium/web/processor/route/RouteWriterGenerateTest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-web/src/test/java/cc/asylum/iridium/web/webserver/WebServerTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-web/src/test/java/cc/asylum/iridium/web/webserver/WebServerTest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/settings.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/settings.gradle.kts" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -46,14 +116,57 @@
                 <item name="iridium" type="f1a62948:ProjectNode" />
                 <item name="iridium" type="2d1252cf:ModuleNode" />
                 <item name="Tasks" type="e4a08cd1:TasksNode" />
+                <item name="verification" type="c8890929:TasksNode$1" />
+              </path>
+              <path>
+                <item name="" type="6a2764b6:ExternalProjectsStructure$RootNode" />
+                <item name="iridium" type="f1a62948:ProjectNode" />
+                <item name="iridium" type="2d1252cf:ModuleNode" />
+                <item name="iridium-core" type="2d1252cf:ModuleNode" />
+              </path>
+              <path>
+                <item name="" type="6a2764b6:ExternalProjectsStructure$RootNode" />
+                <item name="iridium" type="f1a62948:ProjectNode" />
+                <item name="iridium" type="2d1252cf:ModuleNode" />
+                <item name="iridium-core" type="2d1252cf:ModuleNode" />
+                <item name="Tasks" type="e4a08cd1:TasksNode" />
+              </path>
+              <path>
+                <item name="" type="6a2764b6:ExternalProjectsStructure$RootNode" />
+                <item name="iridium" type="f1a62948:ProjectNode" />
+                <item name="iridium" type="2d1252cf:ModuleNode" />
+                <item name="iridium-core" type="2d1252cf:ModuleNode" />
+                <item name="Tasks" type="e4a08cd1:TasksNode" />
                 <item name="build" type="c8890929:TasksNode$1" />
               </path>
               <path>
                 <item name="" type="6a2764b6:ExternalProjectsStructure$RootNode" />
                 <item name="iridium" type="f1a62948:ProjectNode" />
                 <item name="iridium" type="2d1252cf:ModuleNode" />
+                <item name="iridium-core" type="2d1252cf:ModuleNode" />
                 <item name="Tasks" type="e4a08cd1:TasksNode" />
-                <item name="build setup" type="c8890929:TasksNode$1" />
+                <item name="verification" type="c8890929:TasksNode$1" />
+              </path>
+              <path>
+                <item name="" type="6a2764b6:ExternalProjectsStructure$RootNode" />
+                <item name="iridium" type="f1a62948:ProjectNode" />
+                <item name="iridium" type="2d1252cf:ModuleNode" />
+                <item name="iridium-validation" type="2d1252cf:ModuleNode" />
+              </path>
+              <path>
+                <item name="" type="6a2764b6:ExternalProjectsStructure$RootNode" />
+                <item name="iridium" type="f1a62948:ProjectNode" />
+                <item name="iridium" type="2d1252cf:ModuleNode" />
+                <item name="iridium-validation" type="2d1252cf:ModuleNode" />
+                <item name="Tasks" type="e4a08cd1:TasksNode" />
+              </path>
+              <path>
+                <item name="" type="6a2764b6:ExternalProjectsStructure$RootNode" />
+                <item name="iridium" type="f1a62948:ProjectNode" />
+                <item name="iridium" type="2d1252cf:ModuleNode" />
+                <item name="iridium-validation" type="2d1252cf:ModuleNode" />
+                <item name="Tasks" type="e4a08cd1:TasksNode" />
+                <item name="build" type="c8890929:TasksNode$1" />
               </path>
             </expand>
             <select />
@@ -80,42 +193,39 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent">{
-  &quot;keyToString&quot;: {
-    &quot;Gradle.iridium-framework [:iridium-demo-hello:cc.asylum.iridium.demo.hello.Application.main()].executor&quot;: &quot;Run&quot;,
-    &quot;Gradle.iridium-framework [:iridium-demo-hello:run].executor&quot;: &quot;Run&quot;,
-    &quot;Gradle.iridium-framework [assemble].executor&quot;: &quot;Run&quot;,
-    &quot;Gradle.iridium-framework [build].executor&quot;: &quot;Run&quot;,
-    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
-    &quot;codeWithMe.voiceChat.enabledByDefault&quot;: &quot;false&quot;,
-    &quot;git-widget-placeholder&quot;: &quot;feat/event-system&quot;,
-    &quot;git.auto.fetch.suggestion.counter&quot;: &quot;2&quot;,
-    &quot;kotlin-language-version-configured&quot;: &quot;true&quot;,
-    &quot;last_opened_file_path&quot;: &quot;/home/ly/Projects/iridium/iridium-hot-reloading&quot;,
-    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
-    &quot;project.structure.last.edited&quot;: &quot;Modules&quot;,
-    &quot;project.structure.proportion&quot;: &quot;0.15&quot;,
-    &quot;project.structure.side.proportion&quot;: &quot;0.2&quot;,
-    &quot;settings.editor.selected.configurable&quot;: &quot;preferences.lookFeel&quot;
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "Gradle.iridium-framework [:iridium-demo-hello:cc.asylum.iridium.demo.hello.Application.main()].executor": "Run",
+    "Gradle.iridium-framework [:iridium-demo-hello:run].executor": "Run",
+    "Gradle.iridium-framework [:iridium-validation:build].executor": "Run",
+    "Gradle.iridium-framework [assemble].executor": "Run",
+    "Gradle.iridium-framework [build].executor": "Run",
+    "Gradle.iridium-framework [test].executor": "Run",
+    "ModuleVcsDetector.initialDetectionPerformed": "true",
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.git.unshallow": "true",
+    "RunOnceActivity.typescript.service.memoryLimit.init": "true",
+    "codeWithMe.voiceChat.enabledByDefault": "false",
+    "git-widget-placeholder": "main",
+    "git.auto.fetch.suggestion.counter": "2",
+    "kotlin-language-version-configured": "true",
+    "last_opened_file_path": "/home/ly/Projects/iridium/iridium-framework/iridium-validation/src/main/java/cc/asylum/iridium/validation",
+    "node.js.detected.package.jshint": "true",
+    "node.js.selected.package.jshint": "",
+    "nodejs_package_manager_path": "npm",
+    "onboarding.tips.debug.path": "/home/ly/Projects/iridium/iridium-framework/iridium-serialization/src/main/java/cc/asylum/iridium/serialization/Main.java",
+    "project.structure.last.edited": "Modules",
+    "project.structure.proportion": "0.15",
+    "project.structure.side.proportion": "0.2",
+    "settings.editor.selected.configurable": "preferences.lookFeel"
   }
-}</component>
-  <component name="RunManager" selected="Gradle.iridium-framework [assemble]">
-    <configuration name="Application" type="Application" factoryName="Application" temporary="true" nameIsGenerated="true">
-      <option name="MAIN_CLASS_NAME" value="cc.asylum.iridium.demo.hello.Application" />
-      <module name="iridium.iridium-demo-hello.main" />
-      <extension name="coverage">
-        <pattern>
-          <option name="PATTERN" value="cc.asylum.iridium.demo.hello.*" />
-          <option name="ENABLED" value="true" />
-        </pattern>
-      </extension>
-      <method v="2">
-        <option name="Make" enabled="true" />
-      </method>
-    </configuration>
+}]]></component>
+  <component name="RecentsManager">
+    <key name="CopyFile.RECENT_KEYS">
+      <recent name="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation" />
+    </key>
+  </component>
+  <component name="RunManager" selected="Gradle.iridium-framework [test]">
     <configuration name="iridium-framework [:iridium-demo-hello:run]" type="GradleRunConfiguration" factoryName="Gradle" temporary="true">
       <ExternalSystemSettings>
         <option name="executionName" />
@@ -128,6 +238,31 @@
         <option name="taskNames">
           <list>
             <option value=":iridium-demo-hello:run" />
+          </list>
+        </option>
+        <option name="vmOptions" />
+      </ExternalSystemSettings>
+      <ExternalSystemDebugServerProcess>true</ExternalSystemDebugServerProcess>
+      <ExternalSystemReattachDebugProcess>true</ExternalSystemReattachDebugProcess>
+      <ExternalSystemDebugDisabled>false</ExternalSystemDebugDisabled>
+      <DebugAllEnabled>false</DebugAllEnabled>
+      <RunAsTest>false</RunAsTest>
+      <GradleProfilingDisabled>false</GradleProfilingDisabled>
+      <GradleCoverageDisabled>false</GradleCoverageDisabled>
+      <method v="2" />
+    </configuration>
+    <configuration name="iridium-framework [:iridium-validation:build]" type="GradleRunConfiguration" factoryName="Gradle" temporary="true">
+      <ExternalSystemSettings>
+        <option name="executionName" />
+        <option name="externalProjectPath" value="$PROJECT_DIR$" />
+        <option name="externalSystemIdString" value="GRADLE" />
+        <option name="scriptParameters" />
+        <option name="taskDescriptions">
+          <list />
+        </option>
+        <option name="taskNames">
+          <list>
+            <option value=":iridium-validation:build" />
           </list>
         </option>
         <option name="vmOptions" />
@@ -191,6 +326,31 @@
       <GradleCoverageDisabled>false</GradleCoverageDisabled>
       <method v="2" />
     </configuration>
+    <configuration name="iridium-framework [test]" type="GradleRunConfiguration" factoryName="Gradle" temporary="true">
+      <ExternalSystemSettings>
+        <option name="executionName" />
+        <option name="externalProjectPath" value="$PROJECT_DIR$" />
+        <option name="externalSystemIdString" value="GRADLE" />
+        <option name="scriptParameters" />
+        <option name="taskDescriptions">
+          <list />
+        </option>
+        <option name="taskNames">
+          <list>
+            <option value="test" />
+          </list>
+        </option>
+        <option name="vmOptions" />
+      </ExternalSystemSettings>
+      <ExternalSystemDebugServerProcess>true</ExternalSystemDebugServerProcess>
+      <ExternalSystemReattachDebugProcess>true</ExternalSystemReattachDebugProcess>
+      <ExternalSystemDebugDisabled>false</ExternalSystemDebugDisabled>
+      <DebugAllEnabled>false</DebugAllEnabled>
+      <RunAsTest>false</RunAsTest>
+      <GradleProfilingDisabled>false</GradleProfilingDisabled>
+      <GradleCoverageDisabled>false</GradleCoverageDisabled>
+      <method v="2" />
+    </configuration>
     <configuration default="true" type="JetRunConfigurationType">
       <module name="iridium-framework" />
       <method v="2">
@@ -204,10 +364,11 @@
     </configuration>
     <recent_temporary>
       <list>
-        <item itemvalue="Gradle.iridium-framework [assemble]" />
+        <item itemvalue="Gradle.iridium-framework [test]" />
         <item itemvalue="Gradle.iridium-framework [build]" />
+        <item itemvalue="Gradle.iridium-framework [:iridium-validation:build]" />
+        <item itemvalue="Gradle.iridium-framework [assemble]" />
         <item itemvalue="Gradle.iridium-framework [:iridium-demo-hello:run]" />
-        <item itemvalue="Application.Application" />
       </list>
     </recent_temporary>
   </component>
@@ -239,5 +400,16 @@
     <MESSAGE value="fix: wired html escaping correctly" />
     <MESSAGE value="fix: implemented basic event system implementation" />
     <option name="LAST_COMMIT_MESSAGE" value="fix: implemented basic event system implementation" />
+  </component>
+  <component name="XDebuggerManager">
+    <breakpoint-manager>
+      <breakpoints>
+        <line-breakpoint enabled="true" type="java-line">
+          <url>file://$PROJECT_DIR$/iridium-serialization/src/main/java/cc/asylum/iridium/serialization/Main.java</url>
+          <line>13</line>
+          <option name="timeStamp" value="1" />
+        </line-breakpoint>
+      </breakpoints>
+    </breakpoint-manager>
   </component>
 </project>

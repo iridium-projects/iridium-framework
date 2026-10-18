@@ -10,6 +10,7 @@ repositories {
 
 dependencies() {
     api(project(":iridium-core"))
+    api(project(":iridium-validation"))
     compileOnly(project(":iridium-codegen"))
     testImplementation(project(":iridium-codegen"))
     annotationProcessor(project(":iridium-codegen"))

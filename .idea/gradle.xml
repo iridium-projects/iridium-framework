@@ -32,6 +32,8 @@
             <option value="$PROJECT_DIR$/iridium-core" />
             <option value="$PROJECT_DIR$/iridium-event" />
             <option value="$PROJECT_DIR$/iridium-log" />
+            <option value="$PROJECT_DIR$/iridium-serialization" />
+            <option value="$PROJECT_DIR$/iridium-validation" />
             <option value="$PROJECT_DIR$/iridium-web" />
           </set>
         </option>

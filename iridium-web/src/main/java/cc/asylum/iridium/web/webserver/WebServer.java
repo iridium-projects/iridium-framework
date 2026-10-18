@@ -4,7 +4,7 @@ import cc.asylum.iridium.core.bean.BeanPool;
 import cc.asylum.iridium.core.hook.ShutdownHook;
 import cc.asylum.iridium.core.result.Result;
 import cc.asylum.iridium.core.result.Unit;
-import cc.asylum.iridium.core.validation.Validation;
+import cc.asylum.iridium.validation.Validation;
 
 import java.util.Comparator;
 import java.util.ServiceLoader;

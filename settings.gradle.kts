@@ -35,3 +35,6 @@ gradle.beforeProject {
     group = "cc.asylum"
     version = "0.0.1"
 }
+
+include("iridium-validation")
+include("iridium-serialization")

@@ -1,11 +1,10 @@
 package cc.asylum.iridium.config.processor.walk;
 
-import cc.asylum.forgery.expr.Expr;
 import cc.asylum.iridium.codegen.Processing;
 import cc.asylum.iridium.config.ConfigurationProperties;
 import cc.asylum.iridium.config.Default;
 import cc.asylum.iridium.config.Value;
-import cc.asylum.iridium.core.validation.annotation.Nullable;
+import cc.asylum.iridium.validation.annotation.Nullable;
 import org.junit.jupiter.api.Test;
 
 import javax.annotation.processing.Messager;
@@ -22,7 +21,6 @@ import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.type.WildcardType;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -86,11 +84,11 @@ final class ConfigWalkTest {
     assertNotNull(new ConfigWalk(fixture.processing).bindValue(stringValue));
 
     final VariableElement nullable = parameter("name", fixture.same(String.class), value("${app.name}"));
-    when(nullable.getAnnotation(Nullable.class)).thenAnswer(invocation -> mock(Nullable.class));
+    when(nullable.getAnnotation(Nullable.class)).thenAnswer(_ -> mock(Nullable.class));
     assertNotNull(new ConfigWalk(fixture.processing).bindValue(nullable));
 
     final VariableElement primitiveNull = parameter("flag", primitive(TypeKind.BOOLEAN), value("${app.flag}"));
-    when(primitiveNull.getAnnotation(Nullable.class)).thenAnswer(invocation -> mock(Nullable.class));
+    when(primitiveNull.getAnnotation(Nullable.class)).thenAnswer(_ -> mock(Nullable.class));
     assertNull(new ConfigWalk(fixture.processing).bindValue(primitiveNull));
   }
 

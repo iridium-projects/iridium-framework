@@ -12,7 +12,6 @@ import cc.asylum.iridium.config.Value;
 import cc.asylum.iridium.config.processor.binding.ConfigBound;
 import cc.asylum.iridium.config.processor.binding.ConfigPiece;
 import cc.asylum.iridium.core.result.Result;
-import cc.asylum.iridium.core.validation.annotation.Nullable;
 
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
@@ -30,8 +29,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+
 import cc.asylum.iridium.config.processor.ConfigBinding;
+import cc.asylum.iridium.validation.annotation.Nullable;
 
 public final class ConfigWalk {
 
