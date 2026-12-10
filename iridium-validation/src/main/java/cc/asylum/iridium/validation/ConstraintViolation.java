@@ -1,8 +1,11 @@
 package cc.asylum.iridium.validation;
 
-import io.avaje.jsonb.Json;
+import cc.asylum.iridium.serialization.Serializable;
 
-@Json
+@Serializable({
+  Serializable.Format.JSON,
+  Serializable.Format.XML
+})
 public record ConstraintViolation(
     String field,
     String message,

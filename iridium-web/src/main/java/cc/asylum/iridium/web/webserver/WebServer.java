@@ -11,7 +11,7 @@ import java.util.ServiceLoader;
 
 public interface WebServer {
 
-  Result<Unit, Exception> start(final int port, final String host);
+  void start(final int port, final String host);
 
   default void stop() {
     BeanPool.instance().all(ShutdownHook.class).stream()
@@ -19,7 +19,7 @@ public interface WebServer {
         .forEach(ShutdownHook::run);
   }
 
-  Result<Unit, Exception> registerRoutes();
+  void registerRoutes();
 
   byte[] exchange(
       final String baseUrl,
@@ -28,17 +28,11 @@ public interface WebServer {
       final String contentType,
       final byte[] body);
 
-  static Result<Unit, Exception> reload() {
-    final Result<Unit, Exception> beans = BeanPool.initialize();
-
-    if (beans.isErr()) {
-      return beans;
-    }
-
+  static void reload() {
+    BeanPool.initialize();
     Validation.reset();
     Validation.initialize();
-
-    return load().registerRoutes();
+    load().registerRoutes();
   }
 
   static WebServer load() {

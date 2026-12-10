@@ -10,16 +10,23 @@ pluginManagement {
         }
     }
 
+    if (settings.rootDir.name != "iridium") {
+        val local = file("../forgery")
+        if (local.resolve("settings.gradle.kts").isFile) {
+            includeBuild(local)
+        }
+    }
+
     repositories {
-        maven {
-            url = uri("https://nexus.int.yyuh.de/repository/maven-public")
-        }
-        maven {
-            url = uri("https://nexus.int.yyuh.de/repository/maven-snapshots")
-        }
-        maven {
-            url = uri("https://maven.iridium4j.io/releases")
-        }
+//        maven {
+//            url = uri("https://nexus.int.yyuh.de/repository/maven-public")
+//        }
+//        maven {
+//            url = uri("https://nexus.int.yyuh.de/repository/maven-snapshots")
+//        }
+//        maven {
+//            url = uri("https://maven.iridium4j.io/releases")
+//        }
         gradlePluginPortal()
     }
 }
@@ -44,6 +51,4 @@ gradle.beforeProject {
 
 include("iridium-validation")
 include("iridium-serialization")
-include("iridium-di-api")
-include("iridium-di")
-include("iridium-di-processor")
+include("iridium-data")

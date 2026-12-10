@@ -1,17 +1,16 @@
 package cc.asylum.iridium.web.http;
 
 import cc.asylum.iridium.core.annotation.Internal;
+import cc.asylum.iridium.core.result.Result;
 import cc.asylum.iridium.core.util.Strings;
+import cc.asylum.iridium.web.serialization.Serializers;
 import cc.asylum.iridium.web.webserver.WebServer;
-import io.avaje.jsonb.Jsonb;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 
 @Internal
 public final class HttpClients {
-
-  private static final Jsonb JSONB = Jsonb.instance();
 
   private HttpClients() {
   }
@@ -29,7 +28,7 @@ public final class HttpClients {
     return switch (body) {
       case null -> null;
       case final byte[] raw -> raw;
-      default -> JSONB.toJsonBytes(body);
+      default -> value(Serializers.json().serializeBytes(body));
     };
   }
 
@@ -38,7 +37,7 @@ public final class HttpClients {
       return null;
     }
 
-    return JSONB.type(type).fromJson(body);
+    return value(Serializers.json().deserialize(body, type));
   }
 
   public static String text(final byte[] body) {
@@ -64,5 +63,14 @@ public final class HttpClients {
       case final String _ -> "text/plain; charset=utf-8";
       default -> "application/json";
     };
+  }
+
+  private static <T> T value(final Result<T, Exception> result) {
+    return result.unwrapOrElse(error -> {
+      if (error instanceof final RuntimeException runtime) {
+        throw runtime;
+      }
+      throw new IllegalStateException("Unable to serialize json", error);
+    });
   }
 }

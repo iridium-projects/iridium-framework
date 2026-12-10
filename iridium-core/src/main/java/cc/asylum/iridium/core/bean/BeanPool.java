@@ -1,15 +1,8 @@
 package cc.asylum.iridium.core.bean;
 
 import cc.asylum.iridium.core.annotation.Internal;
-import cc.asylum.iridium.core.result.Result;
-import cc.asylum.iridium.core.result.Unit;
 
-import java.util.ArrayList;
-import java.util.IdentityHashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.ServiceLoader;
+import java.util.*;
 
 @Internal
 public final class BeanPool {
@@ -73,18 +66,16 @@ public final class BeanPool {
         matches.add(type.cast(bean));
       }
     }
+
     return List.copyOf(matches);
   }
 
-  public static Result<Unit, Exception> initialize() {
-    return Result.of(() -> {
-      INSTANCE.clear();
-      for (final BeanRegistrar registrar : ServiceLoader.load(BeanRegistrar.class)) {
-        registrar.register(INSTANCE);
-      }
+  public static void initialize() {
+    INSTANCE.clear();
 
-      return Unit.INSTANCE;
-    });
+    for (final BeanRegistrar registrar : ServiceLoader.load(BeanRegistrar.class)) {
+      registrar.register(INSTANCE);
+    }
   }
 
   public static BeanPool instance() {
@@ -99,7 +90,7 @@ public final class BeanPool {
       }
     }
     return new IllegalStateException("Expected a single bean of type '"
-        + type.getName() + "' but found " + count + " beans");
+      + type.getName() + "' but found " + count + " beans");
   }
 
   private static final Object AMBIGUOUS = new Object();

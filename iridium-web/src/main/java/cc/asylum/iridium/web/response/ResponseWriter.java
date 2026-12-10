@@ -1,36 +1,39 @@
 package cc.asylum.iridium.web.response;
 
+import cc.asylum.iridium.core.annotation.Internal;
+import cc.asylum.iridium.core.result.Result;
 import cc.asylum.iridium.core.util.Strings;
-import io.avaje.jsonb.Jsonb;
+import cc.asylum.iridium.web.serialization.Serializers;
 
 import java.io.OutputStream;
 import java.util.Map.Entry;
 
+@Internal
 public final class ResponseWriter {
 
-  private final Jsonb jsonb = Jsonb.instance();
+  public Result<byte[], Exception> writeBody(final Response<?> response) {
+    return Result.of(() -> {
+      final Object body = response.body();
+      if (body == null) {
+        return new byte[0];
+      }
 
-  public byte[] writeBody(final Response<?> response) {
-    final Object body = response.body();
-
-    return switch (body) {
-      case null -> new byte[0];
-      case final byte[] bytes -> bytes;
-      case final String string -> Strings.utf8(string);
-      default -> jsonb.toJsonBytes(body);
-    };
+      return switch (response.responseType()) {
+        case BYTES -> bytes(body);
+        case TEXT -> text(body);
+        case JSON -> value(Serializers.json().serializeBytes(body));
+        case XML -> value(Serializers.xml().serializeBytes(body));
+      };
+    });
   }
 
   public void writeBody(final Response<?> response, final OutputStream out) throws Exception {
-    final Object body = response.body();
-    switch (body) {
-      case null -> {
-      }
-
-      case final byte[] bytes -> out.write(bytes);
-      case final String string -> out.write(Strings.utf8(string));
-      default -> jsonb.toJson(body, out);
+    final Result<byte[], Exception> body = writeBody(response);
+    if (body.isErr()) {
+      throw body.unwrapErr();
     }
+
+    out.write(body.unwrap());
   }
 
   public String contentType(final Response<?> response) {
@@ -40,11 +43,38 @@ public final class ResponseWriter {
       }
     }
 
-    return switch (response.body()) {
-      case null -> "text/plain";
-      case final byte[] _ -> "application/octet-stream";
-      case final String _ -> "text/plain; charset=utf-8";
-      default -> "application/json";
+    if (response.body() == null) {
+      return null;
+    }
+
+    final String header = response.responseType().header();
+    return header.isBlank() ? null : header;
+  }
+
+  private static byte[] bytes(final Object body) {
+    return switch (body) {
+      case final byte[] raw -> raw;
+      case final CharSequence value -> Strings.utf8(value.toString());
+      default -> throw new IllegalArgumentException(
+          "BYTES response body must be byte[] or CharSequence, got " + body.getClass().getName());
     };
+  }
+
+  private static byte[] text(final Object body) {
+    return switch (body) {
+      case final CharSequence value -> Strings.utf8(value.toString());
+      case final byte[] raw -> raw;
+      default -> throw new IllegalArgumentException(
+          "TEXT response body must be CharSequence or byte[], got " + body.getClass().getName());
+    };
+  }
+
+  private static <T> T value(final Result<T, Exception> result) {
+    return result.unwrapOrElse(error -> {
+      if (error instanceof final RuntimeException runtime) {
+        throw runtime;
+      }
+      throw new IllegalStateException("Unable to serialize response body", error);
+    });
   }
 }

@@ -7,10 +7,10 @@ import cc.asylum.iridium.codegen.Register;
 import cc.asylum.iridium.codegen.Service;
 import cc.asylum.iridium.codegen.bean.BeanContributor;
 import cc.asylum.iridium.codegen.bean.BeanRegistration;
-import cc.asylum.iridium.codegen.model.Elements;
 import cc.asylum.iridium.codegen.code.Exprs;
-import cc.asylum.iridium.codegen.model.Mirrors;
 import cc.asylum.iridium.codegen.code.Types;
+import cc.asylum.iridium.codegen.model.Elements;
+import cc.asylum.iridium.codegen.model.Mirrors;
 import cc.asylum.iridium.codegen.write.Registrar;
 import cc.asylum.iridium.core.bean.BeanPool;
 import cc.asylum.iridium.core.bean.BeanRegistrar;
@@ -18,14 +18,7 @@ import cc.asylum.iridium.core.bean.BeanRegistrar;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.TypeElement;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.IdentityHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.ServiceLoader;
-import java.util.Set;
+import java.util.*;
 
 @Service
 public final class BeanProcessor extends Processor {

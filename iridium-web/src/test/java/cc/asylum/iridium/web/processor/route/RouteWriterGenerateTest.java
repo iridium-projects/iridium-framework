@@ -1,16 +1,22 @@
 package cc.asylum.iridium.web.processor.route;
 
+import cc.asylum.forgery.model.TypeDecl;
+import cc.asylum.forgery.model.MethodSpec;
 import cc.asylum.forgery.model.TypeRef;
+import cc.asylum.forgery.stmt.IfStmt;
+import cc.asylum.forgery.stmt.ReturnStmt;
 import cc.asylum.forgery.type.ClassBuilder;
 import cc.asylum.iridium.codegen.Processing;
 import cc.asylum.iridium.codegen.write.NestedTypes;
 import cc.asylum.iridium.validation.Valid;
+import cc.asylum.iridium.web.controller.Produces;
 import cc.asylum.iridium.web.controller.RestController;
 import cc.asylum.iridium.web.controller.mapping.HttpMapping;
 import cc.asylum.iridium.web.controller.parameter.BindingSource;
 import cc.asylum.iridium.web.controller.parameter.RequestBinding;
 import cc.asylum.iridium.web.controller.parameter.RequestBody;
 import cc.asylum.iridium.web.processor.MirrorSupport;
+import cc.asylum.iridium.web.response.ResponseType;
 import cc.asylum.iridium.web.router.Request;
 import org.junit.jupiter.api.Test;
 import org.mockito.Answers;
@@ -19,6 +25,7 @@ import javax.annotation.processing.Filer;
 import javax.annotation.processing.Messager;
 import javax.annotation.processing.RoundEnvironment;
 import javax.lang.model.element.AnnotationMirror;
+import javax.lang.model.element.AnnotationValue;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
@@ -29,9 +36,12 @@ import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.Elements;
 import javax.lang.model.util.Types;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -82,6 +92,95 @@ final class RouteWriterGenerateTest {
     assertNotNull(writer.args(constructor(List.of()), processing));
     assertNotNull(writer.args(null, processing));
     assertFalse(writer.mappingOf(method("none", List.of())).isPresent());
+  }
+
+  @Test
+  void readsProducesResponseType() {
+    final Elements elements = mock(Elements.class);
+    final Processing processing = new Processing(
+      mock(Types.class), elements, mock(Messager.class), mock(Filer.class), mock(RoundEnvironment.class));
+    final RouteWriter writer = new RouteWriter(processing);
+
+    assertTrue(writer.responseTypeOf(method("plain", List.of())).isEmpty());
+
+    final ExecutableElement json = method("json", List.of());
+    produces(json, "JSON", elements);
+    assertEquals(Optional.of(ResponseType.JSON), writer.responseTypeOf(json));
+
+    final ExecutableElement xml = method("xml", List.of());
+    produces(xml, "XML", elements);
+    assertEquals(Optional.of(ResponseType.XML), writer.responseTypeOf(xml));
+
+    final ExecutableElement text = method("text", List.of());
+    produces(text, "TEXT", elements);
+    assertTrue(writer.responseTypeOf(text).isEmpty());
+  }
+
+  @Test
+  void generatesXmlOverrideOnlyWhenAnnotated() {
+    final Types types = mock(Types.class);
+    final Elements elements = mock(Elements.class);
+    final Processing processing = new Processing(
+      types, elements, mock(Messager.class), mock(Filer.class), mock(RoundEnvironment.class));
+    final RouteWriter writer = new RouteWriter(processing);
+    final TypeElement controller = controller("/api");
+    when(controller.asType()).thenAnswer(invocation -> declared(types, "cc.asylum.Users"));
+
+    final ExecutableElement xml = method("xml", List.of());
+    produces(xml, "XML", elements);
+    final MethodSpec xmlHandle = handle(writer, controller, xml);
+    assertTrue(xmlHandle.body().stream().anyMatch(IfStmt.class::isInstance));
+    assertTrue(xmlHandle.body().getLast() instanceof ReturnStmt);
+
+    final MethodSpec plainHandle = handle(writer, controller, method("plain", List.of()));
+    assertFalse(plainHandle.body().stream().anyMatch(IfStmt.class::isInstance));
+  }
+
+  private static MethodSpec handle(
+      final RouteWriter writer,
+      final TypeElement controller,
+      final ExecutableElement method
+  ) {
+    final List<ClassBuilder> builders = new ArrayList<>();
+    final NestedTypes nested = (name, configure) -> {
+      final ClassBuilder builder = new ClassBuilder(name);
+      configure.accept(builder);
+      builders.add(builder);
+      return TypeRef.of(name);
+    };
+
+    assertTrue(writer.routeHandler(nested, controller, method).isPresent());
+    final TypeDecl type = builders.getFirst().build();
+    return type.methods().stream()
+      .filter(candidate -> candidate.name().equals("handle"))
+      .findFirst()
+      .orElseThrow();
+  }
+
+  private static void produces(
+      final ExecutableElement method,
+      final String constant,
+      final Elements elements
+  ) {
+    final AnnotationMirror mirror = mock(AnnotationMirror.class);
+    final DeclaredType annotationType = mock(DeclaredType.class);
+    final TypeElement annotationElement = mock(TypeElement.class);
+    when(annotationElement.getQualifiedName()).thenAnswer(invocation -> MirrorSupport.name(Produces.class.getCanonicalName()));
+    when(annotationType.asElement()).thenAnswer(invocation -> annotationElement);
+    when(mirror.getAnnotationType()).thenAnswer(invocation -> annotationType);
+
+    final VariableElement enumValue = mock(VariableElement.class);
+    when(enumValue.getSimpleName()).thenAnswer(invocation -> MirrorSupport.name(constant));
+
+    final ExecutableElement member = mock(ExecutableElement.class);
+    when(member.getSimpleName()).thenAnswer(invocation -> MirrorSupport.name("value"));
+    final AnnotationValue value = mock(AnnotationValue.class);
+    when(value.getValue()).thenAnswer(invocation -> enumValue);
+
+    final Map<ExecutableElement, AnnotationValue> values = Map.of(member, value);
+    when(mirror.getElementValues()).thenAnswer(invocation -> values);
+    when(elements.getElementValuesWithDefaults(mirror)).thenAnswer(invocation -> values);
+    when(method.getAnnotationMirrors()).thenAnswer(invocation -> List.of(mirror));
   }
 
   private static TypeElement controller(final String prefix) {

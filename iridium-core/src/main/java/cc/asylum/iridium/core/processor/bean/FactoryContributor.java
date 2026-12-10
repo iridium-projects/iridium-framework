@@ -1,11 +1,11 @@
 package cc.asylum.iridium.core.processor.bean;
 
+import cc.asylum.iridium.codegen.Register;
+import cc.asylum.iridium.codegen.Service;
 import cc.asylum.iridium.codegen.bean.BeanContributor;
 import cc.asylum.iridium.codegen.bean.BeanRegistration;
 import cc.asylum.iridium.codegen.code.Exprs;
 import cc.asylum.iridium.codegen.model.Mirrors;
-import cc.asylum.iridium.codegen.Register;
-import cc.asylum.iridium.codegen.Service;
 import cc.asylum.iridium.core.bean.Bean;
 
 import javax.lang.model.element.ExecutableElement;

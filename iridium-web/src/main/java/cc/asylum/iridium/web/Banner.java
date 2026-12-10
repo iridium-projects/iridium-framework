@@ -49,7 +49,7 @@ public final class Banner {
       final String line = MARK[y];
 
       appendPainted(out, line, y);
-      out.append(" ".repeat(MARK_WIDTH - line.length() + 3));
+      out.repeat(" ", MARK_WIDTH - line.length() + 3);
 
       if (y >= SLOGAN_START && y < SLOGAN_START + SLOGAN.length) {
         final int index = y - SLOGAN_START;

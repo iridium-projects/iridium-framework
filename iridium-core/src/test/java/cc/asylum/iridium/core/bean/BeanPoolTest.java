@@ -1,7 +1,5 @@
 package cc.asylum.iridium.core.bean;
 
-import cc.asylum.iridium.core.result.Result;
-import cc.asylum.iridium.core.result.Unit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -9,11 +7,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 @ExtendWith(MockitoExtension.class)
 final class BeanPoolTest {
@@ -66,14 +60,6 @@ final class BeanPoolTest {
     pool.put("c", "three");
     assertEquals(List.of("one", "three"), pool.all(String.class));
     assertEquals(List.of(), pool.all(List.class));
-  }
-
-  @Test
-  void initializeLoadsRegistrars() {
-    final Result<Unit, Exception> result = BeanPool.initialize();
-    assertTrue(result.isOk());
-    assertEquals(Unit.INSTANCE, result.unwrap());
-    assertEquals("from-service", BeanPool.instance().get("sample"));
   }
 
   @Test

@@ -1,5 +1,6 @@
 package cc.asylum.iridium.web.response;
 
+import cc.asylum.iridium.core.result.Result;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
@@ -8,24 +9,26 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 final class ResponseWriterTest {
 
   private final ResponseWriter writer = new ResponseWriter();
 
   @Test
-  void writesNullBytesStringAndJson() throws Exception {
-    assertArrayEquals(new byte[0], writer.writeBody(Response.ok().build()));
-    assertEquals("text/plain", writer.contentType(Response.ok().build()));
+  void writesNullBytesStringAndJson() {
+    assertArrayEquals(new byte[0], body(Response.ok().build()));
+    assertNull(writer.contentType(Response.ok().build()));
 
     final byte[] raw = {1, 2, 3};
-    assertArrayEquals(raw, writer.writeBody(Response.ok(raw)));
+    assertArrayEquals(raw, body(Response.ok(raw)));
     assertEquals("application/octet-stream", writer.contentType(Response.ok(raw)));
 
-    assertArrayEquals("hi".getBytes(StandardCharsets.UTF_8), writer.writeBody(Response.ok("hi")));
+    assertArrayEquals("hi".getBytes(StandardCharsets.UTF_8), body(Response.ok("hi")));
     assertEquals("text/plain; charset=utf-8", writer.contentType(Response.ok("hi")));
 
-    final byte[] json = writer.writeBody(Response.ok(Map.of("n", 1)));
+    final byte[] json = body(Response.ok(Map.of("n", 1)));
     assertEquals("{\"n\":1}", new String(json, StandardCharsets.UTF_8));
     assertEquals("application/json", writer.contentType(Response.ok(Map.of("n", 1))));
   }
@@ -37,6 +40,23 @@ final class ResponseWriterTest {
       .header("content-type", "application/xml")
       .body("hi");
     assertEquals("application/xml", writer.contentType(response));
+  }
+
+  @Test
+  void explicitResponseTypeControlsContentType() {
+    final Response<?> response = Response.ok()
+      .responseType(ResponseType.JSON)
+      .body("hi");
+
+    assertEquals("application/json", writer.contentType(response));
+  }
+
+  @Test
+  void xmlFailsWhenNoXmlMapperIsInstalled() {
+    final Result<byte[], Exception> result = writer.writeBody(
+        Response.ok().responseType(ResponseType.XML).body(Map.of("n", 1)));
+
+    assertTrue(result.isErr());
   }
 
   @Test
@@ -56,5 +76,14 @@ final class ResponseWriterTest {
     final ByteArrayOutputStream json = new ByteArrayOutputStream();
     writer.writeBody(Response.ok(Map.of("ok", true)), json);
     assertEquals("{\"ok\":true}", json.toString(StandardCharsets.UTF_8));
+  }
+
+  private byte[] body(final Response<?> response) {
+    final Result<byte[], Exception> result = writer.writeBody(response);
+    if (result.isErr()) {
+      throw new AssertionError(result.unwrapErr());
+    }
+
+    return result.unwrap();
   }
 }

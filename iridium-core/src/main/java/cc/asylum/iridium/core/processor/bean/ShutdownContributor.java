@@ -2,13 +2,13 @@ package cc.asylum.iridium.core.processor.bean;
 
 import cc.asylum.forgery.expr.Expr;
 import cc.asylum.forgery.model.TypeRef;
+import cc.asylum.iridium.codegen.Register;
+import cc.asylum.iridium.codegen.Service;
 import cc.asylum.iridium.codegen.bean.BeanContributor;
 import cc.asylum.iridium.codegen.bean.BeanRegistration;
 import cc.asylum.iridium.codegen.code.Exprs;
-import cc.asylum.iridium.codegen.model.Mirrors;
-import cc.asylum.iridium.codegen.Register;
-import cc.asylum.iridium.codegen.Service;
 import cc.asylum.iridium.codegen.code.Types;
+import cc.asylum.iridium.codegen.model.Mirrors;
 import cc.asylum.iridium.core.bean.BeanPool;
 import cc.asylum.iridium.core.hook.OnShutdown;
 import cc.asylum.iridium.core.hook.ShutdownHook;

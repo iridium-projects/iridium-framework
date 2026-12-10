@@ -21,7 +21,7 @@ public final class EventBusContributor implements BeanContributor {
   public void contribute(final BeanRegistration registration) {
     if (registration.methods(Subscribe.class).isEmpty() || registration.claimed("eventBus")) {
       return;
-    }
+   }
 
     registration.put("eventBus", Exprs.new_(Types.of(EventBus.class), registration.args(constructor(registration))));
   }

@@ -6,7 +6,7 @@ import cc.asylum.iridium.codegen.code.Types;
 import cc.asylum.iridium.codegen.model.TypeMirrors;
 import cc.asylum.iridium.core.annotation.Internal;
 import cc.asylum.iridium.web.controller.Parameters;
-
+import cc.asylum.iridium.web.serialization.Serializers;
 
 import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
@@ -73,9 +73,9 @@ public final class RequestConversion {
   }
 
   private Expr json(final TypeMirror type, final Expr raw) {
-    return Exprs.invokeStatic(Types.of("io.avaje.jsonb.Jsonb"), "instance")
-      .invoke("type", Exprs.classLit(Types.of(types.erasure(type))))
-      .invoke("fromJson", raw);
+    return Exprs.invokeStatic(Types.of(Serializers.class), "json")
+      .invoke("deserialize", raw, Exprs.classLit(Types.of(types.erasure(type))))
+      .invoke("unwrap");
   }
 
   private ParsedConversion parsed(final String name) {

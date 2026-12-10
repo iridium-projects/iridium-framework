@@ -18,20 +18,15 @@ Inspired by Spring Boot. Built to stay small.
 plugins {
     id("cc.asylum.iridium")
 }
-
-application {
-    mainClass = "example.Application"
-}
 ```
 
-```java
-@WebApplication
-public final class Application {
+The plugin default entry point is `cc.asylum.iridium.Main`. No bootstrap class is required.
 
-    public static void main(final String[] args) {
-        Iridium.run(Application.class, args);
-    }
-}
+```yaml
+iridium:
+  server:
+    host: 0.0.0.0
+    port: 8080
 ```
 
 ```java
@@ -60,7 +55,7 @@ public final class HelloController {
 - Gradle plugin that wires processors, the default stack, and a fat JAR
 - Hot Reloading
 
-Default stack: Undertow + Avaje Jsonb. Swap in another server by depending on a different extension.
+Default stack: Undertow + Avaje JSON + Jackson XML. Swap any piece by depending on a different component.
 
 ## Hot Reloading
 

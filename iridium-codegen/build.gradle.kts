@@ -1,16 +1,16 @@
 plugins {
-  id("java")
-  id("iridium.common-convention")
-  alias(libs.plugins.iridium.test)
+    id("java")
+    id("iridium.common-convention")
+    alias(libs.plugins.iridium.test)
 }
 
 repositories {
-  mavenCentral()
-  maven {
-    url = uri("https://maven.iridium4j.io/releases")
-  }
+    mavenCentral()
+    maven {
+        url = uri("https://maven.iridium4j.io/releases")
+    }
 }
 
 dependencies() {
-  api(libs.forgery.jodist)
+    api(libs.forgery.jodist)
 }

@@ -9,6 +9,7 @@ import cc.asylum.iridium.codegen.write.Body;
 import cc.asylum.iridium.codegen.write.NestedTypes;
 import cc.asylum.iridium.codegen.write.Registrar;
 import cc.asylum.iridium.codegen.code.Exprs;
+import cc.asylum.iridium.codegen.model.Diagnostics;
 import cc.asylum.iridium.codegen.model.Mirrors;
 import cc.asylum.iridium.codegen.code.Names;
 import cc.asylum.iridium.codegen.code.Types;
@@ -17,6 +18,7 @@ import cc.asylum.iridium.core.bean.BeanPool;
 import cc.asylum.iridium.core.util.Paths;
 import cc.asylum.iridium.validation.Valid;
 import cc.asylum.iridium.validation.Validation;
+import cc.asylum.iridium.web.controller.Produces;
 import cc.asylum.iridium.web.controller.RestController;
 import cc.asylum.iridium.web.controller.mapping.HttpMapping;
 import cc.asylum.iridium.web.controller.parameter.BindingSource;
@@ -29,6 +31,7 @@ import cc.asylum.iridium.web.processor.binding.convert.RequestConversion;
 import cc.asylum.iridium.web.processor.binding.convert.RequestRead;
 import cc.asylum.iridium.web.processor.binding.convert.WebRequestValues;
 import cc.asylum.iridium.web.response.Response;
+import cc.asylum.iridium.web.response.ResponseType;
 import cc.asylum.iridium.web.router.Handler;
 import cc.asylum.iridium.web.router.Request;
 
@@ -51,6 +54,7 @@ public final class RouteWriter {
   private static final TypeRef RESPONSE = Types.parameterized(Response.class, Types.wildcardExtends(TypeRef.OBJECT));
 
   private final ParameterBinding binding;
+  private final Processing processing;
   private final Names names = new Names();
 
   public RouteWriter(final Processing processing) {
@@ -61,6 +65,7 @@ public final class RouteWriter {
         processing.types(), processing.elements(), processing.messager(), new WebRequestValues()))
       .toList();
 
+    this.processing = processing;
     this.binding = new ParameterBinding(
       processing.types(), processing.elements(), new RequestConversion(processing.types()), binders);
   }
@@ -122,7 +127,19 @@ public final class RouteWriter {
       arguments.add(bound);
     }
 
-    body.add(Blocks.ret(Exprs.invoke(Exprs.name("_controller"), method.getSimpleName().toString(), arguments)));
+    final Expr invocation = Exprs.invoke(Exprs.name("_controller"), method.getSimpleName().toString(), arguments);
+    final Optional<ResponseType> produces = responseTypeOf(method);
+    if (produces.isPresent() && produces.get() == ResponseType.XML) {
+      final String response = names.next("response");
+      body.add(Blocks.declare(RESPONSE, response, invocation));
+      body.add(Blocks.ifThen(
+        Exprs.name(response).invoke("responseType").eq(Exprs.staticField(ResponseType.class, ResponseType.JSON.name())),
+        Blocks.ret(Exprs.name(response).invoke(
+          "withResponseType", Exprs.staticField(ResponseType.class, ResponseType.XML.name())))));
+      body.add(Blocks.ret(Exprs.name(response)));
+    } else {
+      body.add(Blocks.ret(invocation));
+    }
 
     final boolean bodyReader = readsBody;
     final String name = controller.getSimpleName() + capitalize(method.getSimpleName().toString()) + "Handler";
@@ -171,6 +188,33 @@ public final class RouteWriter {
     final String escaped = names.next("escaped");
     body.add(Blocks.declareVar(escaped, Exprs.invokeStatic(Validation.class, "escape", value)));
     return Exprs.name(escaped);
+  }
+
+  Optional<ResponseType> responseTypeOf(final ExecutableElement method) {
+    final AnnotationMirror mirror = Mirrors.of(method, Produces.class);
+    if (mirror == null) {
+      return Optional.empty();
+    }
+
+    final Object value = Mirrors.member(processing.elements(), mirror, "value");
+    final String name = value instanceof final VariableElement element
+      ? element.getSimpleName().toString()
+      : ResponseType.JSON.name();
+
+    final ResponseType type;
+    try {
+      type = ResponseType.valueOf(name);
+    } catch (final IllegalArgumentException invalid) {
+      Diagnostics.error(processing.messager(), method, "@Produces uses an unknown response type '" + name + "'");
+      return Optional.empty();
+    }
+
+    if (type != ResponseType.JSON && type != ResponseType.XML) {
+      Diagnostics.error(processing.messager(), method, "@Produces supports only ResponseType.JSON and ResponseType.XML");
+      return Optional.empty();
+    }
+
+    return Optional.of(type);
   }
 
 

@@ -2,16 +2,8 @@ plugins {
     alias(libs.plugins.iridium.test)
 }
 
-subprojects {
-    repositories {
-        maven {
-            url = uri("https://nexus.int.yyuh.de/repository/maven-public")
-        }
-        maven {
-            url = uri("https://nexus.int.yyuh.de/repository/maven-snapshots")
-        }
-    }
-}
+group = "cc.asylum.internal"
+version = "0.0.0"
 
 gradle.projectsEvaluated {
     subprojects {

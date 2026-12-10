@@ -1,10 +1,10 @@
 package cc.asylum.iridium.core.annotation.processor;
 
+import cc.asylum.iridium.codegen.Generated;
+import cc.asylum.iridium.codegen.Service;
+import cc.asylum.iridium.core.annotation.Internal;
 import com.sun.source.util.TreePath;
 import com.sun.source.util.Trees;
-import cc.asylum.iridium.codegen.Service;
-import cc.asylum.iridium.codegen.Generated;
-import cc.asylum.iridium.core.annotation.Internal;
 
 import javax.annotation.processing.AbstractProcessor;
 import javax.annotation.processing.ProcessingEnvironment;
