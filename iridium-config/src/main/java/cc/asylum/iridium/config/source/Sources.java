@@ -16,6 +16,10 @@ import java.util.Set;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
+/**
+ * Resolved configuration sources merged by precedence: command-line arguments,
+ * environment variables, system properties and classpath files.
+ */
 public final class Sources {
 
   private static final Pattern PROFILE = Pattern.compile("[A-Za-z0-9_-]+");
@@ -36,6 +40,15 @@ public final class Sources {
     this.environment = environment;
   }
 
+  /**
+   * Loads and merges all configuration sources.
+   *
+   * @param loader the class loader used to find configuration files
+   * @param args the command-line arguments
+   * @param environment the environment variables
+   * @param systemProperties the system properties
+   * @return the resolved sources, or an error
+   */
   public static Result<Sources, ConfigError> load(
       final ClassLoader loader,
       final String[] args,
@@ -61,6 +74,12 @@ public final class Sources {
     ConfigFiles.flatten(prefix, node, out);
   }
 
+  /**
+   * Returns the value for the key, using the highest-precedence source.
+   *
+   * @param key the configuration key
+   * @return the value, or {@code null} when the key is absent
+   */
   public String get(final String key) {
     if (arguments.contains(key)) {
       return arguments.get(key);
@@ -76,6 +95,12 @@ public final class Sources {
     return files.get(key);
   }
 
+  /**
+   * Returns whether the key is defined in any source.
+   *
+   * @param key the configuration key
+   * @return {@code true} when the key has a value
+   */
   public boolean has(final String key) {
     return arguments.contains(key)
         || fromEnvironment(key) != null
@@ -83,6 +108,12 @@ public final class Sources {
         || files.contains(key);
   }
 
+  /**
+   * Returns whether any key under the prefix is defined.
+   *
+   * @param prefix the configuration key prefix
+   * @return {@code true} when at least one key matches the prefix
+   */
   public boolean present(final String prefix) {
     if (anyStored(key -> matchesPrefix(key, prefix))) {
       return true;
@@ -97,6 +128,13 @@ public final class Sources {
     return false;
   }
 
+  /**
+   * Returns whether an indexed entry exists for the prefix.
+   *
+   * @param prefix the configuration key prefix
+   * @param index the zero-based index
+   * @return {@code true} when the indexed entry is defined
+   */
   public boolean hasIndex(
       final String prefix,
       final int index) {
@@ -110,6 +148,12 @@ public final class Sources {
         || Keys.canonical(key).startsWith(canonical + "["));
   }
 
+  /**
+   * Returns the direct children of the prefix with their values.
+   *
+   * @param prefix the configuration key prefix
+   * @return the child names mapped to their values
+   */
   public Map<String, String> children(final String prefix) {
     final Map<String, String> result = new LinkedHashMap<>();
     for (final String key : storedKeys()) {

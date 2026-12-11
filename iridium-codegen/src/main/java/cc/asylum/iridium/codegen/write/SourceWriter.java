@@ -18,6 +18,11 @@ import java.io.Writer;
 import java.time.Instant;
 import java.util.function.Consumer;
 
+/**
+ * Writes generated Java sources and service files through the Forgery backend.
+ *
+ * <p>All methods are stateless; the class is a static utility holder.
+ */
 public final class SourceWriter {
 
   private static final String AUTHOR = "Iridium";
@@ -26,12 +31,26 @@ public final class SourceWriter {
   private SourceWriter() {
   }
 
+  /**
+   * Configures a class builder for a generated type, marking it public, final
+   * and {@link Generated}.
+   *
+   * @param type the class builder to configure
+   * @param configure additional configuration applied after the baseline
+   */
   public static void generatedClass(final ClassBuilder type, final Consumer<ClassBuilder> configure) {
     type.public_().final_();
     type.annotation(generated());
     configure.accept(type);
   }
 
+  /**
+   * Creates a nested-type factory that marks generated nested classes
+   * {@link Generated}.
+   *
+   * @param owner the enclosing class builder
+   * @return a factory for nested types
+   */
   public static NestedTypes nested(final ClassBuilder owner) {
     return (name, configure) -> {
       owner.nestedClass(name, nested -> {
@@ -50,6 +69,16 @@ public final class SourceWriter {
       .build();
   }
 
+  /**
+   * Writes a generated Java source file.
+   *
+   * @param filer the file creator
+   * @param pkg the package of the generated type
+   * @param name the simple name of the generated type
+   * @param configure callback that populates the class
+   * @param originatingElements the originating elements for incremental
+   *     compilation
+   */
   public static void writeJava(
     final Filer filer,
     final String pkg,
@@ -65,6 +94,15 @@ public final class SourceWriter {
     }
   }
 
+  /**
+   * Writes a {@code META-INF/services} entry for the given service class.
+   *
+   * @param filer the file creator
+   * @param service the service interface
+   * @param implFqcn the implementation's fully qualified name
+   * @param originatingElements the originating elements for incremental
+   *     compilation
+   */
   public static void writeService(
     final Filer filer,
     final Class<?> service,
@@ -74,6 +112,15 @@ public final class SourceWriter {
     writeService(filer, service.getName(), implFqcn, originatingElements);
   }
 
+  /**
+   * Writes a {@code META-INF/services} entry for the named service.
+   *
+   * @param filer the file creator
+   * @param serviceName the service's fully qualified name
+   * @param implFqcn the implementation's fully qualified name
+   * @param originatingElements the originating elements for incremental
+   *     compilation
+   */
   public static void writeService(
     final Filer filer,
     final String serviceName,

@@ -48,6 +48,10 @@ import java.util.List;
 import java.util.Optional;
 import java.util.ServiceLoader;
 
+/**
+ * Emits handler classes and registration code for {@link RestController}
+ * methods, including parameter binding and response-type handling.
+ */
 @Internal
 public final class RouteWriter {
 
@@ -57,6 +61,11 @@ public final class RouteWriter {
   private final Processing processing;
   private final Names names = new Names();
 
+  /**
+   * Creates a writer, loading parameter binders from the classpath.
+   *
+   * @param processing the annotation-processing context
+   */
   public RouteWriter(final Processing processing) {
     final List<ParameterBinder> binders = ServiceLoader.load(
         ParameterBinderFactory.class,
@@ -70,6 +79,13 @@ public final class RouteWriter {
       processing.types(), processing.elements(), new RequestConversion(processing.types()), binders);
   }
 
+  /**
+   * Builds constructor arguments that resolve an instance from the bean pool.
+   *
+   * @param constructor the constructor to resolve arguments for
+   * @param processing the annotation-processing context
+   * @return the constructor argument expressions
+   */
   public List<Expr> args(final ExecutableElement constructor, final Processing processing) {
     return new BeanRegistration(
       processing,
@@ -77,6 +93,13 @@ public final class RouteWriter {
     ).args(constructor, beanLookup());
   }
 
+  /**
+   * Extracts the HTTP method and path from a controller method's mapping
+   * annotation.
+   *
+   * @param method the controller method
+   * @return the mapping, or empty when the method is not mapped
+   */
   public Optional<MethodMapping> mappingOf(final ExecutableElement method) {
     final HttpMapping mapping = Mirrors.meta(method, HttpMapping.class);
     if (mapping == null) {
@@ -87,18 +110,46 @@ public final class RouteWriter {
     return Optional.of(new MethodMapping(mapping.method(), Mirrors.string(mirror, "value", "")));
   }
 
+  /**
+   * Returns the route prefix declared by {@link RestController}.
+   *
+   * @param controller the controller type
+   * @return the prefix, empty when none is declared
+   */
   public String prefixOf(final TypeElement controller) {
     return Mirrors.string(controller, RestController.class, "value", "");
   }
 
+  /**
+   * Joins a controller prefix and a method path.
+   *
+   * @param prefix the controller prefix
+   * @param path the method path
+   * @return the resolved route path
+   */
   public static String resolvePath(final String prefix, final String path) {
     return Paths.join(prefix, path);
   }
 
+  /**
+   * Emits an expression referring to the bean pool instance.
+   *
+   * @return the bean pool lookup expression
+   */
   public Expr beanLookup() {
     return Exprs.invokeStatic(BeanPool.class, "instance");
   }
 
+  /**
+   * Emits a {@link Handler} type for a controller method and returns an
+   * expression instantiating it.
+   *
+   * @param nested the nested-type builder receiving the generated handler
+   * @param controller the controller type
+   * @param method the controller method
+   * @return the handler instantiation expression, or empty when a parameter
+   *     cannot be bound
+   */
   public Optional<Expr> routeHandler(
     final NestedTypes nested,
     final TypeElement controller,
@@ -232,6 +283,12 @@ public final class RouteWriter {
     return binding != null && binding.value() == BindingSource.BODY;
   }
 
+  /**
+   * Lists the declared methods of a controller type.
+   *
+   * @param controller the controller type
+   * @return the controller methods
+   */
   public static List<ExecutableElement> handlerMethods(final TypeElement controller) {
     final List<ExecutableElement> result = new ArrayList<>();
 

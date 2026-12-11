@@ -5,10 +5,19 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
+/**
+ * Requires the annotated numeric field to be less than or equal to
+ * {@link #value()}.
+ */
 @Constraint
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.FIELD)
 public @interface Max {
 
+  /**
+   * Returns the inclusive maximum.
+   *
+   * @return the maximum value
+   */
   long value();
 }

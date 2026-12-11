@@ -27,15 +27,36 @@ import javax.lang.model.element.*;
 import javax.lang.model.util.Elements;
 import java.util.*;
 
+/**
+ * Generates a {@link Validator} implementation for a type by emitting checks
+ * for each of its {@link Constraint}-annotated fields. This is an internal
+ * code-generation helper.
+ */
 @Internal
 public final class ValidatorWriter {
 
   private final List<ConstraintCheck> checks;
 
+  /**
+   * Creates a writer using the check set built from the given utilities.
+   *
+   * @param types the type utilities
+   * @param elements the element utilities
+   * @param messager the diagnostics sink
+   */
   public ValidatorWriter(final javax.lang.model.util.Types types, final Elements elements, final Messager messager) {
     this.checks = ConstraintChecks.all(types, elements, messager);
   }
 
+  /**
+   * Writes a validator for the given type.
+   *
+   * @param filer the filer used to emit sources
+   * @param pkg the target package
+   * @param type the type to validate
+   * @param name the generated validator class name
+   * @return {@code true} if a validator was generated
+   */
   public boolean write(final Filer filer, final String pkg, final TypeElement type, final String name) {
     final List<ValidatedField> fields = fields(type);
     if (fields.isEmpty()) {

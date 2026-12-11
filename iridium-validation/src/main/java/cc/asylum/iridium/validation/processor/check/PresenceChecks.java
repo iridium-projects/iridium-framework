@@ -18,17 +18,30 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Emits checks for presence constraints such as {@link NotNull}, {@link
+ * NotBlank}, {@link NotEmpty}, and {@link Size}.
+ */
 @Internal
 public final class PresenceChecks implements ConstraintCheck {
 
   private final javax.lang.model.util.Types types;
   private final Elements elements;
 
+  /**
+   * Creates the check using the given type utilities.
+   *
+   * @param types the type utilities
+   * @param elements the element utilities
+   */
   public PresenceChecks(final javax.lang.model.util.Types types, final Elements elements) {
     this.types = types;
     this.elements = elements;
   }
 
+  /**
+   * {@inheritDoc}
+   */
   @Override
   public List<Stmt> emit(final ValidatedField field, final Map<String, String> patterns) {
     final Element element = field.element();

@@ -6,6 +6,12 @@ import java.io.StringWriter;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
+/**
+ * Formats log events and writes them to standard output.
+ *
+ * <p>Writes are serialized through a single lock so concurrent loggers do not
+ * interleave their output.
+ */
 public final class LoggerFormat {
 
   private static final Object OUTPUT_LOCK = new Object();

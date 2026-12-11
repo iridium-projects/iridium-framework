@@ -10,11 +10,26 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Utility helpers for inspecting {@link AnnotationMirror} values during
+ * annotation processing.
+ *
+ * <p>All methods are stateless; the class is a static utility holder.
+ */
 public final class Mirrors {
 
   private Mirrors() {
   }
 
+  /**
+   * Finds the meta-annotation of the given type on any of an element's
+   * annotations.
+   *
+   * @param element the annotated element
+   * @param meta the meta-annotation type to find
+   * @param <A> the meta-annotation type
+   * @return the meta-annotation, or {@code null} if absent
+   */
   public static <A extends Annotation> A meta(final Element element, final Class<A> meta) {
     for (final AnnotationMirror mirror : element.getAnnotationMirrors()) {
       final A found = mirror.getAnnotationType().asElement().getAnnotation(meta);
@@ -26,6 +41,14 @@ public final class Mirrors {
     return null;
   }
 
+  /**
+   * Finds an annotation mirror whose annotation type carries the given
+   * meta-annotation.
+   *
+   * @param element the annotated element
+   * @param meta the meta-annotation type to match
+   * @return the matching annotation mirror, or {@code null} if absent
+   */
   public static AnnotationMirror withMeta(final Element element, final Class<? extends Annotation> meta) {
     for (final AnnotationMirror mirror : element.getAnnotationMirrors()) {
       if (mirror.getAnnotationType().asElement().getAnnotation(meta) != null) {
@@ -35,10 +58,25 @@ public final class Mirrors {
     return null;
   }
 
+  /**
+   * Reports whether any of an element's annotations carries the given
+   * meta-annotation.
+   *
+   * @param element the annotated element
+   * @param meta the meta-annotation type to test
+   * @return {@code true} if the meta-annotation is present
+   */
   public static boolean hasMeta(final Element element, final Class<? extends Annotation> meta) {
     return meta(element, meta) != null;
   }
 
+  /**
+   * Finds the first annotation mirror of the given type on an element.
+   *
+   * @param element the annotated element
+   * @param type the annotation type to find
+   * @return the annotation mirror, or {@code null} if absent
+   */
   public static AnnotationMirror of(final Element element, final Class<? extends Annotation> type) {
     final String name = type.getCanonicalName();
     for (final AnnotationMirror mirror : element.getAnnotationMirrors()) {
@@ -51,6 +89,13 @@ public final class Mirrors {
     return null;
   }
 
+  /**
+   * Returns every annotation mirror of the given type on an element.
+   *
+   * @param element the annotated element
+   * @param type the annotation type to collect
+   * @return the matching annotation mirrors
+   */
   public static List<AnnotationMirror> all(final Element element, final Class<? extends Annotation> type) {
     final String name = type.getCanonicalName();
     final List<AnnotationMirror> found = new ArrayList<>();
@@ -62,10 +107,24 @@ public final class Mirrors {
     return found;
   }
 
+  /**
+   * Returns the qualified name of an annotation's type.
+   *
+   * @param mirror the annotation mirror
+   * @return the annotation type's qualified name
+   */
   public static String qualified(final AnnotationMirror mirror) {
     return ((TypeElement) mirror.getAnnotationType().asElement()).getQualifiedName().toString();
   }
 
+  /**
+   * Reads an annotation member value, using declared defaults.
+   *
+   * @param elements the element utilities
+   * @param mirror the annotation mirror
+   * @param name the member name
+   * @return the member value, or {@code null} if the member is absent
+   */
   public static Object member(final javax.lang.model.util.Elements elements, final AnnotationMirror mirror, final String name) {
     for (final Map.Entry<? extends ExecutableElement, ? extends AnnotationValue> entry : elements.getElementValuesWithDefaults(mirror).entrySet()) {
       if (entry.getKey().getSimpleName().contentEquals(name)) {
@@ -75,6 +134,13 @@ public final class Mirrors {
     return null;
   }
 
+  /**
+   * Reads an explicitly set annotation member value.
+   *
+   * @param mirror the annotation mirror; may be {@code null}
+   * @param member the member name
+   * @return the member value, or {@code null} if absent or the mirror is null
+   */
   public static Object memberValue(final AnnotationMirror mirror, final String member) {
     if (mirror == null) {
       return null;
@@ -87,16 +153,42 @@ public final class Mirrors {
     return null;
   }
 
+  /**
+   * Reads an annotation member as a string, falling back when it is absent.
+   *
+   * @param mirror the annotation mirror
+   * @param member the member name
+   * @param fallback the value to return when the member is not set
+   * @return the member value or the fallback
+   */
   public static String string(final AnnotationMirror mirror, final String member, final String fallback) {
     final Object value = memberValue(mirror, member);
     return value == null ? fallback : value.toString();
   }
 
+  /**
+   * Reads an annotation member as a boolean, falling back when it is absent.
+   *
+   * @param mirror the annotation mirror
+   * @param member the member name
+   * @param fallback the value to return when the member is not set
+   * @return the member value or the fallback
+   */
   public static boolean bool(final AnnotationMirror mirror, final String member, final boolean fallback) {
     final Object value = memberValue(mirror, member);
     return value instanceof final Boolean bool ? bool : fallback;
   }
 
+  /**
+   * Reads a string member of an annotation found on an element.
+   *
+   * @param element the annotated element
+   * @param type the annotation type
+   * @param member the member name
+   * @param fallback the value to return when the annotation or member is
+   *     absent
+   * @return the member value or the fallback
+   */
   public static String string(final Element element, final Class<? extends Annotation> type, final String member, final String fallback) {
     return string(of(element, type), member, fallback);
   }

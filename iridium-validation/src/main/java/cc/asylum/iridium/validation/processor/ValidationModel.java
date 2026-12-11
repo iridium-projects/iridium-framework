@@ -17,6 +17,10 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+/**
+ * Accumulates validated types across rounds and writes the generated {@link
+ * ValidationRegistrar} that registers their generated validators.
+ */
 public final class ValidationModel {
 
   private static final String REGISTRAR = "ValidationRegistrarGenerated";
@@ -25,6 +29,11 @@ public final class ValidationModel {
   private String pkg;
   private boolean written;
 
+  /**
+   * Returns the canonical names of the supported constraint annotations.
+   *
+   * @return the supported annotation type names
+   */
   public static Set<String> annotations() {
     return Stream.of(
         AssertFalse.class, AssertTrue.class, Digits.class, Email.class, EscapeHtml.class,
@@ -35,6 +44,11 @@ public final class ValidationModel {
       .collect(Collectors.toUnmodifiableSet());
   }
 
+  /**
+   * Writes validators for the validated types found in the current round.
+   *
+   * @param processing the current processing context
+   */
   public void round(final Processing processing) {
     if (pkg == null) {
       pkg = Elements.generatedPackage(
@@ -50,6 +64,11 @@ public final class ValidationModel {
     }
   }
 
+  /**
+   * Writes the aggregated registrar for all validated types.
+   *
+   * @param filer the filer used to emit the registrar
+   */
   public void finish(final Filer filer) {
     if (validated.isEmpty() || written) {
       return;

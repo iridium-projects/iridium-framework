@@ -5,6 +5,9 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
+/**
+ * Requires the annotated numeric field to be positive or zero.
+ */
 @Constraint
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.FIELD)

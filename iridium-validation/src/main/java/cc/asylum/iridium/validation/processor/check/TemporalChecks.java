@@ -15,6 +15,10 @@ import javax.lang.model.element.TypeElement;
 import javax.lang.model.util.Elements;
 import java.util.*;
 
+/**
+ * Emits checks for {@link Past} and {@link Future} on {@link java.util.Date}
+ * and {@code java.time} values.
+ */
 @Internal
 public final class TemporalChecks implements ConstraintCheck {
 
@@ -22,12 +26,22 @@ public final class TemporalChecks implements ConstraintCheck {
   private final Elements elements;
   private final Messager messager;
 
+  /**
+   * Creates the check using the given utilities.
+   *
+   * @param types the type utilities
+   * @param elements the element utilities
+   * @param messager the diagnostics sink
+   */
   public TemporalChecks(final javax.lang.model.util.Types types, final Elements elements, final Messager messager) {
     this.types = types;
     this.elements = elements;
     this.messager = messager;
   }
 
+  /**
+   * {@inheritDoc}
+   */
   @Override
   public List<Stmt> emit(final ValidatedField field, final Map<String, String> patterns) {
     final List<Stmt> statements = new ArrayList<>();

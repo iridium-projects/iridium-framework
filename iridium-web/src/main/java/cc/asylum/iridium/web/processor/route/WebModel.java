@@ -19,11 +19,21 @@ import javax.lang.model.element.TypeElement;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
+/**
+ * Generates the {@link WebRegistrar} that wires controllers and middleware into
+ * a {@link Router}.
+ */
 public final class WebModel {
 
   private WebModel() {
   }
 
+  /**
+   * Scans the current round for {@link RestController} types and middleware,
+   * then writes their registration code.
+   *
+   * @param processing the annotation-processing context
+   */
   public static void generate(final Processing processing) {
     final Set<TypeElement> controllers = new LinkedHashSet<>();
     final Set<TypeElement> middlewares = new LinkedHashSet<>();

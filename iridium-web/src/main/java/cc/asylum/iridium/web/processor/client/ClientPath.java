@@ -10,6 +10,10 @@ import cc.asylum.iridium.web.http.HttpClients;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Builds request path expressions for generated clients, substituting path
+ * variables and appending encoded query parameters.
+ */
 @Internal
 public final class ClientPath {
 
@@ -18,6 +22,15 @@ public final class ClientPath {
   private ClientPath() {
   }
 
+  /**
+   * Builds an expression that renders a path with its variables and query
+   * parameters.
+   *
+   * @param path the path template containing {@code {name}} placeholders
+   * @param pathArgs alternating variable names and argument names
+   * @param query alternating query parameter names and argument names
+   * @return the path expression
+   */
   public static Expr expression(
     final String path,
     final List<String> pathArgs,

@@ -5,6 +5,12 @@ import cc.asylum.iridium.core.result.Result;
 import java.util.List;
 import java.util.ServiceLoader;
 
+/**
+ * Entry point for validating objects and escaping their values.
+ *
+ * <p>Validators are initialized lazily from discovered {@link
+ * ValidationRegistrar} services. All methods are thread-safe.
+ */
 public final class Validation {
 
   private static final ValidatorRegistry REGISTRY = new ValidatorRegistry();
@@ -13,6 +19,10 @@ public final class Validation {
   private Validation() {
   }
 
+  /**
+   * Clears the registry and forces re-initialization on next use. Primarily
+   * intended for tests.
+   */
   public static void reset() {
     synchronized (Validation.class) {
       REGISTRY.clear();
@@ -20,6 +30,10 @@ public final class Validation {
     }
   }
 
+  /**
+   * Loads validators from discovered {@link ValidationRegistrar} services. Safe
+   * to call repeatedly; only the first call performs work.
+   */
   public static void initialize() {
     if (initialized) {
       return;
@@ -39,6 +53,14 @@ public final class Validation {
     }
   }
 
+  /**
+   * Validates a value using the validator registered for its runtime type. A
+   * {@code null} value produces a single "must not be null" violation.
+   *
+   * @param value the value to validate
+   * @param <T> the value type
+   * @return the value on success, or the collected violations on failure
+   */
   @SuppressWarnings("unchecked")
   public static <T> Result<T, List<ConstraintViolation>> validate(final T value) {
     initialize();
@@ -55,6 +77,14 @@ public final class Validation {
     return validator.validate(value);
   }
 
+  /**
+   * Escapes a value using its registered {@link Escaper}, if any. Returns the
+   * value unchanged when no escaper is registered.
+   *
+   * @param value the value to escape
+   * @param <T> the value type
+   * @return the escaped value, or {@code null} if the input was {@code null}
+   */
   @SuppressWarnings("unchecked")
   public static <T> T escape(final T value) {
     initialize();

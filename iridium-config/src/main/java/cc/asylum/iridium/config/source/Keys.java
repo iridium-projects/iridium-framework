@@ -3,6 +3,10 @@ package cc.asylum.iridium.config.source;
 import java.util.List;
 import java.util.Locale;
 
+/**
+ * Helpers for joining, canonicalizing and translating configuration keys,
+ * including their environment variable forms.
+ */
 public final class Keys {
 
   private Keys() {

@@ -16,15 +16,33 @@ import javax.annotation.processing.Messager;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
 
+/**
+ * Writes generated {@link SerializationTarget} implementations for
+ * {@link Serializable} types. This is an internal code-generation helper.
+ */
 @Internal
 public final class SerializationWriter {
 
   private final Messager messager;
 
+  /**
+   * Creates a writer that reports diagnostics through {@code messager}.
+   *
+   * @param messager the diagnostics sink
+   */
   public SerializationWriter(final Messager messager) {
     this.messager = messager;
   }
 
+  /**
+   * Writes the serialization target for a type.
+   *
+   * @param filer the filer used to emit sources
+   * @param pkg the target package
+   * @param type the annotated type
+   * @param format the serialization format
+   * @return {@code true} if a target was generated
+   */
   public boolean write(
       final Filer filer,
       final String pkg,
@@ -40,6 +58,13 @@ public final class SerializationWriter {
     return true;
   }
 
+  /**
+   * Returns the generated target class name for a type and format.
+   *
+   * @param type the source type
+   * @param format the serialization format
+   * @return the generated simple class name
+   */
   public static String targetName(final TypeElement type, final Serializable.Format format) {
     return type.getSimpleName() + suffix(format) + "SerializationTarget";
   }

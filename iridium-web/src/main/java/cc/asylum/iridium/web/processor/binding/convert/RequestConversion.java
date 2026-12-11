@@ -6,21 +6,38 @@ import cc.asylum.iridium.codegen.code.Types;
 import cc.asylum.iridium.codegen.model.TypeMirrors;
 import cc.asylum.iridium.core.annotation.Internal;
 import cc.asylum.iridium.web.controller.Parameters;
-import cc.asylum.iridium.web.serialization.Serializers;
+import cc.asylum.iridium.serialization.Serializers;
 
 import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import java.util.Optional;
 
+/**
+ * Builds expressions that convert raw request values into controller parameter
+ * types.
+ */
 @Internal
 public final class RequestConversion {
 
   private final javax.lang.model.util.Types types;
 
+  /**
+   * Creates a conversion strategy.
+   *
+   * @param types the annotation-processing type utilities
+   */
   public RequestConversion(final javax.lang.model.util.Types types) {
     this.types = types;
   }
 
+  /**
+   * Emits an expression converting a raw value to the target type.
+   *
+   * @param type the target type
+   * @param raw the raw value expression
+   * @param body whether the raw value comes from the request body
+   * @return the conversion expression
+   */
   public Expr convert(final TypeMirror type, final Expr raw, final boolean body) {
     if (body && type.getKind() == TypeKind.ARRAY && "byte[]".equals(type.toString())) {
       return raw;
@@ -37,6 +54,14 @@ public final class RequestConversion {
     return boxed(TypeMirrors.qualified(types, type), raw, type);
   }
 
+  /**
+   * Wraps a raw value in an {@link Optional}, mapping it to the inner type when
+   * possible.
+   *
+   * @param inner the optional's value type
+   * @param raw the raw value expression
+   * @return the optional expression
+   */
   public Expr optionalWrap(final TypeMirror inner, final Expr raw) {
     final Expr optional = Exprs.invokeStatic(Optional.class, "ofNullable", raw);
     final ParsedConversion parsed = parsed(TypeMirrors.qualified(types, inner));

@@ -13,10 +13,19 @@ import cc.asylum.iridium.event.Subscribe;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
 
+/**
+ * Registers an {@link EventBus} bean when at least one {@code @Subscribe}
+ * method is present.
+ */
 @Internal
 @Service(before = BeanContributor.class)
 public final class EventBusContributor implements BeanContributor {
 
+  /**
+   * Adds the event bus bean when subscribers are found.
+   *
+   * @param registration the bean registration context
+   */
   @Override
   public void contribute(final BeanRegistration registration) {
     if (registration.methods(Subscribe.class).isEmpty() || registration.claimed("eventBus")) {

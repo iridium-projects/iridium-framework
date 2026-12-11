@@ -7,14 +7,29 @@ import cc.asylum.iridium.web.controller.Parameters;
 import cc.asylum.iridium.web.controller.parameter.BindingSource;
 import cc.asylum.iridium.web.response.Response;
 
+/**
+ * Builds expressions that read raw values from the generated handler's request
+ * variable.
+ */
 @Internal
 public final class RequestRead {
 
+  /**
+   * Expression referring to the request variable named {@code _request}.
+   */
   public static final Expr REQUEST = Exprs.name("_request");
 
   private RequestRead() {
   }
 
+  /**
+   * Emits an expression reading a raw value from the given binding source.
+   *
+   * @param source the binding source
+   * @param name the value name
+   * @param fallback expression used when the value is absent
+   * @return the read expression
+   */
   public static Expr raw(final BindingSource source, final String name, final Expr fallback) {
     if (source == BindingSource.BODY) {
       return Exprs.invokeStatic(Parameters.class, "bodyBytes", REQUEST);
@@ -30,10 +45,22 @@ public final class RequestRead {
     return Exprs.invokeStatic(Parameters.class, method, REQUEST, Expr.lit(name), fallback);
   }
 
+  /**
+   * Emits an expression returning a {@code 400 Bad Request} response.
+   *
+   * @param body the response body expression
+   * @return the response expression
+   */
   public static Expr badRequest(final Expr body) {
     return Exprs.invokeStatic(Response.class, "badRequest").invoke("body", body);
   }
 
+  /**
+   * Returns a human-readable label for a binding source.
+   *
+   * @param source the binding source
+   * @return the label used in error messages
+   */
   public static String label(final BindingSource source) {
     return switch (source) {
       case PATH -> "path variable";

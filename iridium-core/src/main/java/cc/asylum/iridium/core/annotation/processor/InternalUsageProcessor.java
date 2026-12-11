@@ -16,6 +16,14 @@ import javax.lang.model.element.TypeElement;
 import java.lang.reflect.Field;
 import java.util.Set;
 
+/**
+ * Annotation processor that warns about usage of internal framework types.
+ *
+ * <p>For every compilation root outside the framework and not marked with
+ * {@code @Generated}, the sources are scanned for references to types annotated
+ * with {@link Internal}. Matching references produce a warning. Processing is
+ * isolating and claims no annotations.
+ */
 @Internal
 @Service(isolating = true)
 @SupportedAnnotationTypes("*")
@@ -25,6 +33,11 @@ public final class InternalUsageProcessor extends AbstractProcessor {
 
   private Trees trees;
 
+  /**
+   * Initializes the processor and resolves the compiler tree API.
+   *
+   * @param processingEnv the processing environment supplied by the compiler
+   */
   @Override
   public synchronized void init(final ProcessingEnvironment processingEnv) {
     super.init(processingEnv);
@@ -57,11 +70,23 @@ public final class InternalUsageProcessor extends AbstractProcessor {
     }
   }
 
+  /**
+   * Returns the latest source version supported by the running compiler.
+   *
+   * @return the latest supported source version
+   */
   @Override
   public SourceVersion getSupportedSourceVersion() {
     return SourceVersion.latestSupported();
   }
 
+  /**
+   * Scans the current round's roots for internal type usage.
+   *
+   * @param annotations the annotations present in this round, ignored here
+   * @param roundEnv the current round environment
+   * @return always {@code false}, so no annotations are claimed
+   */
   @Override
   public boolean process(final Set<? extends TypeElement> annotations, final RoundEnvironment roundEnv) {
     if (roundEnv.processingOver() || trees == null) {

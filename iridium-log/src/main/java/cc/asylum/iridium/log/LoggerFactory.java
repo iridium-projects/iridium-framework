@@ -11,6 +11,14 @@ import java.util.Map.Entry;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
+/**
+ * SLF4J {@link ILoggerFactory} that creates level-thresholded {@link Logger}
+ * instances.
+ *
+ * <p>Thresholds are read from the {@code iridium.log.level} system property and
+ * from {@code iridium.log.level.<logger>} overrides, falling back to the
+ * {@code IRIDIUM_LOG_LEVEL} environment variable and then to {@code INFO}.
+ */
 public final class LoggerFactory implements ILoggerFactory {
 
   private static final String LEVEL_PREFIX = "iridium.log.level.";
@@ -21,6 +29,10 @@ public final class LoggerFactory implements ILoggerFactory {
   private final Map<String, Integer> thresholds;
   private final ConcurrentMap<String, Logger> loggers = new ConcurrentHashMap<>();
 
+  /**
+   * Creates a factory, resolving the root level and per-logger thresholds from
+   * the environment.
+   */
   public LoggerFactory() {
     final var rootLevelEnv = System.getenv()
         .getOrDefault(ROOT_LEVEL_ENV, "INFO");
@@ -32,6 +44,13 @@ public final class LoggerFactory implements ILoggerFactory {
     thresholds = loadThresholds();
   }
 
+  /**
+   * Returns the logger for the given name, creating and caching it on first
+   * use.
+   *
+   * @param name the logger name
+   * @return the shared logger instance for {@code name}
+   */
   @Override
   public Logger getLogger(final String name) {
     return loggers.computeIfAbsent(

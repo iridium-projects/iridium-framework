@@ -20,14 +20,32 @@ import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.TypeElement;
 import java.util.*;
 
+/**
+ * Annotation processor that generates the {@link BeanRegistrar} for the bean pool.
+ *
+ * <p>It discovers {@code @Register} types, orders them by constructor
+ * dependencies, and delegates bean creation to {@link BeanContributor}
+ * implementations. Contributions from contributors annotated to run before
+ * components are applied first.
+ */
 @Service
 public final class BeanProcessor extends Processor {
 
+  /**
+   * Returns the supported annotation pattern.
+   *
+   * @return a set containing the wildcard {@code "*"}
+   */
   @Override
   public Set<String> getSupportedAnnotationTypes() {
     return Set.of("*");
   }
 
+  /**
+   * Generates the registrar for the current processing round.
+   *
+   * @param processing the current processing context
+   */
   @Override
   protected void process(final Processing processing) {
     final var roots = Elements.rootTypes(processing.round(), ElementKind.CLASS, ElementKind.RECORD, ElementKind.INTERFACE);
@@ -75,7 +93,13 @@ public final class BeanProcessor extends Processor {
     }
 
     for (final TypeElement type : suffixed) {
-      put(registration, type, Exprs.new_(Types.of(type.getQualifiedName() + Mirrors.meta(type, Register.class).suffix())));
+      final var register  = Mirrors.meta(type, Register.class);
+
+      if (register == null ){
+        throw new NullPointerException("register annotation is null for " + type);
+      }
+
+      put(registration, type, Exprs.new_(Types.of(type.getQualifiedName() + register.suffix())));
     }
   }
 

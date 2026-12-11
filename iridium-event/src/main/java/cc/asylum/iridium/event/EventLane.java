@@ -5,6 +5,12 @@ import cc.asylum.iridium.event.worker.EventDelivery;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 
+/**
+ * A fixed-capacity, single-producer/single-consumer ring buffer of published
+ * events. Producers {@link #offer offer} definitions and payloads, consumers
+ * {@link #poll poll} them into an {@link EventDelivery}. Internal to the event
+ * worker.
+ */
 final class EventLane {
 
   private static final VarHandle SEQUENCE = MethodHandles.arrayElementVarHandle(long[].class);

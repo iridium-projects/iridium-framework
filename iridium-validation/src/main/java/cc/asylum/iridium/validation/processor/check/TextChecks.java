@@ -11,11 +11,20 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Emits checks for {@link Pattern} and {@link Email}.
+ */
 @Internal
 public final class TextChecks implements ConstraintCheck {
 
+  /**
+   * The regular expression used to validate email addresses.
+   */
   public static final String EMAIL_REGEX = "^[^@\\s]+@[^@\\s.]+(\\.[^@\\s.]+)+$";
 
+  /**
+   * {@inheritDoc}
+   */
   @Override
   public List<Stmt> emit(final ValidatedField field, final Map<String, String> patterns) {
     final List<Stmt> statements = new ArrayList<>();

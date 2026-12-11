@@ -19,6 +19,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 
+/**
+ * Loads configuration from {@code application.properties} and YAML files on the
+ * classpath, including profile-specific variants.
+ */
 public final class ConfigFiles {
 
   private ConfigFiles() {

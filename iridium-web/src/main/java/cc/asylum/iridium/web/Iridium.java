@@ -8,6 +8,10 @@ import lombok.extern.slf4j.Slf4j;
 import java.util.ServiceLoader;
 import java.util.concurrent.CountDownLatch;
 
+/**
+ * Application entry point that boots configuration, the bean pool and the web
+ * server, then blocks until the process is shut down.
+ */
 @Slf4j
 public final class Iridium {
 
@@ -19,6 +23,14 @@ public final class Iridium {
     this.port = port;
   }
 
+  /**
+   * Starts the application after preparing configuration with the given
+   * arguments.
+   *
+   * @param host the interface to bind, or {@code null} for the server default
+   * @param port the TCP port to listen on
+   * @param args command-line arguments passed to the config initializer
+   */
   public static void run(final String host, final int port, final String[] args) {
     Banner.print();
 

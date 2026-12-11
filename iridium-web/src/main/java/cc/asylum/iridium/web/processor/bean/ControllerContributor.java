@@ -18,9 +18,20 @@ import java.util.Deque;
 import java.util.HashSet;
 import java.util.Set;
 
+/**
+ * Bean contributor that registers classes implementing a
+ * {@link RestController} interface as beans, unless they are abstract or
+ * already registered.
+ */
 @Service
 public final class ControllerContributor implements BeanContributor {
 
+  /**
+   * Registers controller implementations found among the round's root
+   * elements.
+   *
+   * @param registration the bean registration context
+   */
   @Override
   public void contribute(final BeanRegistration registration) {
     for (final Element root : registration.processing.round().getRootElements()) {

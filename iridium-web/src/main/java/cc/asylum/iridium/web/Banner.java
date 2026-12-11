@@ -2,6 +2,9 @@ package cc.asylum.iridium.web;
 
 import cc.asylum.iridium.core.annotation.Internal;
 
+/**
+ * Renders the Iridium startup banner, including the ASCII mark and slogan.
+ */
 @Internal
 public final class Banner {
 
@@ -40,6 +43,9 @@ public final class Banner {
   private Banner() {
   }
 
+  /**
+   * Prints the banner to standard output.
+   */
   public static void print() {
     final StringBuilder out = new StringBuilder(1024);
 

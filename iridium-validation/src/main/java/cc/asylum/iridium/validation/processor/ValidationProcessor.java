@@ -6,21 +6,41 @@ import cc.asylum.iridium.codegen.Service;
 
 import java.util.Set;
 
+/**
+ * Annotation processor that generates validators for types carrying Iridium
+ * constraint annotations and registers them with {@link
+ * cc.asylum.iridium.validation.Validation}.
+ */
 @Service
 public final class ValidationProcessor extends Processor {
 
   private final ValidationModel model = new ValidationModel();
 
+  /**
+   * Returns the supported constraint annotation names.
+   *
+   * @return the supported annotation types
+   */
   @Override
   public Set<String> getSupportedAnnotationTypes() {
     return ValidationModel.annotations();
   }
 
+  /**
+   * Delegates each round to the {@link ValidationModel}.
+   *
+   * @param processing the current processing context
+   */
   @Override
   protected void process(final Processing processing) {
     model.round(processing);
   }
 
+  /**
+   * Writes the generated registrar after the last round.
+   *
+   * @param processing the current processing context
+   */
   @Override
   protected void finish(final Processing processing) {
     model.finish(processing.filer());

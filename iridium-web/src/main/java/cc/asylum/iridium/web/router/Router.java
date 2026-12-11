@@ -18,11 +18,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.ServiceLoader;
 
+/**
+ * Central route registry and request dispatcher. Routes are registered by
+ * generated registrars and matched by method and path.
+ */
 @Getter
 @Internal
 @Component
 public final class Router {
 
+  /**
+   * Shared empty path-variable map used when a route captured no variables.
+   */
   public static final Map<String, String> NO_VARIABLES = Map.of();
 
   private final List<Route> routes = new ArrayList<>();
@@ -32,6 +39,13 @@ public final class Router {
 
   private List<Middleware> chain;
 
+  /**
+   * Registers a route.
+   *
+   * @param method the HTTP method
+   * @param path the path pattern
+   * @param handler the handler invoked on a match
+   */
   public void register(final String method, final String path, final Handler handler) {
     final Route route = new Route(method, Paths.normalize(path), handler);
 
@@ -53,16 +67,36 @@ public final class Router {
     return query < 0 ? path : path.substring(0, query);
   }
 
+  /**
+   * Adds a middleware to the chain applied to every dispatched request.
+   *
+   * @param middleware the middleware to add
+   */
   public void use(final Middleware middleware) {
     middlewares.add(middleware);
     chain = null;
   }
 
+  /**
+   * Reports whether the exact route for the given method and path consumes the
+   * request body.
+   *
+   * @param method the HTTP method
+   * @param path the request path
+   * @return {@code true} if the matched handler reads the body
+   */
   public boolean readsBody(final String method, final String path) {
     final Route route = exact.get(Request.normalizeMethod(method) + " " + Paths.normalize(stripQuery(path)));
     return route != null && route.readsBody();
   }
 
+  /**
+   * Matches a request against the registered routes and invokes the handler.
+   *
+   * @param request the request to dispatch
+   * @return the handler response, or a {@code 404} when no route matches
+   * @throws Exception if handling fails
+   */
   public Response<?> dispatch(final Request request) throws Exception {
     final String method = Request.normalizeMethod(request.method());
     final String path = Paths.normalize(stripQuery(request.path()));
@@ -141,6 +175,12 @@ public final class Router {
     return chain;
   }
 
+  /**
+   * Creates a router populated by every {@link WebRegistrar} found on the
+   * classpath.
+   *
+   * @return the populated router
+   */
   public static Router load() {
     final Router router = new Router();
 

@@ -47,8 +47,13 @@ include("iridium-event")
 gradle.beforeProject {
     group = "cc.asylum"
     version = "0.0.1"
+    if (path != ":") {
+        tasks.register("prepareKotlinBuildScriptModel")
+    }
 }
 
 include("iridium-validation")
 include("iridium-serialization")
 include("iridium-data")
+include("iridium-ws")
+include("iridium-messaging")

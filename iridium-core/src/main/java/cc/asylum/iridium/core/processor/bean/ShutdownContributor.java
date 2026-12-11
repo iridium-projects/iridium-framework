@@ -16,9 +16,21 @@ import cc.asylum.iridium.core.hook.ShutdownHook;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
 
+/**
+ * Generates {@link ShutdownHook} implementations for {@link OnShutdown} methods.
+ *
+ * <p>Each annotated method must belong to a {@code @Register} type with a
+ * registered bean. A nested hook class is generated whose {@code run()} invokes
+ * the annotated method and whose {@code priority()} mirrors the annotation.
+ */
 @Service
 public final class ShutdownContributor implements BeanContributor {
 
+  /**
+   * Contributes registrations and hooks for every {@link OnShutdown} method.
+   *
+   * @param registration the registration being built
+   */
   @Override
   public void contribute(final BeanRegistration registration) {
     for (final ExecutableElement method : registration.methods(OnShutdown.class)) {

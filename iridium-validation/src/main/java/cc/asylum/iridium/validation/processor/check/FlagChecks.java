@@ -10,9 +10,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Emits checks for {@link AssertTrue} and {@link AssertFalse}.
+ */
 @Internal
 public final class FlagChecks implements ConstraintCheck {
 
+  /**
+   * {@inheritDoc}
+   */
   @Override
   public List<Stmt> emit(final ValidatedField field, final Map<String, String> patterns) {
     final List<Stmt> statements = new ArrayList<>();

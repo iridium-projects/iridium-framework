@@ -3,14 +3,23 @@ package cc.asylum.iridium.web.response;
 import cc.asylum.iridium.core.annotation.Internal;
 import cc.asylum.iridium.core.result.Result;
 import cc.asylum.iridium.core.util.Strings;
-import cc.asylum.iridium.web.serialization.Serializers;
+import cc.asylum.iridium.serialization.Serializers;
 
 import java.io.OutputStream;
 import java.util.Map.Entry;
 
+/**
+ * Serializes response bodies according to their {@link ResponseType}.
+ */
 @Internal
 public final class ResponseWriter {
 
+  /**
+   * Serializes the response body to bytes.
+   *
+   * @param response the response to serialize
+   * @return the serialized bytes wrapped in a {@link Result}
+   */
   public Result<byte[], Exception> writeBody(final Response<?> response) {
     return Result.of(() -> {
       final Object body = response.body();
@@ -27,6 +36,13 @@ public final class ResponseWriter {
     });
   }
 
+  /**
+   * Serializes the response body and writes it to the given stream.
+   *
+   * @param response the response to serialize
+   * @param out the destination stream
+   * @throws Exception if serialization or writing fails
+   */
   public void writeBody(final Response<?> response, final OutputStream out) throws Exception {
     final Result<byte[], Exception> body = writeBody(response);
     if (body.isErr()) {
@@ -36,6 +52,13 @@ public final class ResponseWriter {
     out.write(body.unwrap());
   }
 
+  /**
+   * Resolves the content type for a response, honoring an explicit
+   * {@code Content-Type} header.
+   *
+   * @param response the response
+   * @return the content type, or {@code null} when there is no body
+   */
   public String contentType(final Response<?> response) {
     for (final Entry<String, String> header : response.headers().entrySet()) {
       if (header.getKey().equalsIgnoreCase("Content-Type")) {

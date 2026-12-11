@@ -16,6 +16,12 @@ import java.util.List;
 import java.util.ServiceLoader;
 import java.util.Set;
 
+/**
+ * Annotation processor that generates {@link
+ * cc.asylum.iridium.serialization.SerializationTarget} implementations for
+ * {@link Serializable} types and delegates format handling to discovered
+ * {@link SerializationContributor}s.
+ */
 @Service
 public final class SerializationProcessor extends Processor {
 
@@ -23,11 +29,21 @@ public final class SerializationProcessor extends Processor {
   private List<SerializationContributor> contributors;
   private String pkg;
 
+  /**
+   * Returns the {@link Serializable} annotation name.
+   *
+   * @return the supported annotation types
+   */
   @Override
   public Set<String> getSupportedAnnotationTypes() {
     return Set.of(Serializable.class.getCanonicalName());
   }
 
+  /**
+   * Processes all serializable types in the current round.
+   *
+   * @param processing the current processing context
+   */
   @Override
   protected void process(final Processing processing) {
     final Set<TypeElement> types = new LinkedHashSet<>();
@@ -91,6 +107,11 @@ public final class SerializationProcessor extends Processor {
     }
   }
 
+  /**
+   * Notifies contributors after the final round.
+   *
+   * @param processing the current processing context
+   */
   @Override
   protected void finish(final Processing processing) {
     if (contributors == null) {

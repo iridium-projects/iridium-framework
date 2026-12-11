@@ -13,6 +13,10 @@ import java.util.Objects;
 import java.util.Properties;
 import java.util.function.Function;
 
+/**
+ * Static access to the application configuration, loaded from command-line
+ * arguments, environment variables, system properties and classpath files.
+ */
 public final class Config {
 
   private static final Object LOCK = new Object();
@@ -22,6 +26,11 @@ public final class Config {
   private Config() {
   }
 
+  /**
+   * Records the command-line arguments used to load the configuration.
+   *
+   * @param args the command-line arguments
+   */
   public static void prepare(final String[] args) {
     synchronized (LOCK) {
       if (loaded != null) {
@@ -31,85 +40,213 @@ public final class Config {
     }
   }
 
+  /**
+   * Returns whether a value is defined for the key.
+   *
+   * @param key the configuration key
+   * @return {@code true} when the key has a value
+   */
   public static boolean has(final String key) {
     final Result<Sources, ConfigError> sources = sources();
     return sources.isOk() && sources.unwrap().has(key);
   }
 
+  /**
+   * Returns whether any key under the prefix is defined.
+   *
+   * @param prefix the configuration key prefix
+   * @return {@code true} when at least one key matches the prefix
+   */
   public static boolean present(final String prefix) {
     final Result<Sources, ConfigError> sources = sources();
     return sources.isOk() && sources.unwrap().present(prefix);
   }
 
+  /**
+   * Returns the raw string value for the key.
+   *
+   * @param key the configuration key
+   * @return the value, or {@code null} when the key is absent
+   */
   public static String find(final String key) {
     final Result<Sources, ConfigError> sources = sources();
     return sources.isOk() ? sources.unwrap().get(key) : null;
   }
 
+  /**
+   * Reads a required string value.
+   *
+   * @param key the configuration key
+   * @return the value, or a missing-key error
+   */
   public static Result<String, ConfigError> string(final String key) {
     return required(key, Result::ok);
   }
 
+  /**
+   * Reads a string value, falling back when the key is absent.
+   *
+   * @param key the configuration key
+   * @param fallback the value used when the key is absent
+   * @return the configured or fallback value
+   */
   public static Result<String, ConfigError> string(final String key, final String fallback) {
     return orElse(key, fallback, Result::ok);
   }
 
+  /**
+   * Reads a required integer value.
+   *
+   * @param key the configuration key
+   * @return the parsed value, or an error
+   */
   public static Result<Integer, ConfigError> integer(final String key) {
     return required(key, Config::parseInt);
   }
 
+  /**
+   * Reads an integer value, falling back when the key is absent.
+   *
+   * @param key the configuration key
+   * @param fallback the value used when the key is absent
+   * @return the parsed or fallback value
+   */
   public static Result<Integer, ConfigError> integer(final String key, final int fallback) {
     return orElse(key, fallback, Config::parseInt);
   }
 
+  /**
+   * Reads a required {@code long} value.
+   *
+   * @param key the configuration key
+   * @return the parsed value, or an error
+   */
   public static Result<Long, ConfigError> longValue(final String key) {
     return required(key, Config::parseLong);
   }
 
+  /**
+   * Reads a {@code long} value, falling back when the key is absent.
+   *
+   * @param key the configuration key
+   * @param fallback the value used when the key is absent
+   * @return the parsed or fallback value
+   */
   public static Result<Long, ConfigError> longValue(final String key, final long fallback) {
     return orElse(key, fallback, Config::parseLong);
   }
 
+  /**
+   * Reads a required {@code double} value.
+   *
+   * @param key the configuration key
+   * @return the parsed value, or an error
+   */
   public static Result<Double, ConfigError> doubleValue(final String key) {
     return required(key, Config::parseDouble);
   }
 
+  /**
+   * Reads a {@code double} value, falling back when the key is absent.
+   *
+   * @param key the configuration key
+   * @param fallback the value used when the key is absent
+   * @return the parsed or fallback value
+   */
   public static Result<Double, ConfigError> doubleValue(final String key, final double fallback) {
     return orElse(key, fallback, Config::parseDouble);
   }
 
+  /**
+   * Reads a required {@code float} value.
+   *
+   * @param key the configuration key
+   * @return the parsed value, or an error
+   */
   public static Result<Float, ConfigError> floatValue(final String key) {
     return required(key, Config::parseFloat);
   }
 
+  /**
+   * Reads a {@code float} value, falling back when the key is absent.
+   *
+   * @param key the configuration key
+   * @param fallback the value used when the key is absent
+   * @return the parsed or fallback value
+   */
   public static Result<Float, ConfigError> floatValue(final String key, final float fallback) {
     return orElse(key, fallback, Config::parseFloat);
   }
 
+  /**
+   * Reads a required {@code short} value.
+   *
+   * @param key the configuration key
+   * @return the parsed value, or an error
+   */
   public static Result<Short, ConfigError> shortValue(final String key) {
     return required(key, Config::parseShort);
   }
 
+  /**
+   * Reads a {@code short} value, falling back when the key is absent.
+   *
+   * @param key the configuration key
+   * @param fallback the value used when the key is absent
+   * @return the parsed or fallback value
+   */
   public static Result<Short, ConfigError> shortValue(final String key, final short fallback) {
     return orElse(key, fallback, Config::parseShort);
   }
 
+  /**
+   * Reads a required {@code byte} value.
+   *
+   * @param key the configuration key
+   * @return the parsed value, or an error
+   */
   public static Result<Byte, ConfigError> byteValue(final String key) {
     return required(key, Config::parseByte);
   }
 
+  /**
+   * Reads a {@code byte} value, falling back when the key is absent.
+   *
+   * @param key the configuration key
+   * @param fallback the value used when the key is absent
+   * @return the parsed or fallback value
+   */
   public static Result<Byte, ConfigError> byteValue(final String key, final byte fallback) {
     return orElse(key, fallback, Config::parseByte);
   }
 
+  /**
+   * Reads a required boolean value.
+   *
+   * @param key the configuration key
+   * @return the parsed value, or an error
+   */
   public static Result<Boolean, ConfigError> bool(final String key) {
     return required(key, Config::parseBool);
   }
 
+  /**
+   * Reads a boolean value, falling back when the key is absent.
+   *
+   * @param key the configuration key
+   * @param fallback the value used when the key is absent
+   * @return the parsed or fallback value
+   */
   public static Result<Boolean, ConfigError> bool(final String key, final boolean fallback) {
     return orElse(key, fallback, Config::parseBool);
   }
 
+  /**
+   * Parses a boolean value.
+   *
+   * @param value the raw value
+   * @return the parsed value, or an error when the value is blank
+   */
   public static Result<Boolean, ConfigError> parseBool(final String value) {
     if (value == null || value.isEmpty() || value.isBlank()) {
       return Result.err(ConfigError.of("Invalid boolean. Value can't be blank or null"));
@@ -122,12 +259,29 @@ public final class Config {
         : Result.ok(parsed);
   }
 
+  /**
+   * Reads a required enum value.
+   *
+   * @param key the configuration key
+   * @param type the enum type
+   * @param <E> the enum type
+   * @return the parsed constant, or an error
+   */
   public static <E extends Enum<E>> Result<E, ConfigError> enumeration(
       final String key,
       final Class<E> type) {
     return required(key, value -> parseEnum(value, type));
   }
 
+  /**
+   * Reads an enum value, falling back when the key is absent.
+   *
+   * @param key the configuration key
+   * @param type the enum type
+   * @param fallback the constant used when the key is absent
+   * @param <E> the enum type
+   * @return the parsed or fallback constant
+   */
   public static <E extends Enum<E>> Result<E, ConfigError> enumeration(
       final String key,
       final Class<E> type,
@@ -135,6 +289,14 @@ public final class Config {
     return orElse(key, fallback, value -> parseEnum(value, type));
   }
 
+  /**
+   * Parses an enum constant by name, ignoring case.
+   *
+   * @param value the raw value
+   * @param type the enum type
+   * @param <E> the enum type
+   * @return the matching constant, or an error
+   */
   public static <E extends Enum<E>> Result<E, ConfigError> parseEnum(
       final String value,
       final Class<E> type) {
@@ -146,36 +308,89 @@ public final class Config {
     return Result.err(ConfigError.of("No enum constant " + type.getSimpleName() + "." + value));
   }
 
+  /**
+   * Parses an integer value.
+   *
+   * @param value the raw value
+   * @return the parsed value, or an error
+   */
   public static Result<Integer, ConfigError> parseInt(final String value) {
     return parse(value, Integer::parseInt);
   }
 
+  /**
+   * Parses a {@code long} value.
+   *
+   * @param value the raw value
+   * @return the parsed value, or an error
+   */
   public static Result<Long, ConfigError> parseLong(final String value) {
     return parse(value, Long::parseLong);
   }
 
+  /**
+   * Parses a {@code double} value.
+   *
+   * @param value the raw value
+   * @return the parsed value, or an error
+   */
   public static Result<Double, ConfigError> parseDouble(final String value) {
     return parse(value, Double::parseDouble);
   }
 
+  /**
+   * Parses a {@code float} value.
+   *
+   * @param value the raw value
+   * @return the parsed value, or an error
+   */
   public static Result<Float, ConfigError> parseFloat(final String value) {
     return parse(value, Float::parseFloat);
   }
 
+  /**
+   * Parses a {@code short} value.
+   *
+   * @param value the raw value
+   * @return the parsed value, or an error
+   */
   public static Result<Short, ConfigError> parseShort(final String value) {
     return parse(value, Short::parseShort);
   }
 
+  /**
+   * Parses a {@code byte} value.
+   *
+   * @param value the raw value
+   * @return the parsed value, or an error
+   */
   public static Result<Byte, ConfigError> parseByte(final String value) {
     return parse(value, Byte::parseByte);
   }
 
+  /**
+   * Reads a list from either indexed entries ({@code key[0]}, {@code key[1]},
+   * ...) or a comma-separated value.
+   *
+   * @param key the configuration key
+   * @param convert converts each raw item
+   * @param <T> the item type
+   * @return the list, or an error
+   */
   public static <T> Result<List<T>, ConfigError> list(
       final String key,
       final Function<String, Result<T, ConfigError>> convert) {
     return sources().flatMap(loaded -> readList(loaded, key, convert));
   }
 
+  /**
+   * Reads a list built from consecutive indexed entries using a factory.
+   *
+   * @param prefix the configuration key prefix
+   * @param factory creates an item for each index
+   * @param <T> the item type
+   * @return the list, or an error
+   */
   public static <T> Result<List<T>, ConfigError> indexed(
       final String prefix,
       final Function<Integer, Result<T, ConfigError>> factory) {
@@ -188,6 +403,14 @@ public final class Config {
     });
   }
 
+  /**
+   * Reads a map from the direct children of a prefix.
+   *
+   * @param prefix the configuration key prefix
+   * @param convert converts each raw child value
+   * @param <T> the value type
+   * @return the map, or an error
+   */
   public static <T> Result<Map<String, T>, ConfigError> map(
       final String prefix,
       final Function<String, Result<T, ConfigError>> convert) {
@@ -204,6 +427,13 @@ public final class Config {
     });
   }
 
+  /**
+   * Returns a missing-key error for the key.
+   *
+   * @param key the configuration key
+   * @param <T> the expected value type
+   * @return a failed result describing the missing key
+   */
   public static <T> Result<T, ConfigError> missing(final String key) {
     return Result.err(ConfigError.missing(key));
   }

@@ -26,13 +26,29 @@ import cc.asylum.iridium.codegen.code.Exprs;
 import cc.asylum.iridium.codegen.model.Elements;
 import cc.asylum.iridium.codegen.model.Diagnostics;
 
+/**
+ * Shared context passed to {@link BeanContributor} implementations while a
+ * registrar is generated.
+ *
+ * <p>It exposes the current processing round, the underlying
+ * {@link Registrar}, element lookups and argument binding. Instances are used
+ * by a single processor round and are not thread-safe.
+ */
 public final class BeanRegistration {
 
+  /** The current annotation-processing context. */
   public final Processing processing;
+  /** The registrar receiving generated bean definitions. */
   public final Registrar registrar;
   private final List<ArgumentBinder> binders;
   private final Set<String> names = new LinkedHashSet<>();
 
+  /**
+   * Creates a registration context.
+   *
+   * @param processing the current annotation-processing context
+   * @param registrar the registrar that receives bean definitions
+   */
   public BeanRegistration(final Processing processing, final Registrar registrar) {
     this.processing = processing;
     this.registrar = registrar;
@@ -42,18 +58,45 @@ public final class BeanRegistration {
       .toList();
   }
 
+  /**
+   * Returns all types in the current round annotated with the given annotation.
+   *
+   * @param annotation the annotation type to match
+   * @param kind the element kind the annotated types must have
+   * @return the matching types
+   */
   public Set<TypeElement> types(final Class<? extends Annotation> annotation, final ElementKind kind) {
     return Elements.annotatedTypes(processing.round(), annotation, kind);
   }
 
+  /**
+   * Returns all methods in the current round annotated with the given
+   * annotation.
+   *
+   * @param annotation the annotation type to match
+   * @return the matching methods
+   */
   public Set<ExecutableElement> methods(final Class<? extends Annotation> annotation) {
     return Elements.annotatedMethods(processing.round(), annotation);
   }
 
+  /**
+   * Derives a bean name from a type's simple name, decapitalized.
+   *
+   * @param type the type whose name is used
+   * @return the candidate bean name
+   */
   public String beanName(final TypeElement type) {
     return Elements.decapitalize(type.getSimpleName().toString());
   }
 
+  /**
+   * Attempts to reserve a bean name, reporting an error on collision.
+   *
+   * @param element the originating element used for diagnostics
+   * @param name the bean name to claim
+   * @return {@code true} if the name was free and is now claimed
+   */
   public boolean claim(final Element element, final String name) {
     if (names.add(name)) {
       return true;
@@ -63,30 +106,75 @@ public final class BeanRegistration {
     return false;
   }
 
+  /**
+   * Reports whether a bean name has already been claimed.
+   *
+   * @param name the bean name to test
+   * @return {@code true} if the name is already in use
+   */
   public boolean claimed(final String name) {
     return names.contains(name);
   }
 
+  /**
+   * Registers a bean expression under the given name.
+   *
+   * @param name the bean name
+   * @param value the expression that produces the bean
+   */
   public void put(final String name, final Expr value) {
     registrar.put(name, value);
   }
 
+  /**
+   * Adds nested support types to the generated source.
+   *
+   * @param configure callback applied to the nested-types builder
+   */
   public void nest(final Consumer<NestedTypes> configure) {
     registrar.nest(configure);
   }
 
+  /**
+   * Reports a compilation error against the given element.
+   *
+   * @param element the element to attach the diagnostic to
+   * @param message the error message
+   */
   public void error(final Element element, final String message) {
     Diagnostics.error(processing.messager(), element, message);
   }
 
+  /**
+   * Returns the expression used to access the generated bean pool.
+   *
+   * @return the pool access expression
+   */
   public Expr pool() {
     return registrar.pool();
   }
 
+  /**
+   * Builds argument expressions for every parameter of an executable using the
+   * default pool.
+   *
+   * @param executable the constructor or method whose arguments are bound
+   * @return the argument expressions in declaration order
+   */
   public List<Expr> args(final ExecutableElement executable) {
     return args(executable, pool());
   }
 
+  /**
+   * Builds argument expressions for every parameter of an executable.
+   *
+   * <p>Parameters with no binder fall back to a pool lookup by parameter type.
+   *
+   * @param executable the constructor or method whose arguments are bound; may
+   *     be {@code null}, in which case an empty list is returned
+   * @param pool the expression used for fallback pool lookups
+   * @return the argument expressions in declaration order
+   */
   public List<Expr> args(final ExecutableElement executable, final Expr pool) {
     final List<Expr> args = new ArrayList<>();
     if (executable == null) {
@@ -100,6 +188,12 @@ public final class BeanRegistration {
     return args;
   }
 
+  /**
+   * Attempts to bind a single parameter using the registered binders.
+   *
+   * @param parameter the parameter to bind
+   * @return the first binder result, or empty if none applies
+   */
   public Optional<Expr> bind(final VariableElement parameter) {
     for (final ArgumentBinder binder : binders) {
       final Optional<Expr> bound = binder.bind(parameter, processing);
@@ -110,6 +204,15 @@ public final class BeanRegistration {
     return Optional.empty();
   }
 
+  /**
+   * Builds a constructor-call expression for the given type.
+   *
+   * <p>The type must have exactly one constructor; otherwise an error is
+   * reported and a {@code null} expression is returned.
+   *
+   * @param type the type to instantiate
+   * @return an expression that constructs the type
+   */
   public Expr construct(final TypeElement type) {
     final ExecutableElement constructor = Elements.constructor(type);
     if (constructor == null) {

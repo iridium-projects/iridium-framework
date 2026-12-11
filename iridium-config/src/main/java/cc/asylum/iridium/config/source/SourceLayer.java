@@ -6,6 +6,10 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 
+/**
+ * A single layer of configuration values that resolves keys both exactly and
+ * with a relaxed canonical form.
+ */
 public final class SourceLayer {
 
   private final Map<String, String> exact = new LinkedHashMap<>();
