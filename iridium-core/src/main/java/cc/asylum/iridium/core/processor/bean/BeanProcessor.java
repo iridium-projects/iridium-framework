@@ -61,6 +61,9 @@ public final class BeanProcessor extends Processor {
       }
 
       if (register.suffix().isEmpty()) {
+        if (type.getKind() == ElementKind.INTERFACE) {
+          continue;
+        }
         constructed.add(type);
       } else {
         suffixed.add(type);

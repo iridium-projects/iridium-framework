@@ -28,12 +28,14 @@ public final class WebModel {
     final Set<TypeElement> controllers = new LinkedHashSet<>();
     final Set<TypeElement> middlewares = new LinkedHashSet<>();
 
-    for (final TypeElement type : Elements.rootTypes(processing.round(), ElementKind.CLASS)) {
+    for (final TypeElement type : Elements.rootTypes(processing.round(), ElementKind.CLASS, ElementKind.INTERFACE)) {
       if (type.getAnnotation(RestController.class) != null) {
         controllers.add(type);
       }
 
-      if (type.getAnnotation(Component.class) != null && TypeMirrors.isAssignable(processing.types(), processing.elements(), type.asType(), Middleware.class)) {
+      if (type.getKind() == ElementKind.CLASS
+          && type.getAnnotation(Component.class) != null
+          && TypeMirrors.isAssignable(processing.types(), processing.elements(), type.asType(), Middleware.class)) {
         middlewares.add(type);
       }
     }
@@ -42,7 +44,7 @@ public final class WebModel {
       return;
     }
 
-    final var roots = Elements.rootTypes(processing.round(), ElementKind.CLASS, ElementKind.RECORD);
+    final var roots = Elements.rootTypes(processing.round(), ElementKind.CLASS, ElementKind.RECORD, ElementKind.INTERFACE);
     final var routes = new RouteWriter(processing);
     final Registrar registrar = Registrar.of("WebRegistrarGenerated", WebRegistrar.class, Router.class, "router");
 
