@@ -19,21 +19,33 @@ import javax.lang.model.element.TypeElement;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
+/**
+ * Generates the {@link WebRegistrar} that wires controllers and middleware into
+ * a {@link Router}.
+ */
 public final class WebModel {
 
   private WebModel() {
   }
 
+  /**
+   * Scans the current round for {@link RestController} types and middleware,
+   * then writes their registration code.
+   *
+   * @param processing the annotation-processing context
+   */
   public static void generate(final Processing processing) {
     final Set<TypeElement> controllers = new LinkedHashSet<>();
     final Set<TypeElement> middlewares = new LinkedHashSet<>();
 
-    for (final TypeElement type : Elements.rootTypes(processing.round(), ElementKind.CLASS)) {
+    for (final TypeElement type : Elements.rootTypes(processing.round(), ElementKind.CLASS, ElementKind.INTERFACE)) {
       if (type.getAnnotation(RestController.class) != null) {
         controllers.add(type);
       }
 
-      if (type.getAnnotation(Component.class) != null && TypeMirrors.isAssignable(processing.types(), processing.elements(), type.asType(), Middleware.class)) {
+      if (type.getKind() == ElementKind.CLASS
+          && type.getAnnotation(Component.class) != null
+          && TypeMirrors.isAssignable(processing.types(), processing.elements(), type.asType(), Middleware.class)) {
         middlewares.add(type);
       }
     }
@@ -42,7 +54,7 @@ public final class WebModel {
       return;
     }
 
-    final var roots = Elements.rootTypes(processing.round(), ElementKind.CLASS, ElementKind.RECORD);
+    final var roots = Elements.rootTypes(processing.round(), ElementKind.CLASS, ElementKind.RECORD, ElementKind.INTERFACE);
     final var routes = new RouteWriter(processing);
     final Registrar registrar = Registrar.of("WebRegistrarGenerated", WebRegistrar.class, Router.class, "router");
 

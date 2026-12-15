@@ -23,6 +23,11 @@ import javax.lang.model.util.Elements;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Produces code that binds controller method parameters from a
+ * {@link Request}, delegating to registered {@link ParameterBinder}s and
+ * falling back to annotations declared on the parameter.
+ */
 @Internal
 public final class ParameterBinding {
 
@@ -31,6 +36,14 @@ public final class ParameterBinding {
   private final RequestConversion conversion;
   private final List<ParameterBinder> binders;
 
+  /**
+   * Creates a binding strategy.
+   *
+   * @param types the annotation-processing type utilities
+   * @param elements the annotation-processing element utilities
+   * @param conversion the value conversion strategy
+   * @param binders the binders to consult, in order
+   */
   public ParameterBinding(
     final javax.lang.model.util.Types types,
     final Elements elements,
@@ -43,6 +56,14 @@ public final class ParameterBinding {
     this.binders = binders;
   }
 
+  /**
+   * Emits code that binds a controller parameter.
+   *
+   * @param body the method body being generated
+   * @param parameter the controller parameter
+   * @return an expression referring to the bound value, or empty when binding
+   *     is unsupported
+   */
   public Optional<Expr> emit(final Body body, final VariableElement parameter) {
     final TypeMirror type = parameter.asType();
     if (TypeMirrors.isSame(types, elements, type, Request.class)) {

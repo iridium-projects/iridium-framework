@@ -60,6 +60,6 @@ abstract class JmhArguments @Inject constructor(
     override fun asArguments(): Iterable<String> {
         report.get().asFile.parentFile.mkdirs()
         return listOf("-rf", "json", "-rff", report.get().asFile.absolutePath) +
-            includes.get().split(" ").filter { it.isNotEmpty() }
+                includes.get().split(" ").filter { it.isNotEmpty() }
     }
 }

@@ -10,14 +10,28 @@ import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.TypeMirror;
 
+/**
+ * Resolves how configuration values are read for Java types.
+ */
 public final class ConfigTypes {
 
   private final Processing context;
 
+  /**
+   * Creates a resolver backed by the given processing context.
+   *
+   * @param context the processing context
+   */
   public ConfigTypes(final Processing context) {
     this.context = context;
   }
 
+  /**
+   * Returns the scalar binding for the type.
+   *
+   * @param type the type to inspect
+   * @return the scalar binding, or {@code null} when the type is not scalar
+   */
   public ConfigScalar scalar(final TypeMirror type) {
     return switch (type.getKind()) {
       case BOOLEAN -> ConfigScalar.simple("bool", Exprs.methodRef(Config.class, "parseBool"));
@@ -32,6 +46,12 @@ public final class ConfigTypes {
     };
   }
 
+  /**
+   * Returns whether the type is a supported collection type.
+   *
+   * @param type the type to inspect
+   * @return {@code true} for {@code List}, {@code Set} and {@code Map}
+   */
   public boolean isCollection(final TypeMirror type) {
     final TypeElement element = TypeMirrors.asTypeElement(context.types(), type).orElse(null);
     if (element == null) {
@@ -43,6 +63,12 @@ public final class ConfigTypes {
         || "java.util.Map".equals(name);
   }
 
+  /**
+   * Returns whether the type is a nested configuration object.
+   *
+   * @param type the type to inspect
+   * @return {@code true} when the type is bound as a nested object
+   */
   public boolean isObject(final TypeMirror type) {
      return scalar(type) == null
         && TypeMirrors.optionalValue(context.types(), type).isEmpty()
@@ -50,6 +76,13 @@ public final class ConfigTypes {
         && !isCollection(type);
   }
 
+  /**
+   * Returns whether the type is the same as the target class.
+   *
+   * @param type the type to inspect
+   * @param target the class to compare with
+   * @return {@code true} when the types match
+   */
   public boolean same(final TypeMirror type, final Class<?> target) {
     return TypeMirrors.isSame(context.types(), context.elements(), type, target);
   }

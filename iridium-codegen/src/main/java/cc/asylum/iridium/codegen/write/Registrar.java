@@ -12,6 +12,13 @@ import java.util.function.Consumer;
 
 import cc.asylum.iridium.codegen.code.Exprs;
 
+/**
+ * Builds a generated {@code register} implementation that populates a bean
+ * pool.
+ *
+ * <p>Instances are mutable and not thread-safe; most methods return {@code this}
+ * to allow chaining.
+ */
 public final class Registrar {
 
   private final String name;
@@ -33,6 +40,15 @@ public final class Registrar {
     this.parameter = parameter;
   }
 
+  /**
+   * Creates a registrar for a generated implementation of a service interface.
+   *
+   * @param name the generated type's simple name
+   * @param implemented the service interface implemented by the generated type
+   * @param parameter the type of the {@code register} parameter (the bean pool)
+   * @param parameterName the name of the {@code register} parameter
+   * @return a new registrar
+   */
   public static Registrar of(
     final String name,
     final Class<?> implemented,
@@ -42,29 +58,66 @@ public final class Registrar {
     return new Registrar(name, implemented, parameter, parameterName);
   }
 
+  /**
+   * Returns the expression that references the bean pool parameter.
+   *
+   * @return the pool access expression
+   */
   public Expr pool() {
     return Exprs.name(parameter);
   }
 
+  /**
+   * Records a {@code pool.put(name, value)} call in the generated registrar.
+   *
+   * @param bean the bean name
+   * @param value the expression that produces the bean
+   * @return this registrar, for chaining
+   */
   public Registrar put(final String bean, final Expr value) {
     statements.add(body -> body.invoke(pool(), "put", Expr.lit(bean), value));
     return this;
   }
 
+  /**
+   * Adds a raw expression statement to the generated method body.
+   *
+   * @param statement the expression to emit
+   * @return this registrar, for chaining
+   */
   public Registrar line(final Expr statement) {
     statements.add(body -> body.expr(statement));
     return this;
   }
 
+  /**
+   * Registers nested support types for the generated implementation.
+   *
+   * @param configure callback applied to the nested-types builder
+   * @return this registrar, for chaining
+   */
   public Registrar nest(final Consumer<NestedTypes> configure) {
     nested.add(configure);
     return this;
   }
 
+  /**
+   * Reports whether no statements have been recorded.
+   *
+   * @return {@code true} if the registrar has no statements
+   */
   public boolean empty() {
     return statements.isEmpty();
   }
 
+  /**
+   * Writes the generated implementation and its
+   * {@code META-INF/services} entry.
+   *
+   * @param filer the file creator
+   * @param pkg the package of the generated type
+   * @param origins the originating elements for incremental compilation
+   */
   public void write(final Filer filer, final String pkg, final Element... origins) {
     SourceWriter.writeJava(filer, pkg, name, type -> {
       type.implements_(implemented);

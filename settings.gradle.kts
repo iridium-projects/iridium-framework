@@ -10,10 +10,23 @@ pluginManagement {
         }
     }
 
-    repositories {
-        maven {
-            url = uri("https://maven.iridium4j.io/releases")
+    if (settings.rootDir.name != "iridium") {
+        val local = file("../forgery")
+        if (local.resolve("settings.gradle.kts").isFile) {
+            includeBuild(local)
         }
+    }
+
+    repositories {
+//        maven {
+//            url = uri("https://nexus.int.yyuh.de/repository/maven-public")
+//        }
+//        maven {
+//            url = uri("https://nexus.int.yyuh.de/repository/maven-snapshots")
+//        }
+//        maven {
+//            url = uri("https://maven.iridium4j.io/releases")
+//        }
         gradlePluginPortal()
     }
 }
@@ -34,4 +47,19 @@ include("iridium-event")
 gradle.beforeProject {
     group = "cc.asylum"
     version = "0.0.1"
+    if (path != ":") {
+        tasks.register("prepareKotlinBuildScriptModel")
+    }
 }
+
+include("iridium-validation")
+include("iridium-serialization")
+include("iridium-ws")
+include("iridium-messaging")
+
+include("iridium-data")
+include("iridium-data:iridium-data-migration")
+include("iridium-data:iridium-data-entity")
+include("iridium-data:iridium-data-specification")
+include("iridium-data:iridium-data-repository")
+include("iridium-bom")

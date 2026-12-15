@@ -14,19 +14,46 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+/**
+ * Utility helpers for working with annotation-processing elements and packages.
+ *
+ * <p>All methods are stateless; the class is a static utility holder.
+ */
 public final class Elements {
 
   private Elements() {
   }
 
+  /**
+   * Returns the root package used for generated sources.
+   *
+   * @return the root package name
+   */
   public static String rootPackage() {
     return "cc.asylum.iridium";
   }
 
+  /**
+   * Returns the qualified package name of an element.
+   *
+   * @param elements the element utilities
+   * @param element the element whose package is queried
+   * @return the package name
+   */
   public static String packageOf(final javax.lang.model.util.Elements elements, final Element element) {
     return elements.getPackageOf(element).getQualifiedName().toString();
   }
 
+  /**
+   * Chooses a generated package name from a set of originating elements.
+   *
+   * <p>The common package prefix is used, suffixed with {@code .gen}; when the
+   * origins share no package the root package's {@code .gen} package is used.
+   *
+   * @param elements the element utilities
+   * @param origins the originating elements
+   * @return the generated package name
+   */
   public static String generatedPackage(
       final javax.lang.model.util.Elements elements,
       final Collection<? extends Element> origins
@@ -40,6 +67,12 @@ public final class Elements {
     return prefix.isEmpty() ? rootPackage() + ".gen" : prefix + ".gen";
   }
 
+  /**
+   * Computes the common package prefix of a set of package names.
+   *
+   * @param packages the package names
+   * @return the shared prefix, or an empty string if there is none
+   */
   public static String commonPrefix(final Set<String> packages) {
     String prefix = null;
     for (final String pkg : packages) {
@@ -49,6 +82,13 @@ public final class Elements {
     return prefix == null ? "" : prefix;
   }
 
+  /**
+   * Computes the common dotted package prefix of two package names.
+   *
+   * @param a the first package name
+   * @param b the second package name
+   * @return the shared prefix, or an empty string if there is none
+   */
   public static String commonPrefix(final String a, final String b) {
     final String[] left = a.split("\\.");
     final String[] right = b.split("\\.");
@@ -61,6 +101,12 @@ public final class Elements {
     return String.join(".", Arrays.copyOf(left, i));
   }
 
+  /**
+   * Lower-cases the first character of a name.
+   *
+   * @param name the name to convert
+   * @return the decapitalized name, or the input if it is null or empty
+   */
   public static String decapitalize(final String name) {
     if (name == null || name.isEmpty()) {
       return name;
@@ -68,6 +114,13 @@ public final class Elements {
     return Character.toLowerCase(name.charAt(0)) + name.substring(1);
   }
 
+  /**
+   * Returns the root types of a round filtered by element kind.
+   *
+   * @param roundEnv the current round environment
+   * @param kinds the accepted element kinds
+   * @return the matching root types
+   */
   public static List<TypeElement> rootTypes(final RoundEnvironment roundEnv, final ElementKind... kinds) {
     final Set<ElementKind> allowed = Set.of(kinds);
     final List<TypeElement> result = new ArrayList<>();
@@ -80,6 +133,15 @@ public final class Elements {
     return result;
   }
 
+  /**
+   * Returns all types annotated with the given annotation.
+   *
+   * @param roundEnv the current round environment
+   * @param annotation the annotation type to match
+   * @param kind the element kind the types must have
+   * @param <A> the annotation type
+   * @return the matching types, in encounter order
+   */
   public static <A extends Annotation> Set<TypeElement> annotatedTypes(
       final RoundEnvironment roundEnv,
       final Class<A> annotation,
@@ -91,6 +153,14 @@ public final class Elements {
         .collect(Collectors.toCollection(LinkedHashSet::new));
   }
 
+  /**
+   * Returns all methods annotated with the given annotation.
+   *
+   * @param roundEnv the current round environment
+   * @param annotation the annotation type to match
+   * @param <A> the annotation type
+   * @return the matching methods, in encounter order
+   */
   public static <A extends Annotation> Set<ExecutableElement> annotatedMethods(
       final RoundEnvironment roundEnv,
       final Class<A> annotation
@@ -101,6 +171,13 @@ public final class Elements {
         .collect(Collectors.toCollection(LinkedHashSet::new));
   }
 
+  /**
+   * Returns the sole constructor of a type.
+   *
+   * @param type the type to inspect
+   * @return the single constructor, or {@code null} if the type has zero or
+   *     multiple constructors
+   */
   public static ExecutableElement constructor(final TypeElement type) {
     final List<ExecutableElement> constructors = type.getEnclosedElements()
         .stream()

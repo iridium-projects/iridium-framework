@@ -31,10 +31,19 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Generates event definitions and handler wiring for {@code @Subscribe}
+ * methods during annotation processing.
+ */
 @Internal
 @Service
 public final class EventContributor implements BeanContributor {
 
+  /**
+   * Generates and registers a definition for each subscribed event type.
+   *
+   * @param registration the bean registration context
+   */
   @Override
   public void contribute(final BeanRegistration registration) {
     final Map<TypeMirror, List<ExecutableElement>> byType = new HashMap<>();

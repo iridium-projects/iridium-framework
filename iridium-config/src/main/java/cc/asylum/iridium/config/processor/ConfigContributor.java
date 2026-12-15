@@ -11,9 +11,18 @@ import javax.lang.model.element.TypeElement;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
+/**
+ * Registers {@code @ConfigurationProperties} types as beans during annotation
+ * processing.
+ */
 @Service(before = BeanContributor.class)
 public final class ConfigContributor implements BeanContributor {
 
+  /**
+   * Adds a bean for each {@code @ConfigurationProperties} type.
+   *
+   * @param registration the bean registration context
+   */
   @Override
   public void contribute(final BeanRegistration registration) {
     final Set<TypeElement> configs = new LinkedHashSet<>();

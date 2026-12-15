@@ -15,4 +15,10 @@ final class ArchitectureTest {
       .that().resideInAPackage("cc.asylum.iridium.web..")
       .should().dependOnClassesThat().resideInAPackage("cc.asylum.iridium.config..")
       .because("iridium-web must not depend on iridium-config");
+
+  @ArchTest
+  static final ArchRule webDoesNotDependOnAvaje = noClasses()
+      .that().resideInAPackage("cc.asylum.iridium.web..")
+      .should().dependOnClassesThat().resideInAPackage("io.avaje..")
+      .because("iridium-web must use iridium-serialization instead of Avaje directly");
 }

@@ -5,18 +5,25 @@ import cc.asylum.iridium.codegen.model.Elements;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
+/**
+ * Orders component types so that constructor dependencies are registered first.
+ *
+ * <p>Dependencies are inferred from constructor parameter types that match other
+ * known components. Cycles, if present, are appended in encounter order.
+ */
 final class BeanOrder {
 
   private BeanOrder() {
   }
 
+  /**
+   * Sorts the given components in dependency order.
+   *
+   * @param components the component types to order
+   * @return a new list with dependencies placed before their dependents
+   */
   static List<TypeElement> sort(final Set<TypeElement> components) {
     final Map<TypeElement, Set<TypeElement>> deps = new IdentityHashMap<>();
     for (final TypeElement component : components) {

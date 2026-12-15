@@ -16,6 +16,7 @@ final class ResponseTest {
     final Response<String> ok = Response.ok("payload");
     assertEquals(200, ok.status());
     assertEquals("payload", ok.body());
+    assertEquals(ResponseType.TEXT, ok.responseType());
     assertTrue(ok.headers().isEmpty());
 
     final Response<Integer> built = Response.status(201)
@@ -23,6 +24,7 @@ final class ResponseTest {
       .body(7);
     assertEquals(201, built.status());
     assertEquals(7, built.body());
+    assertEquals(ResponseType.JSON, built.responseType());
     assertEquals("7", built.headers().get("X-Id"));
     assertThrows(UnsupportedOperationException.class, () -> built.headers().put("A", "B"));
 
@@ -38,10 +40,44 @@ final class ResponseTest {
   }
 
   @Test
+  void infersResponseTypeFromBody() {
+    assertEquals(ResponseType.BYTES, Response.ok(new byte[] {1}).responseType());
+    assertEquals(ResponseType.TEXT, Response.ok("text").responseType());
+    assertEquals(ResponseType.JSON, Response.ok(Map.of("n", 1)).responseType());
+    assertEquals(ResponseType.BYTES, Response.ok().build().responseType());
+  }
+
+  @Test
+  void explicitResponseTypeWins() {
+    final Response<?> xml = Response.ok()
+      .responseType(ResponseType.XML)
+      .body("payload");
+
+    assertEquals(ResponseType.XML, xml.responseType());
+
+    final Response<?> json = Response.ok("payload", ResponseType.JSON);
+    assertEquals(ResponseType.JSON, json.responseType());
+  }
+
+  @Test
+  void withResponseTypeKeepsStatusHeadersAndBody() {
+    final Response<?> json = Response.status(201).header("X-Id", "7").body(Map.of("n", 1));
+    final Response<?> xml = json.withResponseType(ResponseType.XML);
+
+    assertEquals(201, xml.status());
+    assertEquals("7", xml.headers().get("X-Id"));
+    assertEquals(Map.of("n", 1), xml.body());
+    assertEquals(ResponseType.XML, xml.responseType());
+    assertEquals(ResponseType.JSON, json.responseType());
+    assertThrows(NullPointerException.class, () -> json.withResponseType(null));
+  }
+
+  @Test
   void nullHeaderRejected() {
     final Response.BodyBuilder builder = Response.ok();
     assertThrows(IllegalArgumentException.class, () -> builder.header(null, "v"));
     assertThrows(IllegalArgumentException.class, () -> builder.header("N", null));
+    assertThrows(IllegalArgumentException.class, () -> builder.responseType(null));
   }
 
   @Test

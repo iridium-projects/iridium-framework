@@ -7,10 +7,10 @@ import cc.asylum.iridium.codegen.Register;
 import cc.asylum.iridium.codegen.Service;
 import cc.asylum.iridium.codegen.bean.BeanContributor;
 import cc.asylum.iridium.codegen.bean.BeanRegistration;
-import cc.asylum.iridium.codegen.model.Elements;
 import cc.asylum.iridium.codegen.code.Exprs;
-import cc.asylum.iridium.codegen.model.Mirrors;
 import cc.asylum.iridium.codegen.code.Types;
+import cc.asylum.iridium.codegen.model.Elements;
+import cc.asylum.iridium.codegen.model.Mirrors;
 import cc.asylum.iridium.codegen.write.Registrar;
 import cc.asylum.iridium.core.bean.BeanPool;
 import cc.asylum.iridium.core.bean.BeanRegistrar;
@@ -18,23 +18,34 @@ import cc.asylum.iridium.core.bean.BeanRegistrar;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.TypeElement;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.IdentityHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.ServiceLoader;
-import java.util.Set;
+import java.util.*;
 
+/**
+ * Annotation processor that generates the {@link BeanRegistrar} for the bean pool.
+ *
+ * <p>It discovers {@code @Register} types, orders them by constructor
+ * dependencies, and delegates bean creation to {@link BeanContributor}
+ * implementations. Contributions from contributors annotated to run before
+ * components are applied first.
+ */
 @Service
 public final class BeanProcessor extends Processor {
 
+  /**
+   * Returns the supported annotation pattern.
+   *
+   * @return a set containing the wildcard {@code "*"}
+   */
   @Override
   public Set<String> getSupportedAnnotationTypes() {
     return Set.of("*");
   }
 
+  /**
+   * Generates the registrar for the current processing round.
+   *
+   * @param processing the current processing context
+   */
   @Override
   protected void process(final Processing processing) {
     final var roots = Elements.rootTypes(processing.round(), ElementKind.CLASS, ElementKind.RECORD, ElementKind.INTERFACE);
@@ -68,6 +79,9 @@ public final class BeanProcessor extends Processor {
       }
 
       if (register.suffix().isEmpty()) {
+        if (type.getKind() == ElementKind.INTERFACE) {
+          continue;
+        }
         constructed.add(type);
       } else {
         suffixed.add(type);
@@ -79,7 +93,13 @@ public final class BeanProcessor extends Processor {
     }
 
     for (final TypeElement type : suffixed) {
-      put(registration, type, Exprs.new_(Types.of(type.getQualifiedName() + Mirrors.meta(type, Register.class).suffix())));
+      final var register  = Mirrors.meta(type, Register.class);
+
+      if (register == null ){
+        throw new NullPointerException("register annotation is null for " + type);
+      }
+
+      put(registration, type, Exprs.new_(Types.of(type.getQualifiedName() + register.suffix())));
     }
   }
 

@@ -5,14 +5,32 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
+/**
+ * Binds a controller parameter to a request header.
+ */
 @RequestBinding(BindingSource.HEADER)
 @Target(ElementType.PARAMETER)
 @Retention(RetentionPolicy.CLASS)
 public @interface RequestHeader {
 
+  /**
+   * Name of the header.
+   *
+   * @return the header name, empty by default to use the parameter name
+   */
   String value() default "";
 
+  /**
+   * Whether the header must be present.
+   *
+   * @return {@code true} if absence is a bad request, {@code true} by default
+   */
   boolean required() default true;
 
+  /**
+   * Value used when the header is absent.
+   *
+   * @return the default value, empty by default
+   */
   String defaultValue() default "";
 }

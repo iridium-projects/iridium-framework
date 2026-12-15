@@ -25,6 +25,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
+/**
+ * Emits generated client method implementations from {@link RequestMapping}
+ * annotated interface methods.
+ */
 @Internal
 public final class ClientMethod {
 
@@ -32,12 +36,27 @@ public final class ClientMethod {
   private final Elements elements;
   private final Messager messager;
 
+  /**
+   * Creates a client method emitter.
+   *
+   * @param types the annotation-processing type utilities
+   * @param elements the annotation-processing element utilities
+   * @param messager the diagnostic messager
+   */
   public ClientMethod(final javax.lang.model.util.Types types, final Elements elements, final Messager messager) {
     this.types = types;
     this.elements = elements;
     this.messager = messager;
   }
 
+  /**
+   * Emits a generated implementation for one client method.
+   *
+   * @param method the interface method
+   * @param mapping its {@link RequestMapping} annotation
+   * @param url the client base URL
+   * @return the generated method, or {@code null} when the method is invalid
+   */
   public GeneratedMethod emit(final ExecutableElement method, final AnnotationMirror mapping, final String url) {
     final String path = Mirrors.string(mapping, "value", "");
     if (path.isEmpty()) {

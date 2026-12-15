@@ -12,7 +12,6 @@ import cc.asylum.iridium.config.Value;
 import cc.asylum.iridium.config.processor.binding.ConfigBound;
 import cc.asylum.iridium.config.processor.binding.ConfigPiece;
 import cc.asylum.iridium.core.result.Result;
-import cc.asylum.iridium.core.validation.annotation.Nullable;
 
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
@@ -30,9 +29,13 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-import cc.asylum.iridium.config.processor.ConfigBinding;
 
+import cc.asylum.iridium.config.processor.ConfigBinding;
+import cc.asylum.iridium.validation.annotation.Nullable;
+
+/**
+ * Walks a configuration type and builds the expressions that bind it.
+ */
 public final class ConfigWalk {
 
   private final Processing context;
@@ -41,16 +44,32 @@ public final class ConfigWalk {
   private final int[] names;
   private int depth;
 
+  /**
+   * Creates a walker with a fresh name counter.
+   *
+   * @param context the processing context
+   */
   public ConfigWalk(final Processing context) {
      this(context, new int[1]);
   }
 
+  /**
+   * Creates a walker sharing the given name counter.
+   *
+   * @param context the processing context
+   * @param names shared counter used to generate unique local names
+   */
   public ConfigWalk(final Processing context, final int[] names) {
     this.context = context;
     this.types = new ConfigTypes(context);
     this.names = names;
   }
 
+  /**
+   * Returns a child walker that reuses the shared name counter.
+   *
+   * @return the deeper walker
+   */
   public ConfigWalk deeper() {
     final ConfigWalk child = new ConfigWalk(context, names);
     child.depth = depth + 1;
@@ -62,6 +81,12 @@ public final class ConfigWalk {
     return property + names[0]++;
   }
 
+  /**
+   * Builds the expression that constructs the configuration type.
+   *
+   * @param type the configuration type
+   * @return the construction expression, or {@code null} on error
+   */
   public Expr bindRoot(final TypeElement type) {
     if (type.getModifiers().contains(Modifier.ABSTRACT) || !type.getTypeParameters().isEmpty()) {
        error(type, "configuration type must be a concrete, non-generic class or record");
@@ -76,6 +101,12 @@ public final class ConfigWalk {
     return created == null ? null : created.invoke("unwrap");
   }
 
+  /**
+   * Builds the expression that reads a {@code @Value} parameter.
+   *
+   * @param parameter the annotated parameter
+   * @return the value expression, or {@code null} on error
+   */
   public Expr bindValue(final VariableElement parameter) {
     final Value value = parameter.getAnnotation(Value.class);
     if (value == null) {

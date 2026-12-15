@@ -9,14 +9,16 @@ import cc.asylum.iridium.codegen.write.Body;
 import cc.asylum.iridium.codegen.write.NestedTypes;
 import cc.asylum.iridium.codegen.write.Registrar;
 import cc.asylum.iridium.codegen.code.Exprs;
+import cc.asylum.iridium.codegen.model.Diagnostics;
 import cc.asylum.iridium.codegen.model.Mirrors;
 import cc.asylum.iridium.codegen.code.Names;
 import cc.asylum.iridium.codegen.code.Types;
 import cc.asylum.iridium.core.annotation.Internal;
 import cc.asylum.iridium.core.bean.BeanPool;
 import cc.asylum.iridium.core.util.Paths;
-import cc.asylum.iridium.core.validation.Valid;
-import cc.asylum.iridium.core.validation.Validation;
+import cc.asylum.iridium.validation.Valid;
+import cc.asylum.iridium.validation.Validation;
+import cc.asylum.iridium.web.controller.Produces;
 import cc.asylum.iridium.web.controller.RestController;
 import cc.asylum.iridium.web.controller.mapping.HttpMapping;
 import cc.asylum.iridium.web.controller.parameter.BindingSource;
@@ -29,6 +31,7 @@ import cc.asylum.iridium.web.processor.binding.convert.RequestConversion;
 import cc.asylum.iridium.web.processor.binding.convert.RequestRead;
 import cc.asylum.iridium.web.processor.binding.convert.WebRequestValues;
 import cc.asylum.iridium.web.response.Response;
+import cc.asylum.iridium.web.response.ResponseType;
 import cc.asylum.iridium.web.router.Handler;
 import cc.asylum.iridium.web.router.Request;
 
@@ -45,14 +48,24 @@ import java.util.List;
 import java.util.Optional;
 import java.util.ServiceLoader;
 
+/**
+ * Emits handler classes and registration code for {@link RestController}
+ * methods, including parameter binding and response-type handling.
+ */
 @Internal
 public final class RouteWriter {
 
   private static final TypeRef RESPONSE = Types.parameterized(Response.class, Types.wildcardExtends(TypeRef.OBJECT));
 
   private final ParameterBinding binding;
+  private final Processing processing;
   private final Names names = new Names();
 
+  /**
+   * Creates a writer, loading parameter binders from the classpath.
+   *
+   * @param processing the annotation-processing context
+   */
   public RouteWriter(final Processing processing) {
     final List<ParameterBinder> binders = ServiceLoader.load(
         ParameterBinderFactory.class,
@@ -61,10 +74,18 @@ public final class RouteWriter {
         processing.types(), processing.elements(), processing.messager(), new WebRequestValues()))
       .toList();
 
+    this.processing = processing;
     this.binding = new ParameterBinding(
       processing.types(), processing.elements(), new RequestConversion(processing.types()), binders);
   }
 
+  /**
+   * Builds constructor arguments that resolve an instance from the bean pool.
+   *
+   * @param constructor the constructor to resolve arguments for
+   * @param processing the annotation-processing context
+   * @return the constructor argument expressions
+   */
   public List<Expr> args(final ExecutableElement constructor, final Processing processing) {
     return new BeanRegistration(
       processing,
@@ -72,6 +93,13 @@ public final class RouteWriter {
     ).args(constructor, beanLookup());
   }
 
+  /**
+   * Extracts the HTTP method and path from a controller method's mapping
+   * annotation.
+   *
+   * @param method the controller method
+   * @return the mapping, or empty when the method is not mapped
+   */
   public Optional<MethodMapping> mappingOf(final ExecutableElement method) {
     final HttpMapping mapping = Mirrors.meta(method, HttpMapping.class);
     if (mapping == null) {
@@ -82,18 +110,46 @@ public final class RouteWriter {
     return Optional.of(new MethodMapping(mapping.method(), Mirrors.string(mirror, "value", "")));
   }
 
+  /**
+   * Returns the route prefix declared by {@link RestController}.
+   *
+   * @param controller the controller type
+   * @return the prefix, empty when none is declared
+   */
   public String prefixOf(final TypeElement controller) {
     return Mirrors.string(controller, RestController.class, "value", "");
   }
 
+  /**
+   * Joins a controller prefix and a method path.
+   *
+   * @param prefix the controller prefix
+   * @param path the method path
+   * @return the resolved route path
+   */
   public static String resolvePath(final String prefix, final String path) {
     return Paths.join(prefix, path);
   }
 
+  /**
+   * Emits an expression referring to the bean pool instance.
+   *
+   * @return the bean pool lookup expression
+   */
   public Expr beanLookup() {
     return Exprs.invokeStatic(BeanPool.class, "instance");
   }
 
+  /**
+   * Emits a {@link Handler} type for a controller method and returns an
+   * expression instantiating it.
+   *
+   * @param nested the nested-type builder receiving the generated handler
+   * @param controller the controller type
+   * @param method the controller method
+   * @return the handler instantiation expression, or empty when a parameter
+   *     cannot be bound
+   */
   public Optional<Expr> routeHandler(
     final NestedTypes nested,
     final TypeElement controller,
@@ -122,7 +178,19 @@ public final class RouteWriter {
       arguments.add(bound);
     }
 
-    body.add(Blocks.ret(Exprs.invoke(Exprs.name("_controller"), method.getSimpleName().toString(), arguments)));
+    final Expr invocation = Exprs.invoke(Exprs.name("_controller"), method.getSimpleName().toString(), arguments);
+    final Optional<ResponseType> produces = responseTypeOf(method);
+    if (produces.isPresent() && produces.get() == ResponseType.XML) {
+      final String response = names.next("response");
+      body.add(Blocks.declare(RESPONSE, response, invocation));
+      body.add(Blocks.ifThen(
+        Exprs.name(response).invoke("responseType").eq(Exprs.staticField(ResponseType.class, ResponseType.JSON.name())),
+        Blocks.ret(Exprs.name(response).invoke(
+          "withResponseType", Exprs.staticField(ResponseType.class, ResponseType.XML.name())))));
+      body.add(Blocks.ret(Exprs.name(response)));
+    } else {
+      body.add(Blocks.ret(invocation));
+    }
 
     final boolean bodyReader = readsBody;
     final String name = controller.getSimpleName() + capitalize(method.getSimpleName().toString()) + "Handler";
@@ -173,6 +241,33 @@ public final class RouteWriter {
     return Exprs.name(escaped);
   }
 
+  Optional<ResponseType> responseTypeOf(final ExecutableElement method) {
+    final AnnotationMirror mirror = Mirrors.of(method, Produces.class);
+    if (mirror == null) {
+      return Optional.empty();
+    }
+
+    final Object value = Mirrors.member(processing.elements(), mirror, "value");
+    final String name = value instanceof final VariableElement element
+      ? element.getSimpleName().toString()
+      : ResponseType.JSON.name();
+
+    final ResponseType type;
+    try {
+      type = ResponseType.valueOf(name);
+    } catch (final IllegalArgumentException invalid) {
+      Diagnostics.error(processing.messager(), method, "@Produces uses an unknown response type '" + name + "'");
+      return Optional.empty();
+    }
+
+    if (type != ResponseType.JSON && type != ResponseType.XML) {
+      Diagnostics.error(processing.messager(), method, "@Produces supports only ResponseType.JSON and ResponseType.XML");
+      return Optional.empty();
+    }
+
+    return Optional.of(type);
+  }
+
 
   private boolean readsBody(final VariableElement parameter) {
     if (parameter.getAnnotation(RequestBody.class) != null) {
@@ -188,6 +283,12 @@ public final class RouteWriter {
     return binding != null && binding.value() == BindingSource.BODY;
   }
 
+  /**
+   * Lists the declared methods of a controller type.
+   *
+   * @param controller the controller type
+   * @return the controller methods
+   */
   public static List<ExecutableElement> handlerMethods(final TypeElement controller) {
     final List<ExecutableElement> result = new ArrayList<>();
 

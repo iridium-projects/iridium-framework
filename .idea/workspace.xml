@@ -4,8 +4,10 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="c6c72bde-a15e-4ec0-943d-025b5dad4472" name="Changes" comment="fix: implemented basic event system implementation">
+    <list default="true" id="c817970f-ca2e-4e19-ad9f-dc65084269ee" name="Changes" comment="feat: implemented entity validation">
+      <change beforePath="$PROJECT_DIR$/.idea/gradle.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/gradle.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/settings.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/settings.gradle.kts" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -39,21 +41,22 @@
                 <item name="" type="6a2764b6:ExternalProjectsStructure$RootNode" />
                 <item name="iridium" type="f1a62948:ProjectNode" />
                 <item name="iridium" type="2d1252cf:ModuleNode" />
+                <item name="iridium-bom" type="2d1252cf:ModuleNode" />
+              </path>
+              <path>
+                <item name="" type="6a2764b6:ExternalProjectsStructure$RootNode" />
+                <item name="iridium" type="f1a62948:ProjectNode" />
+                <item name="iridium" type="2d1252cf:ModuleNode" />
+                <item name="iridium-bom" type="2d1252cf:ModuleNode" />
                 <item name="Tasks" type="e4a08cd1:TasksNode" />
               </path>
               <path>
                 <item name="" type="6a2764b6:ExternalProjectsStructure$RootNode" />
                 <item name="iridium" type="f1a62948:ProjectNode" />
                 <item name="iridium" type="2d1252cf:ModuleNode" />
+                <item name="iridium-bom" type="2d1252cf:ModuleNode" />
                 <item name="Tasks" type="e4a08cd1:TasksNode" />
                 <item name="build" type="c8890929:TasksNode$1" />
-              </path>
-              <path>
-                <item name="" type="6a2764b6:ExternalProjectsStructure$RootNode" />
-                <item name="iridium" type="f1a62948:ProjectNode" />
-                <item name="iridium" type="2d1252cf:ModuleNode" />
-                <item name="Tasks" type="e4a08cd1:TasksNode" />
-                <item name="build setup" type="c8890929:TasksNode$1" />
               </path>
             </expand>
             <select />
@@ -62,61 +65,106 @@
       </state>
     </system>
   </component>
-  <component name="Git.Settings">
-    <option name="INCOMING_COMMITS_CHECK_STRATEGY" value="FETCH" />
-    <option name="RECENT_BRANCH_BY_REPOSITORY">
-      <map>
-        <entry key="$PROJECT_DIR$" value="refafactor/code-generation-cleanup-and-unified-api" />
-      </map>
+  <component name="FileTemplateManagerImpl">
+    <option name="RECENT_TEMPLATES">
+      <list>
+        <option value="AnnotationType" />
+        <option value="Class" />
+      </list>
     </option>
+  </component>
+  <component name="Git.Settings">
     <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
   </component>
+  <component name="NextEditCompletionFeaturesState">
+    <decayedCancelled>
+      <entry key="MS100" value="1.0" />
+      <entry key="MS500" value="1.0" />
+      <entry key="S2" value="1.0" />
+      <entry key="S5" value="1.0" />
+      <entry key="S10" value="1.0000000000000788" />
+      <entry key="S30" value="1.0001414372339401" />
+      <entry key="S60" value="1.0291564664090702" />
+      <entry key="M2" value="1.4453786389442878" />
+      <entry key="M5" value="4.80920423098355" />
+      <entry key="M10" value="11.500705593279775" />
+      <entry key="M15" value="16.30264573933313" />
+      <entry key="M30" value="24.005781364475425" />
+      <entry key="H1" value="31.029114619155507" />
+      <entry key="H2" value="37.58230721980375" />
+      <entry key="H4" value="42.70243713564885" />
+      <entry key="D1" value="48.586855937134835" />
+      <entry key="W1" value="49.792557879933895" />
+    </decayedCancelled>
+    <decayedSelected>
+      <entry key="MS100" value="0.0" />
+      <entry key="MS500" value="0.0" />
+      <entry key="S2" value="0.0" />
+      <entry key="S5" value="2.8870602985888034E-143" />
+      <entry key="S10" value="7.565299009219974E-72" />
+      <entry key="S30" value="3.113144107612145E-24" />
+      <entry key="S60" value="2.4949441399360047E-12" />
+      <entry key="M2" value="2.233736610487475E-6" />
+      <entry key="M5" value="0.008321998021698189" />
+      <entry key="M10" value="0.1290788913978999" />
+      <entry key="M15" value="0.3244759828721255" />
+      <entry key="M30" value="0.9194131545368398" />
+      <entry key="H1" value="2.031072108879307" />
+      <entry key="H2" value="3.5458396004840673" />
+      <entry key="H4" value="4.909702383263117" />
+      <entry key="D1" value="6.585635521449156" />
+      <entry key="W1" value="6.938936369907655" />
+    </decayedSelected>
+    <decayedShown>
+      <entry key="MS100" value="1.7094078636358102E-7" />
+      <entry key="MS500" value="0.04431687611498308" />
+      <entry key="S2" value="0.45881994115568253" />
+      <entry key="S5" value="0.7322458414868372" />
+      <entry key="S10" value="0.8557136445604756" />
+      <entry key="S30" value="0.9495274096190107" />
+      <entry key="S60" value="1.0035189318370543" />
+      <entry key="M2" value="1.4324472478717336" />
+      <entry key="M5" value="4.811772360292712" />
+      <entry key="M10" value="11.625988838532656" />
+      <entry key="M15" value="16.62406920676793" />
+      <entry key="M30" value="24.92311367795034" />
+      <entry key="H1" value="33.0586604177312" />
+      <entry key="H2" value="41.127038640368426" />
+      <entry key="H4" value="47.61142665685326" />
+      <entry key="D1" value="55.172339747807044" />
+      <entry key="W1" value="56.7314715808359" />
+    </decayedShown>
+  </component>
   <component name="ProjectColorInfo">{
-  &quot;associatedIndex&quot;: 7,
-  &quot;fromUser&quot;: false
+  &quot;associatedIndex&quot;: 7
 }</component>
-  <component name="ProjectId" id="3Jt5QpHtmPmm8bjcPJdZlsPU1IF" />
+  <component name="ProjectId" id="3NGcMTw98rY2DZoQuskg2ZWjJ1f" />
   <component name="ProjectViewState">
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent">{
-  &quot;keyToString&quot;: {
-    &quot;Gradle.iridium-framework [:iridium-demo-hello:cc.asylum.iridium.demo.hello.Application.main()].executor&quot;: &quot;Run&quot;,
-    &quot;Gradle.iridium-framework [:iridium-demo-hello:run].executor&quot;: &quot;Run&quot;,
-    &quot;Gradle.iridium-framework [assemble].executor&quot;: &quot;Run&quot;,
-    &quot;Gradle.iridium-framework [build].executor&quot;: &quot;Run&quot;,
-    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
-    &quot;codeWithMe.voiceChat.enabledByDefault&quot;: &quot;false&quot;,
-    &quot;git-widget-placeholder&quot;: &quot;feat/event-system&quot;,
-    &quot;git.auto.fetch.suggestion.counter&quot;: &quot;2&quot;,
-    &quot;kotlin-language-version-configured&quot;: &quot;true&quot;,
-    &quot;last_opened_file_path&quot;: &quot;/home/ly/Projects/iridium/iridium-hot-reloading&quot;,
-    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
-    &quot;project.structure.last.edited&quot;: &quot;Modules&quot;,
-    &quot;project.structure.proportion&quot;: &quot;0.15&quot;,
-    &quot;project.structure.side.proportion&quot;: &quot;0.2&quot;,
-    &quot;settings.editor.selected.configurable&quot;: &quot;preferences.lookFeel&quot;
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "Gradle.iridium-framework [:iridium-bom:build].executor": "Run",
+    "Gradle.iridium-framework [:iridium-web:test].executor": "Run",
+    "Gradle.iridium-framework [build].executor": "Run",
+    "ModuleVcsDetector.initialDetectionPerformed": "true",
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.git.unshallow": "true",
+    "RunOnceActivity.typescript.service.memoryLimit.init": "true",
+    "codeWithMe.voiceChat.enabledByDefault": "false",
+    "git-widget-placeholder": "refactor/design-changes",
+    "kotlin-language-version-configured": "true",
+    "last_opened_file_path": "/home/ly/Projects/iridium/iridium-actuator",
+    "nodejs_package_manager_path": "npm",
+    "onboarding.tips.debug.path": "/home/ly/Projects/iridium/iridium-framework/iridium-data/iridium-data-repository/src/main/java/cc/asylum/iridium/Main.java",
+    "project.structure.last.edited": "Modules",
+    "project.structure.proportion": "0.15",
+    "project.structure.side.proportion": "0.2"
   }
-}</component>
-  <component name="RunManager" selected="Gradle.iridium-framework [assemble]">
-    <configuration name="Application" type="Application" factoryName="Application" temporary="true" nameIsGenerated="true">
-      <option name="MAIN_CLASS_NAME" value="cc.asylum.iridium.demo.hello.Application" />
-      <module name="iridium.iridium-demo-hello.main" />
-      <extension name="coverage">
-        <pattern>
-          <option name="PATTERN" value="cc.asylum.iridium.demo.hello.*" />
-          <option name="ENABLED" value="true" />
-        </pattern>
-      </extension>
-      <method v="2">
-        <option name="Make" enabled="true" />
-      </method>
-    </configuration>
-    <configuration name="iridium-framework [:iridium-demo-hello:run]" type="GradleRunConfiguration" factoryName="Gradle" temporary="true">
+}]]></component>
+  <component name="RunManager" selected="Gradle.iridium-framework [:iridium-bom:build]">
+    <configuration name="iridium-framework [:iridium-bom:build]" type="GradleRunConfiguration" factoryName="Gradle" temporary="true">
       <ExternalSystemSettings>
         <option name="executionName" />
         <option name="externalProjectPath" value="$PROJECT_DIR$" />
@@ -127,7 +175,7 @@
         </option>
         <option name="taskNames">
           <list>
-            <option value=":iridium-demo-hello:run" />
+            <option value=":iridium-bom:build" />
           </list>
         </option>
         <option name="vmOptions" />
@@ -141,7 +189,7 @@
       <GradleCoverageDisabled>false</GradleCoverageDisabled>
       <method v="2" />
     </configuration>
-    <configuration name="iridium-framework [assemble]" type="GradleRunConfiguration" factoryName="Gradle" temporary="true">
+    <configuration name="iridium-framework [:iridium-web:test]" type="GradleRunConfiguration" factoryName="Gradle" temporary="true">
       <ExternalSystemSettings>
         <option name="executionName" />
         <option name="externalProjectPath" value="$PROJECT_DIR$" />
@@ -152,7 +200,7 @@
         </option>
         <option name="taskNames">
           <list>
-            <option value="assemble" />
+            <option value=":iridium-web:test" />
           </list>
         </option>
         <option name="vmOptions" />
@@ -204,28 +252,27 @@
     </configuration>
     <recent_temporary>
       <list>
-        <item itemvalue="Gradle.iridium-framework [assemble]" />
+        <item itemvalue="Gradle.iridium-framework [:iridium-bom:build]" />
         <item itemvalue="Gradle.iridium-framework [build]" />
-        <item itemvalue="Gradle.iridium-framework [:iridium-demo-hello:run]" />
-        <item itemvalue="Application.Application" />
+        <item itemvalue="Gradle.iridium-framework [:iridium-web:test]" />
       </list>
     </recent_temporary>
   </component>
   <component name="SharedIndexes">
     <attachedChunks>
       <set>
-        <option value="bundled-jdk-30f59d01ecdd-63390994e64e-intellij.indexing.shared.core-IU-262.8665.337" />
-        <option value="bundled-js-predefined-d6986cc7102b-4abd2a77f808-JavaScript-IU-262.8665.337" />
+        <option value="bundled-jdk-30f59d01ecdd-2df11533d9fe-intellij.indexing.shared.core-IU-262.11879.100" />
+        <option value="bundled-js-predefined-d6986cc7102b-4abd2a77f808-JavaScript-IU-262.11879.100" />
       </set>
     </attachedChunks>
   </component>
   <component name="TaskManager">
     <task active="true" id="Default" summary="Default task">
-      <changelist id="c6c72bde-a15e-4ec0-943d-025b5dad4472" name="Changes" comment="" />
-      <created>1790467513825</created>
+      <changelist id="c817970f-ca2e-4e19-ad9f-dc65084269ee" name="Changes" comment="" />
+      <created>1796876797756</created>
       <option name="number" value="Default" />
       <option name="presentableId" value="Default" />
-      <updated>1790467513825</updated>
+      <updated>1796876797756</updated>
     </task>
     <servers />
   </component>
@@ -233,11 +280,8 @@
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="!refactor: code generation rewrite, switched to iridium forgery and refactored large classes" />
-    <MESSAGE value="refactor: moved dependency decleration and versioning to version catalogue" />
-    <MESSAGE value="feat: made http server plugable" />
-    <MESSAGE value="fix: wired html escaping correctly" />
-    <MESSAGE value="fix: implemented basic event system implementation" />
-    <option name="LAST_COMMIT_MESSAGE" value="fix: implemented basic event system implementation" />
+    <MESSAGE value="feat: added data repositories, migrations, entity abstraction and specifications" />
+    <MESSAGE value="feat: implemented entity validation" />
+    <option name="LAST_COMMIT_MESSAGE" value="feat: implemented entity validation" />
   </component>
 </project>

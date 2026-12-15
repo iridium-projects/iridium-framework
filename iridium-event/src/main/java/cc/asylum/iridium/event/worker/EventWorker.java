@@ -4,6 +4,9 @@ import cc.asylum.iridium.event.EventBus;
 
 import java.util.concurrent.locks.LockSupport;
 
+/**
+ * Runs a worker thread that polls and dispatches events from the bus.
+ */
 public final class EventWorker implements Runnable {
 
   private final EventBus eventBus;
@@ -12,24 +15,44 @@ public final class EventWorker implements Runnable {
   private volatile boolean running = true;
   private Thread thread;
 
+  /**
+   * Creates a worker for the given lane.
+   *
+   * @param eventBus the owning event bus
+   * @param index the worker index
+   */
   public EventWorker(final EventBus eventBus, final int index) {
     this.eventBus = eventBus;
     this.index = index;
   }
 
+  /**
+   * Binds the worker to its thread.
+   *
+   * @param thread the thread running the worker
+   */
   public void bind(final Thread thread) {
     this.thread = thread;
   }
 
+  /**
+   * Wakes the worker thread.
+   */
   public void wake() {
     LockSupport.unpark(thread);
   }
 
+  /**
+   * Stops the worker and wakes it if parked.
+   */
   public void stop() {
     running = false;
     LockSupport.unpark(thread);
   }
 
+  /**
+   * Waits for the worker thread to terminate.
+   */
   public void join() {
     try {
       thread.join();
@@ -38,6 +61,9 @@ public final class EventWorker implements Runnable {
     }
   }
 
+  /**
+   * Polls and dispatches events until the worker is stopped.
+   */
   @Override
   public void run() {
     while (running) {

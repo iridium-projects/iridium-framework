@@ -13,12 +13,32 @@ import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.TypeElement;
 
+/**
+ * Describes how a scalar configuration value is read and converted.
+ *
+ * @param method the {@code Config} read method name
+ * @param converter expression converting a raw string to the target type
+ * @param enumType the enum type, when the scalar is an enum
+ */
 public record ConfigScalar(String method, Expr converter, TypeElement enumType) {
 
+  /**
+   * Creates a scalar binding for a built-in read method.
+   *
+   * @param method the {@code Config} read method name
+   * @param converter the converter expression
+   * @return the scalar binding
+   */
   public static ConfigScalar simple(final String method, final Expr converter) {
      return new ConfigScalar(method, converter, null);
   }
 
+  /**
+   * Creates a scalar binding that parses an enum type.
+   *
+   * @param enumType the enum type
+   * @return the scalar binding
+   */
   public static ConfigScalar enumeration(final TypeElement enumType) {
      return new ConfigScalar(
         "enumeration",
@@ -30,6 +50,17 @@ public record ConfigScalar(String method, Expr converter, TypeElement enumType) 
         enumType);
   }
 
+  /**
+   * Builds the expression that reads the value, honouring the fallback and
+   * nullability.
+   *
+   * @param context the processing context
+   * @param element the element being bound
+   * @param key the configuration key
+   * @param fallback the fallback value, or {@code null}
+   * @param nullable whether an absent value may be {@code null}
+   * @return the read expression, or {@code null} on error
+   */
   public Expr read(
       final Processing context,
       final Element element,
