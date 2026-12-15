@@ -63,7 +63,14 @@ public final class ShutdownContributor implements BeanContributor {
         type.method("priority", priority -> {
           priority.public_().overrides();
           priority.returns(int.class);
-          priority.body(body -> body.return_(Expr.lit(method.getAnnotation(OnShutdown.class).priority())));
+
+          final var annotation = method.getAnnotation(OnShutdown.class);
+
+          if (annotation == null) {
+            throw new NullPointerException("Could not find OnShutdown annotation!"); // TODO: Proper Exception Message
+          }
+
+          priority.body(body -> body.return_(Expr.lit(annotation.priority())));
         });
       }));
     }

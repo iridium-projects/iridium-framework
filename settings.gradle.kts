@@ -54,6 +54,11 @@ gradle.beforeProject {
 
 include("iridium-validation")
 include("iridium-serialization")
-include("iridium-data")
 include("iridium-ws")
 include("iridium-messaging")
+
+include("iridium-data")
+include("iridium-data:iridium-data-migration")
+include("iridium-data:iridium-data-entity")
+include("iridium-data:iridium-data-specification")
+include("iridium-data:iridium-data-repository")
