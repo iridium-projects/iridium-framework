@@ -4,26 +4,12 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="c817970f-ca2e-4e19-ad9f-dc65084269ee" name="Changes" comment="">
-      <change afterPath="$PROJECT_DIR$/.idea/gradle.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/.idea/kotlinc.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/iridium-data/iridium-data-entity/src/main/java/cc/asylum/iridium/data/entity/Column.java" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/iridium-data/iridium-data-entity/src/main/java/cc/asylum/iridium/data/entity/Entity.java" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/iridium-data/iridium-data-entity/src/main/java/cc/asylum/iridium/data/entity/Id.java" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/iridium-data/iridium-data-entity/src/main/java/cc/asylum/iridium/data/entity/Table.java" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/iridium-data/iridium-data-migration/src/main/java/cc/asylum/iridium/data/migration/Migration.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/../iridium-conventions/src/main/kotlin/iridium.extension-convention.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/../iridium-conventions/src/main/kotlin/iridium.extension-convention.gradle.kts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/../iridium-conventions/src/main/kotlin/iridium.module-convention.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/../iridium-conventions/src/main/kotlin/iridium.module-convention.gradle.kts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/misc.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/misc.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/vcs.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/vcs.xml" afterDir="false" />
+    <list default="true" id="c817970f-ca2e-4e19-ad9f-dc65084269ee" name="Changes" comment="feat: added data repositories, migrations, entity abstraction and specifications">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/buildSrc/src/main/kotlin/iridium.module-convention.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/buildSrc/src/main/kotlin/iridium.module-convention.gradle.kts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/processor/bean/ShutdownContributor.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/processor/bean/ShutdownContributor.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-data/build.gradle.kts" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-data/src/main/java/cc/asylum/iridium/data/Column.java" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-data/src/main/java/cc/asylum/iridium/data/Entity.java" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-data/src/main/java/cc/asylum/iridium/data/Id.java" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/settings.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/settings.gradle.kts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-data/iridium-data-entity/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-data/iridium-data-entity/build.gradle.kts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-data/iridium-data-repository/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-data/iridium-data-repository/build.gradle.kts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-data/iridium-data-repository/src/main/java/cc/asylum/iridium/data/repository/CrudRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-data/iridium-data-repository/src/main/java/cc/asylum/iridium/data/repository/CrudRepository.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-data/iridium-data-repository/src/test/java/cc/asylum/iridium/data/repository/RepositoryWiringTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-data/iridium-data-repository/src/test/java/cc/asylum/iridium/data/repository/RepositoryWiringTest.java" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -86,61 +72,61 @@
   </component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="0.0" />
-      <entry key="MS500" value="0.0" />
-      <entry key="S2" value="0.0" />
-      <entry key="S5" value="0.0" />
-      <entry key="S10" value="1.3071994511226953E-195" />
-      <entry key="S30" value="1.7356859040830197E-65" />
-      <entry key="S60" value="5.916830832840582E-33" />
-      <entry key="M2" value="1.1916190202053303E-16" />
-      <entry key="M5" value="1.1814507367512063E-6" />
-      <entry key="M10" value="0.003644131205218335" />
-      <entry key="M15" value="0.056591910851418355" />
-      <entry key="M30" value="0.9076559165135105" />
-      <entry key="H1" value="3.676747938608753" />
-      <entry key="H2" value="7.419996470935455" />
-      <entry key="H4" value="10.547646043153488" />
-      <entry key="D1" value="14.144556612855135" />
-      <entry key="W1" value="14.874686450089337" />
+      <entry key="MS100" value="1.007238969233676" />
+      <entry key="MS500" value="1.3769953210299115" />
+      <entry key="S2" value="2.60882006083834" />
+      <entry key="S5" value="5.950592975911146" />
+      <entry key="S10" value="10.030701336356037" />
+      <entry key="S30" value="16.717393530012444" />
+      <entry key="S60" value="20.60680061993139" />
+      <entry key="M2" value="23.642304261059593" />
+      <entry key="M5" value="26.054885931700113" />
+      <entry key="M10" value="26.990177858447844" />
+      <entry key="M15" value="27.339773251916032" />
+      <entry key="M30" value="28.22581907472569" />
+      <entry key="H1" value="30.743886940948986" />
+      <entry key="H2" value="34.52283073507318" />
+      <entry key="H4" value="37.911685141694164" />
+      <entry key="D1" value="42.00168619273976" />
+      <entry key="W1" value="42.85319226048626" />
     </decayedCancelled>
     <decayedSelected>
-      <entry key="MS100" value="1.0000000062651666" />
-      <entry key="MS500" value="1.0228763389991504" />
-      <entry key="S2" value="1.3889077797530047" />
-      <entry key="S5" value="1.6853914024898518" />
-      <entry key="S10" value="1.8278836889864736" />
-      <entry key="S30" value="1.9389802162981722" />
-      <entry key="S60" value="1.9690099154798015" />
-      <entry key="M2" value="1.9843830125920507" />
-      <entry key="M5" value="1.993723938970156" />
-      <entry key="M10" value="1.9979008628417212" />
-      <entry key="M15" value="2.015247363924064" />
-      <entry key="M30" value="2.2913087611516856" />
-      <entry key="H1" value="3.206356394792291" />
-      <entry key="H2" value="4.455149802797618" />
-      <entry key="H4" value="5.5033455122899895" />
-      <entry key="D1" value="6.712118677910475" />
-      <entry key="W1" value="6.9578198756293625" />
+      <entry key="MS100" value="0.0" />
+      <entry key="MS500" value="0.0" />
+      <entry key="S2" value="2.836154224265505E-181" />
+      <entry key="S5" value="8.927366145680912E-73" />
+      <entry key="S10" value="1.3303314063488975E-36" />
+      <entry key="S30" value="1.7441231239997462E-12" />
+      <entry key="S60" value="1.867453446870004E-6" />
+      <entry key="M2" value="0.0019325308749612914" />
+      <entry key="M5" value="0.12447020354899861" />
+      <entry key="M10" value="0.4991994780123837" />
+      <entry key="M15" value="0.799457081520787" />
+      <entry key="M30" value="1.443168402855114" />
+      <entry key="H1" value="2.544652550328933" />
+      <entry key="H2" value="3.968904606073825" />
+      <entry key="H4" value="5.1943469466516925" />
+      <entry key="D1" value="6.647785365878223" />
+      <entry key="W1" value="6.948253612110603" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="0.13966089245617574" />
-      <entry key="MS500" value="0.6860053043353901" />
-      <entry key="S2" value="1.233406456131087" />
-      <entry key="S5" value="1.6009756459953486" />
-      <entry key="S10" value="1.780245475036345" />
-      <entry key="S30" value="1.9216762429981398" />
-      <entry key="S60" value="1.9601644386861288" />
-      <entry key="M2" value="1.9799106705954188" />
-      <entry key="M5" value="1.9919241161553942" />
-      <entry key="M10" value="2.000639232928995" />
-      <entry key="M15" value="2.0712020959139927" />
-      <entry key="M30" value="3.198372254917923" />
-      <entry key="H1" value="6.88235559061513" />
-      <entry key="H2" value="11.874463686236805" />
-      <entry key="H4" value="16.050521018899584" />
-      <entry key="D1" value="20.856572039775767" />
-      <entry key="W1" value="21.832490854787938" />
+      <entry key="MS100" value="0.9727375052007488" />
+      <entry key="MS500" value="1.3654038138082645" />
+      <entry key="S2" value="2.5868269357819442" />
+      <entry key="S5" value="5.9074583179009785" />
+      <entry key="S10" value="9.990315618320263" />
+      <entry key="S30" value="16.687354665615494" />
+      <entry key="S60" value="20.58273145314757" />
+      <entry key="M2" value="23.62786093500515" />
+      <entry key="M5" value="26.171185422060947" />
+      <entry key="M10" value="27.484817789989734" />
+      <entry key="M15" value="28.136016674333078" />
+      <entry key="M30" value="29.667096678279485" />
+      <entry key="H1" value="33.28717690144723" />
+      <entry key="H2" value="38.49074065648315" />
+      <entry key="H4" value="43.10539406614996" />
+      <entry key="D1" value="48.64933689513719" />
+      <entry key="W1" value="49.801425791987256" />
     </decayedShown>
   </component>
   <component name="ProjectColorInfo">{
@@ -259,5 +245,9 @@
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
+  </component>
+  <component name="VcsManagerConfiguration">
+    <MESSAGE value="feat: added data repositories, migrations, entity abstraction and specifications" />
+    <option name="LAST_COMMIT_MESSAGE" value="feat: added data repositories, migrations, entity abstraction and specifications" />
   </component>
 </project>

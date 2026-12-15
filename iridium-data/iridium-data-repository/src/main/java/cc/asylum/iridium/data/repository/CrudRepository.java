@@ -1,6 +1,8 @@
 package cc.asylum.iridium.data.repository;
 
 import cc.asylum.iridium.core.result.Result;
+import cc.asylum.iridium.data.entity.validation.EntityValidator;
+import lombok.NonNull;
 
 import java.util.List;
 import java.util.Optional;
@@ -68,6 +70,30 @@ public interface CrudRepository<E, ID> extends Repository<E, ID> {
    * @return the saved entities in iteration order, or an error
    */
   Result<List<E>, Exception> saveAll(final Iterable<E> entities);
+
+  /**
+   * Validates {@code entity} via {@link EntityValidator} and persists it only
+   * when all constraints pass.
+   *
+   * @param entity the entity to validate and save
+   * @return the saved entity, or an
+   *     {@link cc.asylum.iridium.data.entity.validation.EntityValidationException} / persistence error
+   */
+  default Result<E, Exception> saveValidated(final E entity) {
+    return EntityValidator.validateOrFail(entity).flatMap(this::save);
+  }
+
+  /**
+   * Validates all entities via {@link EntityValidator} and persists them only
+   * when every entity satisfies its constraints.
+   *
+   * @param entities the entities to validate and save
+   * @return the saved entities in iteration order, or an
+   *     {@link cc.asylum.iridium.data.entity.validation.EntityValidationException} / persistence error
+   */
+  default Result<List<E>, Exception> saveAllValidated(final @NonNull Iterable<E> entities) {
+    return EntityValidator.validateAll(entities).flatMap(this::saveAll);
+  }
 
   /**
    * Deletes the entity with the given primary key.

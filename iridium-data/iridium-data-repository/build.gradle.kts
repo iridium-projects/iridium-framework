@@ -16,6 +16,8 @@ dependencies {
     compileOnly(project(":iridium-codegen"))
     testImplementation(project(":iridium-codegen"))
     annotationProcessor(project(":iridium-codegen"))
+    testAnnotationProcessor(project(":iridium-codegen"))
+    testAnnotationProcessor(project(":iridium-validation"))
 }
 
 tasks.test {

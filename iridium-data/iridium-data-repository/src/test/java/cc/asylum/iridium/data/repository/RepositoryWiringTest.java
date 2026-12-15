@@ -1,11 +1,8 @@
 package cc.asylum.iridium.data.repository;
 
-import cc.asylum.iridium.data.entity.Column;
-import cc.asylum.iridium.data.entity.Entity;
-import cc.asylum.iridium.data.entity.Id;
-import cc.asylum.iridium.data.entity.Table;
 import cc.asylum.iridium.core.result.Result;
 import cc.asylum.iridium.core.result.ThrowingSupplier;
+import cc.asylum.iridium.data.entity.validation.EntityValidationException;
 import cc.asylum.iridium.data.repository.paging.Page;
 import cc.asylum.iridium.data.repository.paging.PageRequest;
 import cc.asylum.iridium.data.repository.paging.Sort;
@@ -27,17 +24,10 @@ import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 final class RepositoryWiringTest {
-
-  @Entity
-  @Table(name = "users")
-  record User(
-      @Id(strategy = Id.GenerationStrategy.IDENTITY) Long id,
-      @Column(name = "email", nullable = false, unique = true) String email,
-      @Column(name = "active") boolean active) {
-  }
 
   @Join(path = "roles", alias = "r", type = JoinType.LEFT)
   @Spec(path = "email", spec = Like.class)
@@ -75,6 +65,28 @@ final class RepositoryWiringTest {
     assertEquals(2L, repo.count().unwrap());
     assertTrue(repo.transaction(() -> {}).isOk());
     assertTrue(ActiveUserSpec.class.isAnnotationPresent(Join.class));
+  }
+
+  @Test
+  void saveValidatedRejectsInvalidEntitiesBeforePersisting() {
+    final InMemoryUserRepository repo = new InMemoryUserRepository();
+
+    final Result<User, Exception> saved =
+        repo.saveValidated(new User(1L, "alice@example.com", true));
+    assertTrue(saved.isOk());
+
+    final Result<User, Exception> rejected =
+        repo.saveValidated(new User(2L, "not-an-email", true));
+    assertTrue(rejected.isErr());
+    assertInstanceOf(EntityValidationException.class, rejected.unwrapErr());
+    assertEquals(1L, repo.count().unwrap());
+
+    final Result<List<User>, Exception> rejectedBatch = repo.saveAllValidated(List.of(
+        new User(3L, "bob@example.com", true),
+        new User(4L, "", false)));
+    assertTrue(rejectedBatch.isErr());
+    assertInstanceOf(EntityValidationException.class, rejectedBatch.unwrapErr());
+    assertEquals(1L, repo.count().unwrap());
   }
 
   private static final class InMemoryUserRepository implements SpecificationRepository<User, Long> {
