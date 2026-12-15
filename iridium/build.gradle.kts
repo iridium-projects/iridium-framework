@@ -1,0 +1,13 @@
+plugins {
+    id("iridium.java")
+    id("iridium.publish")
+}
+
+dependencies {
+    api(project(":iridium-core"))
+    api(project(":iridium-log"))
+    api(project(":iridium-web"))
+    api(project(":iridium-config"))
+    api(project(":iridium-validation"))
+    api(project(":iridium-serialization"))
+}
