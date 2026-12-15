@@ -4,38 +4,11 @@
   <component name="GradleSettings">
     <option name="linkedExternalProjectsSettings">
       <GradleProjectSettings>
-        <compositeConfiguration>
-          <compositeBuild compositeDefinitionSource="SCRIPT">
-            <builds>
-              <build path="$PROJECT_DIR$/buildSrc" name="buildSrc">
-                <projects>
-                  <project path="$PROJECT_DIR$/buildSrc" />
-                </projects>
-              </build>
-              <build path="$PROJECT_DIR$/../forgery" name="forgery">
-                <projects>
-                  <project path="$PROJECT_DIR$/../forgery" />
-                  <project path="$PROJECT_DIR$/../forgery/forgery-api" />
-                  <project path="$PROJECT_DIR$/../forgery/forgery-jodist" />
-                </projects>
-              </build>
-              <build path="$PROJECT_DIR$/../iridium-conventions" name="iridium-conventions">
-                <projects>
-                  <project path="$PROJECT_DIR$/../iridium-conventions" />
-                </projects>
-              </build>
-            </builds>
-          </compositeBuild>
-        </compositeConfiguration>
         <option name="externalProjectPath" value="$PROJECT_DIR$" />
         <option name="modules">
           <set>
-            <option value="$PROJECT_DIR$/../forgery" />
-            <option value="$PROJECT_DIR$/../forgery/forgery-api" />
-            <option value="$PROJECT_DIR$/../forgery/forgery-jodist" />
-            <option value="$PROJECT_DIR$/../iridium-conventions" />
             <option value="$PROJECT_DIR$" />
-            <option value="$PROJECT_DIR$/buildSrc" />
+            <option value="$PROJECT_DIR$/iridium" />
             <option value="$PROJECT_DIR$/iridium-bom" />
             <option value="$PROJECT_DIR$/iridium-codegen" />
             <option value="$PROJECT_DIR$/iridium-config" />
@@ -46,6 +19,7 @@
             <option value="$PROJECT_DIR$/iridium-data/iridium-data-repository" />
             <option value="$PROJECT_DIR$/iridium-data/iridium-data-specification" />
             <option value="$PROJECT_DIR$/iridium-event" />
+            <option value="$PROJECT_DIR$/iridium-hot-reloading" />
             <option value="$PROJECT_DIR$/iridium-log" />
             <option value="$PROJECT_DIR$/iridium-messaging" />
             <option value="$PROJECT_DIR$/iridium-serialization" />

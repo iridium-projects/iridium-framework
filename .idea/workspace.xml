@@ -4,9 +4,31 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="c817970f-ca2e-4e19-ad9f-dc65084269ee" name="Changes" comment="feat: implemented entity validation">
-      <change beforePath="$PROJECT_DIR$/.idea/gradle.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/gradle.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+    <list default="true" id="c817970f-ca2e-4e19-ad9f-dc65084269ee" name="Changes" comment="chore: moved iridium-bom to iridum-framework">
+      <change beforePath="$PROJECT_DIR$/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/build.gradle.kts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/buildSrc/build.gradle.kts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/buildSrc/settings.gradle.kts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/buildSrc/src/main/kotlin/iridium.common-convention.gradle.kts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/buildSrc/src/main/kotlin/iridium.module-convention.gradle.kts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-bom/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-bom/build.gradle.kts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-codegen/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-codegen/build.gradle.kts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-config/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-config/build.gradle.kts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-core/build.gradle.kts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-data/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-data/build.gradle.kts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-data/iridium-data-entity/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-data/iridium-data-entity/build.gradle.kts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-data/iridium-data-migration/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-data/iridium-data-migration/build.gradle.kts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-data/iridium-data-migration/src/main/java/cc/asylum/iridium/data/migration/format/MigrationFileName.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-data/iridium-data-migration/src/main/java/cc/asylum/iridium/data/migration/format/MigrationFileName.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-data/iridium-data-repository/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-data/iridium-data-repository/build.gradle.kts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-data/iridium-data-specification/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-data/iridium-data-specification/build.gradle.kts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-event/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-event/build.gradle.kts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-hot-reloading/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-hot-reloading/build.gradle.kts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-log/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-log/build.gradle.kts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-messaging/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-messaging/build.gradle.kts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-serialization/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-serialization/build.gradle.kts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-validation/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/build.gradle.kts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-web/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-web/build.gradle.kts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-web/src/main/java/cc/asylum/iridium/web/Iridium.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-web/src/main/java/cc/asylum/iridium/web/Iridium.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-ws/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-ws/build.gradle.kts" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/settings.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/settings.gradle.kts" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
@@ -147,15 +169,16 @@
   "keyToString": {
     "Gradle.iridium-framework [:iridium-bom:build].executor": "Run",
     "Gradle.iridium-framework [:iridium-web:test].executor": "Run",
+    "Gradle.iridium-framework [:iridium:cc.asylum.iridium.Main.main()].executor": "Run",
     "Gradle.iridium-framework [build].executor": "Run",
     "ModuleVcsDetector.initialDetectionPerformed": "true",
     "RunOnceActivity.ShowReadmeOnStart": "true",
     "RunOnceActivity.git.unshallow": "true",
     "RunOnceActivity.typescript.service.memoryLimit.init": "true",
     "codeWithMe.voiceChat.enabledByDefault": "false",
-    "git-widget-placeholder": "refactor/design-changes",
+    "git-widget-placeholder": "main",
     "kotlin-language-version-configured": "true",
-    "last_opened_file_path": "/home/ly/Projects/iridium/iridium-actuator",
+    "last_opened_file_path": "/home/ly/Projects/iridium/iridium-xml-stax",
     "nodejs_package_manager_path": "npm",
     "onboarding.tips.debug.path": "/home/ly/Projects/iridium/iridium-framework/iridium-data/iridium-data-repository/src/main/java/cc/asylum/iridium/Main.java",
     "project.structure.last.edited": "Modules",
@@ -163,7 +186,20 @@
     "project.structure.side.proportion": "0.2"
   }
 }]]></component>
-  <component name="RunManager" selected="Gradle.iridium-framework [:iridium-bom:build]">
+  <component name="RunManager" selected="Application.Main">
+    <configuration name="Main" type="Application" factoryName="Application" temporary="true" nameIsGenerated="true">
+      <option name="MAIN_CLASS_NAME" value="cc.asylum.iridium.Main" />
+      <module name="iridium-framework.iridium.main" />
+      <extension name="coverage">
+        <pattern>
+          <option name="PATTERN" value="cc.asylum.iridium.*" />
+          <option name="ENABLED" value="true" />
+        </pattern>
+      </extension>
+      <method v="2">
+        <option name="Make" enabled="true" />
+      </method>
+    </configuration>
     <configuration name="iridium-framework [:iridium-bom:build]" type="GradleRunConfiguration" factoryName="Gradle" temporary="true">
       <ExternalSystemSettings>
         <option name="executionName" />
@@ -252,6 +288,7 @@
     </configuration>
     <recent_temporary>
       <list>
+        <item itemvalue="Application.Main" />
         <item itemvalue="Gradle.iridium-framework [:iridium-bom:build]" />
         <item itemvalue="Gradle.iridium-framework [build]" />
         <item itemvalue="Gradle.iridium-framework [:iridium-web:test]" />

@@ -2,7 +2,8 @@ import javax.inject.Inject
 
 plugins {
     id("java")
-    id("iridium.common-convention")
+    id("iridium.java")
+    id("iridium.publish")
     alias(libs.plugins.iridium.test)
 }
 

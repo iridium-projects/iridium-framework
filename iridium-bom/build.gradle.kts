@@ -1,10 +1,11 @@
 plugins {
     `java-platform`
-    `maven-publish`
+    id("iridium.publish")
 }
 
 dependencies {
     constraints {
+        api(project(":iridium"))
         api(project(":iridium-core"))
         api(project(":iridium-log"))
         api(project(":iridium-web"))
@@ -13,13 +14,5 @@ dependencies {
         api(project(":iridium-validation"))
         api(project(":iridium-serialization"))
         api(project(":iridium-hot-reloading"))
-    }
-}
-
-publishing {
-    publications {
-        create<MavenPublication>("maven") {
-            from(components["javaPlatform"])
-        }
     }
 }
