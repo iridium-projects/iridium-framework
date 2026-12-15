@@ -4,12 +4,10 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="c817970f-ca2e-4e19-ad9f-dc65084269ee" name="Changes" comment="feat: added data repositories, migrations, entity abstraction and specifications">
+    <list default="true" id="c817970f-ca2e-4e19-ad9f-dc65084269ee" name="Changes" comment="feat: implemented entity validation">
+      <change beforePath="$PROJECT_DIR$/.idea/gradle.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/gradle.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-data/iridium-data-entity/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-data/iridium-data-entity/build.gradle.kts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-data/iridium-data-repository/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-data/iridium-data-repository/build.gradle.kts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-data/iridium-data-repository/src/main/java/cc/asylum/iridium/data/repository/CrudRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-data/iridium-data-repository/src/main/java/cc/asylum/iridium/data/repository/CrudRepository.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-data/iridium-data-repository/src/test/java/cc/asylum/iridium/data/repository/RepositoryWiringTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-data/iridium-data-repository/src/test/java/cc/asylum/iridium/data/repository/RepositoryWiringTest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/settings.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/settings.gradle.kts" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -43,12 +41,20 @@
                 <item name="" type="6a2764b6:ExternalProjectsStructure$RootNode" />
                 <item name="iridium" type="f1a62948:ProjectNode" />
                 <item name="iridium" type="2d1252cf:ModuleNode" />
+                <item name="iridium-bom" type="2d1252cf:ModuleNode" />
+              </path>
+              <path>
+                <item name="" type="6a2764b6:ExternalProjectsStructure$RootNode" />
+                <item name="iridium" type="f1a62948:ProjectNode" />
+                <item name="iridium" type="2d1252cf:ModuleNode" />
+                <item name="iridium-bom" type="2d1252cf:ModuleNode" />
                 <item name="Tasks" type="e4a08cd1:TasksNode" />
               </path>
               <path>
                 <item name="" type="6a2764b6:ExternalProjectsStructure$RootNode" />
                 <item name="iridium" type="f1a62948:ProjectNode" />
                 <item name="iridium" type="2d1252cf:ModuleNode" />
+                <item name="iridium-bom" type="2d1252cf:ModuleNode" />
                 <item name="Tasks" type="e4a08cd1:TasksNode" />
                 <item name="build" type="c8890929:TasksNode$1" />
               </path>
@@ -72,61 +78,61 @@
   </component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.007238969233676" />
-      <entry key="MS500" value="1.3769953210299115" />
-      <entry key="S2" value="2.60882006083834" />
-      <entry key="S5" value="5.950592975911146" />
-      <entry key="S10" value="10.030701336356037" />
-      <entry key="S30" value="16.717393530012444" />
-      <entry key="S60" value="20.60680061993139" />
-      <entry key="M2" value="23.642304261059593" />
-      <entry key="M5" value="26.054885931700113" />
-      <entry key="M10" value="26.990177858447844" />
-      <entry key="M15" value="27.339773251916032" />
-      <entry key="M30" value="28.22581907472569" />
-      <entry key="H1" value="30.743886940948986" />
-      <entry key="H2" value="34.52283073507318" />
-      <entry key="H4" value="37.911685141694164" />
-      <entry key="D1" value="42.00168619273976" />
-      <entry key="W1" value="42.85319226048626" />
+      <entry key="MS100" value="1.0" />
+      <entry key="MS500" value="1.0" />
+      <entry key="S2" value="1.0" />
+      <entry key="S5" value="1.0" />
+      <entry key="S10" value="1.0000000000000788" />
+      <entry key="S30" value="1.0001414372339401" />
+      <entry key="S60" value="1.0291564664090702" />
+      <entry key="M2" value="1.4453786389442878" />
+      <entry key="M5" value="4.80920423098355" />
+      <entry key="M10" value="11.500705593279775" />
+      <entry key="M15" value="16.30264573933313" />
+      <entry key="M30" value="24.005781364475425" />
+      <entry key="H1" value="31.029114619155507" />
+      <entry key="H2" value="37.58230721980375" />
+      <entry key="H4" value="42.70243713564885" />
+      <entry key="D1" value="48.586855937134835" />
+      <entry key="W1" value="49.792557879933895" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
       <entry key="MS500" value="0.0" />
-      <entry key="S2" value="2.836154224265505E-181" />
-      <entry key="S5" value="8.927366145680912E-73" />
-      <entry key="S10" value="1.3303314063488975E-36" />
-      <entry key="S30" value="1.7441231239997462E-12" />
-      <entry key="S60" value="1.867453446870004E-6" />
-      <entry key="M2" value="0.0019325308749612914" />
-      <entry key="M5" value="0.12447020354899861" />
-      <entry key="M10" value="0.4991994780123837" />
-      <entry key="M15" value="0.799457081520787" />
-      <entry key="M30" value="1.443168402855114" />
-      <entry key="H1" value="2.544652550328933" />
-      <entry key="H2" value="3.968904606073825" />
-      <entry key="H4" value="5.1943469466516925" />
-      <entry key="D1" value="6.647785365878223" />
-      <entry key="W1" value="6.948253612110603" />
+      <entry key="S2" value="0.0" />
+      <entry key="S5" value="2.8870602985888034E-143" />
+      <entry key="S10" value="7.565299009219974E-72" />
+      <entry key="S30" value="3.113144107612145E-24" />
+      <entry key="S60" value="2.4949441399360047E-12" />
+      <entry key="M2" value="2.233736610487475E-6" />
+      <entry key="M5" value="0.008321998021698189" />
+      <entry key="M10" value="0.1290788913978999" />
+      <entry key="M15" value="0.3244759828721255" />
+      <entry key="M30" value="0.9194131545368398" />
+      <entry key="H1" value="2.031072108879307" />
+      <entry key="H2" value="3.5458396004840673" />
+      <entry key="H4" value="4.909702383263117" />
+      <entry key="D1" value="6.585635521449156" />
+      <entry key="W1" value="6.938936369907655" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="0.9727375052007488" />
-      <entry key="MS500" value="1.3654038138082645" />
-      <entry key="S2" value="2.5868269357819442" />
-      <entry key="S5" value="5.9074583179009785" />
-      <entry key="S10" value="9.990315618320263" />
-      <entry key="S30" value="16.687354665615494" />
-      <entry key="S60" value="20.58273145314757" />
-      <entry key="M2" value="23.62786093500515" />
-      <entry key="M5" value="26.171185422060947" />
-      <entry key="M10" value="27.484817789989734" />
-      <entry key="M15" value="28.136016674333078" />
-      <entry key="M30" value="29.667096678279485" />
-      <entry key="H1" value="33.28717690144723" />
-      <entry key="H2" value="38.49074065648315" />
-      <entry key="H4" value="43.10539406614996" />
-      <entry key="D1" value="48.64933689513719" />
-      <entry key="W1" value="49.801425791987256" />
+      <entry key="MS100" value="1.7094078636358102E-7" />
+      <entry key="MS500" value="0.04431687611498308" />
+      <entry key="S2" value="0.45881994115568253" />
+      <entry key="S5" value="0.7322458414868372" />
+      <entry key="S10" value="0.8557136445604756" />
+      <entry key="S30" value="0.9495274096190107" />
+      <entry key="S60" value="1.0035189318370543" />
+      <entry key="M2" value="1.4324472478717336" />
+      <entry key="M5" value="4.811772360292712" />
+      <entry key="M10" value="11.625988838532656" />
+      <entry key="M15" value="16.62406920676793" />
+      <entry key="M30" value="24.92311367795034" />
+      <entry key="H1" value="33.0586604177312" />
+      <entry key="H2" value="41.127038640368426" />
+      <entry key="H4" value="47.61142665685326" />
+      <entry key="D1" value="55.172339747807044" />
+      <entry key="W1" value="56.7314715808359" />
     </decayedShown>
   </component>
   <component name="ProjectColorInfo">{
@@ -139,6 +145,7 @@
   </component>
   <component name="PropertiesComponent"><![CDATA[{
   "keyToString": {
+    "Gradle.iridium-framework [:iridium-bom:build].executor": "Run",
     "Gradle.iridium-framework [:iridium-web:test].executor": "Run",
     "Gradle.iridium-framework [build].executor": "Run",
     "ModuleVcsDetector.initialDetectionPerformed": "true",
@@ -156,7 +163,32 @@
     "project.structure.side.proportion": "0.2"
   }
 }]]></component>
-  <component name="RunManager" selected="Gradle.iridium-framework [build]">
+  <component name="RunManager" selected="Gradle.iridium-framework [:iridium-bom:build]">
+    <configuration name="iridium-framework [:iridium-bom:build]" type="GradleRunConfiguration" factoryName="Gradle" temporary="true">
+      <ExternalSystemSettings>
+        <option name="executionName" />
+        <option name="externalProjectPath" value="$PROJECT_DIR$" />
+        <option name="externalSystemIdString" value="GRADLE" />
+        <option name="scriptParameters" />
+        <option name="taskDescriptions">
+          <list />
+        </option>
+        <option name="taskNames">
+          <list>
+            <option value=":iridium-bom:build" />
+          </list>
+        </option>
+        <option name="vmOptions" />
+      </ExternalSystemSettings>
+      <ExternalSystemDebugServerProcess>true</ExternalSystemDebugServerProcess>
+      <ExternalSystemReattachDebugProcess>true</ExternalSystemReattachDebugProcess>
+      <ExternalSystemDebugDisabled>false</ExternalSystemDebugDisabled>
+      <DebugAllEnabled>false</DebugAllEnabled>
+      <RunAsTest>false</RunAsTest>
+      <GradleProfilingDisabled>false</GradleProfilingDisabled>
+      <GradleCoverageDisabled>false</GradleCoverageDisabled>
+      <method v="2" />
+    </configuration>
     <configuration name="iridium-framework [:iridium-web:test]" type="GradleRunConfiguration" factoryName="Gradle" temporary="true">
       <ExternalSystemSettings>
         <option name="executionName" />
@@ -220,6 +252,7 @@
     </configuration>
     <recent_temporary>
       <list>
+        <item itemvalue="Gradle.iridium-framework [:iridium-bom:build]" />
         <item itemvalue="Gradle.iridium-framework [build]" />
         <item itemvalue="Gradle.iridium-framework [:iridium-web:test]" />
       </list>
@@ -248,6 +281,7 @@
   </component>
   <component name="VcsManagerConfiguration">
     <MESSAGE value="feat: added data repositories, migrations, entity abstraction and specifications" />
-    <option name="LAST_COMMIT_MESSAGE" value="feat: added data repositories, migrations, entity abstraction and specifications" />
+    <MESSAGE value="feat: implemented entity validation" />
+    <option name="LAST_COMMIT_MESSAGE" value="feat: implemented entity validation" />
   </component>
 </project>
