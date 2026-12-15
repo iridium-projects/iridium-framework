@@ -17,8 +17,8 @@ import java.util.regex.Pattern;
  * @param description the normalized human-readable description
  */
 public record MigrationFileName(
-    @NonNull MigrationVersion version,
-    @NonNull String description) {
+  @NonNull MigrationVersion version,
+  @NonNull String description) {
 
   /**
    * File extension for Iridium migration files.
@@ -26,7 +26,7 @@ public record MigrationFileName(
   public static final String EXTENSION = ".sql";
 
   private static final Pattern PATTERN =
-      Pattern.compile("^(\\d{4}_\\d{2}_\\d{2}_\\d+)__([A-Za-z0-9][A-Za-z0-9_-]*)\\.sql$");
+    Pattern.compile("^(\\d{4}_\\d{2}_\\d{2}_\\d+)__([A-Za-z0-9][A-Za-z0-9_-]*)\\.sql$");
 
   private static final Pattern SEPARATORS = Pattern.compile("[_\\-\\s]+");
 
@@ -59,9 +59,10 @@ public record MigrationFileName(
     final Matcher matcher = PATTERN.matcher(fileName);
     if (!matcher.matches()) {
       final String message = new StringBuilder("Invalid migration file name '")
-          .append(fileName)
-          .append("'; expected '<yyyy_MM_dd_NNN>__<description>.sql'")
-          .toString();
+        .append(fileName)
+        .append("'; expected '<yyyy_MM_dd_NNN>__<description>.sql'")
+        .toString();
+
       throw new MigrationException(message);
     }
 
@@ -88,25 +89,25 @@ public record MigrationFileName(
    * @return the canonical file name
    */
   public static String format(
-      final @NonNull MigrationVersion version,
-      final @NonNull String description) {
+    final @NonNull MigrationVersion version,
+    final @NonNull String description) {
     if (description.isBlank()) {
       throw new IllegalArgumentException("description must not be blank");
     }
 
     final String slug = SEPARATORS
-        .matcher(description.strip().toLowerCase(Locale.ROOT))
-        .replaceAll("_")
-        .replaceAll("[^a-z0-9_]", "");
+      .matcher(description.strip().toLowerCase(Locale.ROOT))
+      .replaceAll("_")
+      .replaceAll("[^a-z0-9_]", "");
 
     if (slug.isEmpty()) {
       throw new IllegalArgumentException("description must contain alphanumeric characters");
     }
 
     return new StringBuilder(version.value())
-        .append("__")
-        .append(slug)
-        .append(EXTENSION)
-        .toString();
+      .append("__")
+      .append(slug)
+      .append(EXTENSION)
+      .toString();
   }
 }

@@ -34,9 +34,9 @@ public final class Iridium {
   public static void run(final String host, final int port, final String[] args) {
     Banner.print();
 
-    ServiceLoader.load(ConfigInitializer.class)
-      .findFirst()
-      .ifPresent(initializer -> initializer.prepare(args));
+//    ServiceLoader.load(ConfigInitializer.class)
+//      .findFirst()
+//      .ifPresent(initializer -> initializer.prepare(args));
 
     new Iridium(host, port).start();
   }
