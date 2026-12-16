@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "cc.asylum.internal"
-version = "0.0.0"
+version = "27.0.0"
 
 subprojects {
     pluginManager.withPlugin("java") {
