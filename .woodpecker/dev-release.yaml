@@ -4,7 +4,7 @@ when:
 
 steps:
   - name: version
-    image: alpine:3.21
+    image: alpine:3.25
     commands:
       - 'BRANCH="$${CI_COMMIT_BRANCH}"'
       - 'case "$BRANCH" in dev/*) ;; *) echo "dev release must run on dev/<version>" >&2; exit 1;; esac'
