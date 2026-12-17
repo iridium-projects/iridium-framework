@@ -1,6 +1,6 @@
 [versions]
 lombok = "1.18.48"
-avaje-jsonb = "3.16"
+avaje-jsonb = "3.17"
 slf4j = "2.0.20"
 snakeyaml = "2.3"
 forgery-jodist = "27.0.0"
