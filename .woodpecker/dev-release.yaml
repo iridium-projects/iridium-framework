@@ -40,7 +40,7 @@ steps:
       - sonar-scanner -Dsonar.projectVersion="$${VERSION}"
 
   - name: vuln
-    image: aquasec/trivy:0.76.1
+    image: aquasec/trivy:0.77.0
     when:
       - evaluate: 'SKIP_VULN != "true"'
     commands:

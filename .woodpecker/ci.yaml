@@ -28,7 +28,7 @@ steps:
       - sonar-scanner -Dsonar.projectVersion="$${CI_COMMIT_SHA}"
 
   - name: vuln
-    image: aquasec/trivy:0.76.1
+    image: aquasec/trivy:0.77.0
     when:
       - evaluate: 'SKIP_VULN != "true" && not (CI_COMMIT_MESSAGE contains "[skip vuln]")'
     commands:
