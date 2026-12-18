@@ -119,6 +119,48 @@ final class BeanRegistrationTest {
     assertTrue(registration.bind(mock(VariableElement.class)).isEmpty());
   }
 
+  @Test
+  void argsSupportsListAndOptionalInjection() {
+    final Processing processing = new Processing(mock(javax.lang.model.util.Types.class), mock(javax.lang.model.util.Elements.class), mock(Messager.class), mock(javax.annotation.processing.Filer.class), mock(RoundEnvironment.class));
+    final Registrar registrar = Registrar.of("Reg", Runnable.class, Object.class, "pool");
+    final BeanRegistration registration = new BeanRegistration(processing, registrar);
+
+    final DeclaredType itemType = mock(DeclaredType.class);
+    final TypeElement itemElement = mock(TypeElement.class);
+    final Name itemName = mock(Name.class);
+    when(itemName.toString()).thenAnswer(invocation -> "app.Plugin");
+    when(itemElement.getQualifiedName()).thenAnswer(invocation -> itemName);
+    when(itemType.getKind()).thenAnswer(invocation -> TypeKind.DECLARED);
+    when(itemType.asElement()).thenAnswer(invocation -> itemElement);
+    when(itemType.getTypeArguments()).thenAnswer(invocation -> List.<TypeMirror>of());
+
+    final VariableElement listParam = parameterWithType("java.util.List", itemType);
+    final VariableElement optionalParam = parameterWithType("java.util.Optional", itemType);
+    final ExecutableElement executable = mock(ExecutableElement.class);
+    when(executable.getParameters()).thenAnswer(invocation -> List.of(listParam, optionalParam));
+
+    final List<Expr> args = registration.args(executable);
+    assertEquals(2, args.size());
+    assertTrue(args.get(0).toString().contains("all"));
+    assertTrue(args.get(1).toString().contains("find"));
+  }
+
+  private static VariableElement parameterWithType(final String rawQualified, final TypeMirror typeArg) {
+    final TypeElement rawElement = mock(TypeElement.class);
+    final Name rawName = mock(Name.class);
+    when(rawName.toString()).thenAnswer(invocation -> rawQualified);
+    when(rawElement.getQualifiedName()).thenAnswer(invocation -> rawName);
+
+    final DeclaredType declared = mock(DeclaredType.class);
+    when(declared.getKind()).thenAnswer(invocation -> TypeKind.DECLARED);
+    when(declared.asElement()).thenAnswer(invocation -> rawElement);
+    when(declared.getTypeArguments()).thenAnswer(invocation -> List.of(typeArg));
+
+    final VariableElement param = mock(VariableElement.class);
+    when(param.asType()).thenAnswer(invocation -> declared);
+    return param;
+  }
+
   private @interface Marker {
   }
 }

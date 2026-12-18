@@ -11,7 +11,7 @@ import java.lang.annotation.Target;
  * Marks a WebSocket controller. The value is the endpoint path clients connect
  * to. The class, or an implementation of an annotated interface, is a bean.
  */
-@Register
+@Register(inherited = true)
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.CLASS)
 public @interface WSController {

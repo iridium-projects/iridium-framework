@@ -1,17 +1,22 @@
 package cc.asylum.iridium.codegen.bean;
 
+import cc.asylum.iridium.codegen.Register;
 import cc.asylum.iridium.codegen.write.NestedTypes;
 import cc.asylum.iridium.codegen.write.Registrar;
 
 import cc.asylum.iridium.codegen.Processing;
 
 import cc.asylum.forgery.expr.Expr;
+import cc.asylum.forgery.model.TypeRef;
 
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
+import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
+import javax.lang.model.type.DeclaredType;
+import javax.lang.model.type.TypeMirror;
 import java.lang.annotation.Annotation;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -25,6 +30,7 @@ import cc.asylum.iridium.codegen.code.Types;
 import cc.asylum.iridium.codegen.code.Exprs;
 import cc.asylum.iridium.codegen.model.Elements;
 import cc.asylum.iridium.codegen.model.Diagnostics;
+import cc.asylum.iridium.codegen.model.Mirrors;
 
 /**
  * Shared context passed to {@link BeanContributor} implementations while a
@@ -41,7 +47,7 @@ public final class BeanRegistration {
   /** The registrar receiving generated bean definitions. */
   public final Registrar registrar;
   private final List<ArgumentBinder> binders;
-  private final Set<String> names = new LinkedHashSet<>();
+  private final Set<String> names;
 
   /**
    * Creates a registration context.
@@ -50,8 +56,21 @@ public final class BeanRegistration {
    * @param registrar the registrar that receives bean definitions
    */
   public BeanRegistration(final Processing processing, final Registrar registrar) {
+    this(processing, registrar, new LinkedHashSet<>());
+  }
+
+  /**
+   * Creates a registration context sharing an existing set of claimed bean
+   * names across processing rounds.
+   *
+   * @param processing the current annotation-processing context
+   * @param registrar the registrar that receives bean definitions
+   * @param names the shared set of claimed bean names
+   */
+  public BeanRegistration(final Processing processing, final Registrar registrar, final Set<String> names) {
     this.processing = processing;
     this.registrar = registrar;
+    this.names = names;
     this.binders = ServiceLoader.load(ArgumentBinder.class, ArgumentBinder.class.getClassLoader())
       .stream()
       .map(ServiceLoader.Provider::get)
@@ -127,6 +146,131 @@ public final class BeanRegistration {
   }
 
   /**
+   * Claims a bean name and registers a lazy bean factory under that name.
+   *
+   * @param origin the originating element used for diagnostics
+   * @param name the bean name
+   * @param type the bean's declared type
+   * @param factory the expression that produces the bean
+   * @return {@code true} if the name was claimed and registered
+   */
+  public boolean register(final Element origin, final String name, final TypeRef type, final Expr factory) {
+    if (!claim(origin, name)) {
+      return false;
+    }
+    registrar.register(name, type, factory);
+    return true;
+  }
+
+  /**
+   * Claims a bean name and registers a lazy bean factory under that name.
+   *
+   * @param origin the originating element used for diagnostics
+   * @param name the bean name
+   * @param type the bean's declared class
+   * @param factory the expression that produces the bean
+   * @return {@code true} if the name was claimed and registered
+   */
+  public boolean register(final Element origin, final String name, final Class<?> type, final Expr factory) {
+    return register(origin, name, TypeRef.of(type), factory);
+  }
+
+  /**
+   * Claims the default bean name for a type and registers a lazy bean factory
+   * for it.
+   *
+   * @param type the bean type
+   * @param factory the expression that produces the bean
+   * @return {@code true} if the name was claimed and registered
+   */
+  public boolean register(final TypeElement type, final Expr factory) {
+    return register(type, beanName(type), Types.of(type), factory);
+  }
+
+  /**
+   * Claims the default bean name for a type and registers a lazy constructor
+   * factory for it.
+   *
+   * @param type the bean type to construct
+   * @return {@code true} if the name was claimed and registered
+   */
+  public boolean register(final TypeElement type) {
+    return register(type, construct(type));
+  }
+
+  /**
+   * Registers an action to run after all beans in the pool have been
+   * initialized.
+   *
+   * @param action the expression to execute
+   */
+  public void onReady(final Expr action) {
+    registrar.onReady(action);
+  }
+
+  /**
+   * Returns an expression that looks up a bean by type from the pool.
+   *
+   * @param type the bean type
+   * @return a {@code pool.get(Type.class)} expression
+   */
+  public Expr get(final TypeElement type) {
+    return pool().invoke("get", Exprs.classLit(type));
+  }
+
+  /**
+   * Returns an expression that looks up a bean by class from the pool.
+   *
+   * @param type the bean class
+   * @return a {@code pool.get(Type.class)} expression
+   */
+  public Expr get(final Class<?> type) {
+    return pool().invoke("get", Exprs.classLit(type));
+  }
+
+  /**
+   * Reports whether a type carries {@link Register} directly (via a stereotype
+   * meta-annotation) or inherits a {@code @Register(inherited = true)}
+   * stereotype from a supertype.
+   *
+   * @param type the type to inspect
+   * @return {@code true} if the type is registered as a bean
+   */
+  public boolean isRegistered(final TypeElement type) {
+    if (Mirrors.meta(type, Register.class) != null) {
+      return true;
+    }
+    if (type.getKind() != ElementKind.CLASS || type.getModifiers().contains(Modifier.ABSTRACT)) {
+      return false;
+    }
+    return Mirrors.inheritedMeta(processing.types(), type, Register.class, Register::inherited) != null;
+  }
+
+  /**
+   * Validates that a method is declared on a registered type whose bean name
+   * has been claimed, reporting diagnostics otherwise.
+   *
+   * @param method the annotated method
+   * @param annotationName the simple annotation name used in error messages
+   * @return the enclosing type element, or {@code null} when validation fails
+   */
+  public TypeElement requireOwner(final ExecutableElement method, final String annotationName) {
+    final Element enclosing = method.getEnclosingElement();
+    if (!(enclosing instanceof final TypeElement owner) || !isRegistered(owner)) {
+      error(method, "@" + annotationName + " methods must be declared on a @Register type");
+      return null;
+    }
+
+    final String ownerName = beanName(owner);
+    if (!claimed(ownerName)) {
+      error(owner, "no bean registered for '" + ownerName + "'");
+      return null;
+    }
+
+    return owner;
+  }
+
+  /**
    * Adds nested support types to the generated source.
    *
    * @param configure callback applied to the nested-types builder
@@ -182,10 +326,26 @@ public final class BeanRegistration {
     }
 
     for (final VariableElement parameter : executable.getParameters()) {
-      args.add(bind(parameter).orElseGet(() -> pool.invoke("get", Exprs.classLit(Types.of(parameter.asType())))));
+      args.add(bind(parameter).orElseGet(() -> resolvePoolArg(parameter.asType(), pool)));
     }
 
     return args;
+  }
+
+  private static Expr resolvePoolArg(final TypeMirror type, final Expr pool) {
+    if (type instanceof final DeclaredType declared
+        && declared.asElement() instanceof final TypeElement element
+        && declared.getTypeArguments().size() == 1) {
+      final String qualified = element.getQualifiedName().toString();
+      final TypeMirror argument = declared.getTypeArguments().getFirst();
+      if ("java.util.List".equals(qualified)) {
+        return pool.invoke("all", Exprs.classLit(Types.raw(argument)));
+      }
+      if ("java.util.Optional".equals(qualified)) {
+        return pool.invoke("find", Exprs.classLit(Types.raw(argument)));
+      }
+    }
+    return pool.invoke("get", Exprs.classLit(Types.raw(type)));
   }
 
   /**

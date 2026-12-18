@@ -22,7 +22,7 @@ import static java.nio.file.StandardWatchEventKinds.ENTRY_MODIFY;
  * nearest existing ancestor directories when a root does not yet exist.
  */
 @Slf4j
-final class WatchRegistry {
+public final class WatchRegistry {
 
   private static final int MAX_ANCESTOR_DEPTH = 32;
 

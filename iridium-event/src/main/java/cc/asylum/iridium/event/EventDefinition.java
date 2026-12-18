@@ -40,4 +40,35 @@ public interface EventDefinition<E> {
       handler.run(event);
     }
   }
+
+  /**
+   * Creates an {@link EventDefinition} backed by the given id, event type and
+   * handlers.
+   *
+   * @param id the numeric definition id
+   * @param type the event class
+   * @param handlers the handlers invoked for the event
+   * @param <E> the event type
+   * @return a new event definition
+   */
+  @SafeVarargs
+  static <E> EventDefinition<E> of(final int id, final Class<E> type, final EventHandler<E>... handlers) {
+    final EventHandler<E>[] copy = handlers.clone();
+    return new EventDefinition<>() {
+      @Override
+      public int id() {
+        return id;
+      }
+
+      @Override
+      public Class<E> type() {
+        return type;
+      }
+
+      @Override
+      public EventHandler<E>[] handlers() {
+        return copy;
+      }
+    };
+  }
 }

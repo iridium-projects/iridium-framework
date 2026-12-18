@@ -1,6 +1,6 @@
 package cc.asylum.iridium.core.processor.bean;
 
-import cc.asylum.forgery.expr.Expr;
+import cc.asylum.forgery.model.TypeRef;
 import cc.asylum.iridium.codegen.Processing;
 import cc.asylum.iridium.codegen.Processor;
 import cc.asylum.iridium.codegen.Register;
@@ -17,19 +17,25 @@ import cc.asylum.iridium.core.bean.BeanRegistrar;
 
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
+import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
 import java.util.*;
 
 /**
  * Annotation processor that generates the {@link BeanRegistrar} for the bean pool.
  *
- * <p>It discovers {@code @Register} types, orders them by constructor
- * dependencies, and delegates bean creation to {@link BeanContributor}
- * implementations. Contributions from contributors annotated to run before
- * components are applied first.
+ * <p>It discovers {@code @Register} types (including concrete subtypes of
+ * {@code @Register(inherited = true)} annotations), orders them by constructor
+ * dependencies, and delegates additional bean creation to
+ * {@link BeanContributor} implementations. Registrations are accumulated across
+ * processing rounds and written once during {@link #finish(Processing)}.
  */
 @Service
 public final class BeanProcessor extends Processor {
+
+  private final Registrar registrar = Registrar.of("BeanRegistrarGenerated", BeanRegistrar.class, BeanPool.class, "pool");
+  private final Set<String> claimed = new LinkedHashSet<>();
+  private final List<TypeElement> roots = new ArrayList<>();
 
   /**
    * Returns the supported annotation pattern.
@@ -42,26 +48,38 @@ public final class BeanProcessor extends Processor {
   }
 
   /**
-   * Generates the registrar for the current processing round.
+   * Accumulates bean registrations for the current processing round.
    *
    * @param processing the current processing context
    */
   @Override
   protected void process(final Processing processing) {
-    final var roots = Elements.rootTypes(processing.round(), ElementKind.CLASS, ElementKind.RECORD, ElementKind.INTERFACE);
-    final Registrar registrar = Registrar.of("BeanRegistrarGenerated", BeanRegistrar.class, BeanPool.class, "pool");
-    final BeanRegistration registration = new BeanRegistration(processing, registrar);
+    final var roundRoots = Elements.rootTypes(processing.round(), ElementKind.CLASS, ElementKind.RECORD, ElementKind.INTERFACE);
+    roots.addAll(roundRoots);
 
+    final BeanRegistration registration = new BeanRegistration(processing, registrar, claimed);
     final List<BeanContributor> contributors = contributors();
+
     contributors.stream().filter(BeanProcessor::beforeComponents).forEach(contributor -> contributor.contribute(registration));
     registerAnnotated(registration);
     contributors.stream().filter(contributor -> !beforeComponents(contributor)).forEach(contributor -> contributor.contribute(registration));
+  }
 
+  /**
+   * Writes the generated registrar once all processing rounds have completed.
+   *
+   * @param processing the final processing context
+   */
+  @Override
+  protected void finish(final Processing processing) {
     if (registrar.empty()) {
       return;
     }
 
-    registrar.write(processing.filer(), Elements.generatedPackage(processing.elements(), roots), roots.toArray(new Element[0]));
+    registrar.write(
+        processing.filer(),
+        Elements.generatedPackage(processing.elements(), roots),
+        roots.toArray(new Element[0]));
   }
 
   private void registerAnnotated(final BeanRegistration registration) {
@@ -74,40 +92,42 @@ public final class BeanProcessor extends Processor {
       }
 
       final Register register = Mirrors.meta(type, Register.class);
-      if (register == null) {
+      if (register != null) {
+        if (register.suffix().isEmpty()) {
+          if (type.getKind() == ElementKind.INTERFACE || type.getModifiers().contains(Modifier.ABSTRACT)) {
+            continue;
+          }
+          constructed.add(type);
+        } else {
+          suffixed.add(type);
+        }
         continue;
       }
 
-      if (register.suffix().isEmpty()) {
-        if (type.getKind() == ElementKind.INTERFACE) {
-          continue;
+      if (type.getKind() == ElementKind.CLASS && !type.getModifiers().contains(Modifier.ABSTRACT)) {
+        final Register inherited = Mirrors.inheritedMeta(
+            registration.processing.types(),
+            type,
+            Register.class,
+            Register::inherited);
+        if (inherited != null) {
+          constructed.add(type);
         }
-        constructed.add(type);
-      } else {
-        suffixed.add(type);
       }
-
     }
+
     for (final TypeElement type : BeanOrder.sort(constructed)) {
-      put(registration, type, registration.construct(type));
+      registration.register(type);
     }
 
     for (final TypeElement type : suffixed) {
-      final var register  = Mirrors.meta(type, Register.class);
-
-      if (register == null ){
+      final Register register = Mirrors.meta(type, Register.class);
+      if (register == null) {
         throw new NullPointerException("register annotation is null for " + type);
       }
 
-      put(registration, type, Exprs.new_(Types.of(type.getQualifiedName() + register.suffix())));
-    }
-  }
-
-  private void put(final BeanRegistration registration, final TypeElement type, final Expr value) {
-    final String name = registration.beanName(type);
-
-    if (registration.claim(type, name)) {
-      registration.put(name, value);
+      final TypeRef generatedType = Types.of(type.getQualifiedName() + register.suffix());
+      registration.register(type, registration.beanName(type), generatedType, Exprs.new_(generatedType));
     }
   }
 
@@ -120,13 +140,47 @@ public final class BeanProcessor extends Processor {
   }
 
   private static boolean beforeComponents(final BeanContributor contributor) {
-    return edges(contributor).contains(BeanContributor.class);
+    final Service service = contributor.getClass().getAnnotation(Service.class);
+    if (service == null) {
+      return false;
+    }
+    for (final Class<?> target : service.before()) {
+      if (target == BeanContributor.class) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private static List<BeanContributor> sort(final List<BeanContributor> contributors) {
     final Map<BeanContributor, Set<BeanContributor>> deps = new IdentityHashMap<>();
     for (final BeanContributor contributor : contributors) {
-      deps.put(contributor, dependencies(contributor, contributors));
+      deps.put(contributor, Collections.newSetFromMap(new IdentityHashMap<>()));
+    }
+
+    for (final BeanContributor contributor : contributors) {
+      final Service service = contributor.getClass().getAnnotation(Service.class);
+      if (service == null) {
+        continue;
+      }
+
+      // If A declares after = B, A depends on B (B must run before A).
+      for (final Class<?> predecessor : service.after()) {
+        for (final BeanContributor candidate : contributors) {
+          if (candidate != contributor && candidate.getClass() == predecessor) {
+            deps.get(contributor).add(candidate);
+          }
+        }
+      }
+
+      // If A declares before = B, B depends on A (A must run before B).
+      for (final Class<?> successor : service.before()) {
+        for (final BeanContributor candidate : contributors) {
+          if (candidate != contributor && candidate.getClass() == successor) {
+            deps.get(candidate).add(contributor);
+          }
+        }
+      }
     }
 
     final List<BeanContributor> ordered = new ArrayList<>();
@@ -149,30 +203,5 @@ public final class BeanProcessor extends Processor {
       }
     }
     return ordered;
-  }
-
-  private static Set<BeanContributor> dependencies(final BeanContributor contributor, final List<BeanContributor> contributors) {
-    final Set<Class<?>> required = edges(contributor);
-    final Set<BeanContributor> deps = Collections.newSetFromMap(new IdentityHashMap<>());
-
-    for (final BeanContributor candidate : contributors) {
-      if (candidate != contributor && required.contains(candidate.getClass())) {
-        deps.add(candidate);
-      }
-    }
-
-    return deps;
-  }
-
-  private static Set<Class<?>> edges(final BeanContributor contributor) {
-    final Service service = contributor.getClass().getAnnotation(Service.class);
-    if (service == null) {
-      return Set.of();
-    }
-
-    final Set<Class<?>> required = new LinkedHashSet<>();
-    Collections.addAll(required, service.before());
-    Collections.addAll(required, service.after());
-    return required;
   }
 }

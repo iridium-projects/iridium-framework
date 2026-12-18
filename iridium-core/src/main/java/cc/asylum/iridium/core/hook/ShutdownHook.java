@@ -16,9 +16,30 @@ public interface ShutdownHook {
   /**
    * Returns the ordering priority of this hook.
    *
-   * @return the priority; defaults to {@code 0}, with higher values running first
+   * @return the priority; defaults to {@code 0}, with lower values running first
    */
   default int priority() {
     return 0;
+  }
+
+  /**
+   * Creates a shutdown hook with the given priority and action.
+   *
+   * @param priority the ordering priority
+   * @param action the task to run on shutdown
+   * @return a new shutdown hook
+   */
+  static ShutdownHook of(final int priority, final Runnable action) {
+    return new ShutdownHook() {
+      @Override
+      public void run() {
+        action.run();
+      }
+
+      @Override
+      public int priority() {
+        return priority;
+      }
+    };
   }
 }

@@ -18,4 +18,13 @@ public @interface Register {
    * @return the suffix, empty if unspecified
    */
   String suffix() default "";
+
+  /**
+   * Whether concrete classes implementing an interface or extending a
+   * superclass annotated with this stereotype should also be registered as
+   * beans.
+   *
+   * @return {@code true} to register concrete subtypes automatically
+   */
+  boolean inherited() default false;
 }

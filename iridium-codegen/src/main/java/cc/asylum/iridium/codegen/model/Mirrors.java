@@ -5,10 +5,18 @@ import javax.lang.model.element.AnnotationValue;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
+import javax.lang.model.type.DeclaredType;
+import javax.lang.model.type.TypeMirror;
+import javax.lang.model.util.Types;
 import java.lang.annotation.Annotation;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * Utility helpers for inspecting {@link AnnotationMirror} values during
@@ -36,6 +44,46 @@ public final class Mirrors {
       if (found != null) {
         return found;
       }
+    }
+
+    return null;
+  }
+
+  /**
+   * Finds a meta-annotation on any annotation of a type's supertypes (interfaces
+   * and superclasses) that matches the given predicate.
+   *
+   * @param types the type utilities used to walk supertypes
+   * @param type the type whose supertypes are searched
+   * @param meta the meta-annotation type to find
+   * @param filter predicate the found meta-annotation must satisfy
+   * @param <A> the meta-annotation type
+   * @return the first matching inherited meta-annotation, or {@code null}
+   */
+  public static <A extends Annotation> A inheritedMeta(
+      final Types types,
+      final TypeElement type,
+      final Class<A> meta,
+      final Predicate<A> filter
+  ) {
+    final Set<String> seen = new HashSet<>();
+    final Deque<TypeMirror> pending = new ArrayDeque<>(types.directSupertypes(type.asType()));
+
+    while (!pending.isEmpty()) {
+      final TypeMirror supertype = pending.removeFirst();
+      if (!seen.add(supertype.toString())) {
+        continue;
+      }
+
+      if (supertype instanceof final DeclaredType declared
+          && declared.asElement() instanceof final TypeElement element) {
+        final A found = meta(element, meta);
+        if (found != null && filter.test(found)) {
+          return found;
+        }
+      }
+
+      pending.addAll(types.directSupertypes(supertype));
     }
 
     return null;

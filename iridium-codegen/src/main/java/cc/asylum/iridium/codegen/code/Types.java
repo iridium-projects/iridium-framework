@@ -72,6 +72,23 @@ public final class Types {
   }
 
   /**
+   * Adapts a {@link TypeMirror} to a raw (erased) type reference suitable for
+   * class literals.
+   *
+   * @param type the mirror to adapt
+   * @return the raw type reference
+   */
+  public static TypeRef raw(final TypeMirror type) {
+    if (type instanceof final DeclaredType declared) {
+      final Element element = declared.asElement();
+      return element instanceof final TypeElement typeElement
+        ? of(typeElement)
+        : TypeRef.of(declared.toString());
+    }
+    return of(type);
+  }
+
+  /**
    * Builds a type reference from a package name and simple name.
    *
    * @param packageName the package, or {@code null}/empty for the default

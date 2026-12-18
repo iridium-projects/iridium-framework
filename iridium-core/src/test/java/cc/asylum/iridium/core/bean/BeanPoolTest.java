@@ -68,4 +68,62 @@ final class BeanPoolTest {
     new SampleBeanRegistrar().register(pool);
     assertEquals("from-service", pool.get("sample"));
   }
+
+  @Test
+  void lazyRegistrationResolvesDependenciesRegardlessOfOrder() {
+    final BeanPool pool = BeanPool.instance();
+    pool.register("consumer", StringBuilder.class, () -> new StringBuilder(pool.get(String.class)));
+    pool.register("provider", String.class, () -> "hello");
+
+    assertEquals("hello", pool.get(StringBuilder.class).toString());
+    assertEquals("hello", pool.get(String.class));
+  }
+
+  @Test
+  void findReturnsOptionalAndRejectsAmbiguous() {
+    final BeanPool pool = BeanPool.instance();
+    assertTrue(pool.find(String.class).isEmpty());
+
+    pool.register("only", String.class, () -> "one");
+    assertEquals("one", pool.find(String.class).orElseThrow());
+
+    pool.register("second", String.class, () -> "two");
+    assertThrows(IllegalStateException.class, () -> pool.find(String.class));
+  }
+
+  @Test
+  void allResolvesLazyFactoriesInRegistrationOrder() {
+    final BeanPool pool = BeanPool.instance();
+    pool.register("first", String.class, () -> "a");
+    pool.put("second", "b");
+    pool.register("third", String.class, () -> "c");
+
+    assertEquals(List.of("a", "b", "c"), pool.all(String.class));
+  }
+
+  @Test
+  void detectsCircularBeanDependencies() {
+    final BeanPool pool = BeanPool.instance();
+    pool.register("a", String.class, () -> pool.get(Integer.class).toString());
+    pool.register("b", Integer.class, () -> pool.get(String.class).length());
+
+    final IllegalStateException error = assertThrows(IllegalStateException.class, () -> pool.get(String.class));
+    assertTrue(error.getMessage().contains("Circular bean dependency"));
+    assertTrue(error.getMessage().contains("a -> b -> a"));
+  }
+
+  @Test
+  void readyInstantiatesFactoriesAndRunsReadyHooks() {
+    final BeanPool pool = BeanPool.instance();
+    final StringBuilder log = new StringBuilder();
+    pool.onReady(() -> log.append("ready:").append(pool.get(String.class)));
+    pool.register("greeting", String.class, () -> {
+      log.append("init:");
+      return "hi";
+    });
+
+    assertEquals("", log.toString());
+    pool.ready();
+    assertEquals("init:ready:hi", log.toString());
+  }
 }

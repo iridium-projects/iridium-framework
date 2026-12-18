@@ -36,6 +36,7 @@ public final class Config {
       if (loaded != null) {
         return;
       }
+
       Config.args = args == null ? new String[0] : args.clone();
     }
   }

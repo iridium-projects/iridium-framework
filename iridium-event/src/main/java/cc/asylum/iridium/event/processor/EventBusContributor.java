@@ -18,7 +18,7 @@ import javax.lang.model.element.TypeElement;
  * method is present.
  */
 @Internal
-@Service(before = BeanContributor.class)
+@Service
 public final class EventBusContributor implements BeanContributor {
 
   /**
@@ -30,9 +30,13 @@ public final class EventBusContributor implements BeanContributor {
   public void contribute(final BeanRegistration registration) {
     if (registration.methods(Subscribe.class).isEmpty() || registration.claimed("eventBus")) {
       return;
-   }
+    }
 
-    registration.put("eventBus", Exprs.new_(Types.of(EventBus.class), registration.args(constructor(registration))));
+    registration.register(
+        null,
+        "eventBus",
+        EventBus.class,
+        Exprs.new_(Types.of(EventBus.class), registration.args(constructor(registration))));
   }
 
   private static ExecutableElement constructor(final BeanRegistration registration) {

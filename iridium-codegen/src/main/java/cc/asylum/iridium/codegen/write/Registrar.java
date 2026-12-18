@@ -80,6 +80,45 @@ public final class Registrar {
   }
 
   /**
+   * Records a lazy {@code pool.register(name, type.class, () -> factory)} call
+   * in the generated registrar.
+   *
+   * @param bean the bean name
+   * @param type the bean's declared type
+   * @param factory the expression that produces the bean
+   * @return this registrar, for chaining
+   */
+  public Registrar register(final String bean, final TypeRef type, final Expr factory) {
+    statements.add(body -> body.invoke(pool(), "register", Expr.lit(bean), Exprs.classLit(type), Expr.lambda(List.of(), factory)));
+    return this;
+  }
+
+  /**
+   * Records a lazy {@code pool.register(name, type.class, () -> factory)} call
+   * in the generated registrar.
+   *
+   * @param bean the bean name
+   * @param type the bean's declared class
+   * @param factory the expression that produces the bean
+   * @return this registrar, for chaining
+   */
+  public Registrar register(final String bean, final Class<?> type, final Expr factory) {
+    return register(bean, TypeRef.of(type), factory);
+  }
+
+  /**
+   * Records a {@code pool.onReady(() -> action)} callback in the generated
+   * registrar.
+   *
+   * @param action the expression executed once all beans are initialized
+   * @return this registrar, for chaining
+   */
+  public Registrar onReady(final Expr action) {
+    statements.add(body -> body.invoke(pool(), "onReady", Expr.lambda(List.of(), action)));
+    return this;
+  }
+
+  /**
    * Adds a raw expression statement to the generated method body.
    *
    * @param statement the expression to emit

@@ -10,7 +10,7 @@ import java.util.Set;
  * @param classes map of binary class name to compiled class file
  * @param resources set of changed resource paths relative to their watched root
  */
-record ChangeBatch(Map<String, Path> classes, Set<Path> resources) {
+public record ChangeBatch(Map<String, Path> classes, Set<Path> resources) {
 
   public boolean isEmpty() {
     return this.classes.isEmpty() && this.resources.isEmpty();

@@ -74,6 +74,7 @@ final class FactoryContributorTest {
     when(method.getSimpleName()).thenAnswer(invocation -> Mirrors.name(name));
     when(method.getEnclosingElement()).thenAnswer(invocation -> owner);
     when(method.getParameters()).thenAnswer(invocation -> List.<VariableElement>of());
+    when(method.getReturnType()).thenAnswer(invocation -> Mirrors.declared("app.Widget"));
     return method;
   }
 
@@ -82,6 +83,11 @@ final class FactoryContributorTest {
       @Override
       public String suffix() {
         return "";
+      }
+
+      @Override
+      public boolean inherited() {
+        return false;
       }
 
       @Override

@@ -29,10 +29,10 @@ final class ShutdownContributorTest {
     final TypeElement missing = owner("Missing", "app.Missing", true);
     final TypeElement stray = owner("Stray", "app.Stray", false);
     final ExecutableElement close = method("close", owner, 5);
-    final ExecutableElement blank = method("", owner, 0);
+    final ExecutableElement flush = method("flush", owner, 0);
     final ExecutableElement unclaimed = method("stop", missing, 1);
     final ExecutableElement orphan = method("halt", stray, 2);
-    when(round.getElementsAnnotatedWith(OnShutdown.class)).thenAnswer(_ -> Set.<Element>of(close, blank, unclaimed, orphan));
+    when(round.getElementsAnnotatedWith(OnShutdown.class)).thenAnswer(_ -> Set.<Element>of(close, flush, unclaimed, orphan));
 
     final Processing processing = new Processing(
       mock(javax.lang.model.util.Types.class),
@@ -47,6 +47,8 @@ final class ShutdownContributorTest {
     new ShutdownContributor().contribute(registration);
     verify(messager).printMessage(Diagnostic.Kind.ERROR, "@OnShutdown methods must be declared on a @Register type", orphan);
     verify(messager).printMessage(Diagnostic.Kind.ERROR, "no bean registered for 'missing'", missing);
+    org.junit.jupiter.api.Assertions.assertTrue(registration.claimed("app.Owner.close"));
+    org.junit.jupiter.api.Assertions.assertTrue(registration.claimed("app.Owner.flush"));
   }
 
   private static TypeElement owner(final String simple, final String qualified, final boolean registered) {
@@ -87,6 +89,11 @@ final class ShutdownContributorTest {
       @Override
       public String suffix() {
         return "";
+      }
+
+      @Override
+      public boolean inherited() {
+        return false;
       }
 
       @Override

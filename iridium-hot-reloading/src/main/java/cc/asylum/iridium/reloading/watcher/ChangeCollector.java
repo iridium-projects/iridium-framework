@@ -22,7 +22,7 @@ import static java.nio.file.StandardWatchEventKinds.ENTRY_DELETE;
  * files into compiled classes and resources.
  */
 @Slf4j
-final class ChangeCollector {
+public final class ChangeCollector {
 
   private final Map<Path, Long> seen = new ConcurrentHashMap<>();
   private final Map<String, Path> changedClasses = new LinkedHashMap<>();

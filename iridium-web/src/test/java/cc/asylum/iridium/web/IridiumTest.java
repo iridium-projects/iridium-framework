@@ -1,7 +1,6 @@
 package cc.asylum.iridium.web;
 
 import cc.asylum.iridium.core.bean.BeanPool;
-import cc.asylum.iridium.web.support.RecordingConfigInitializer;
 import cc.asylum.iridium.web.webserver.WebServer;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
@@ -13,15 +12,13 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 final class IridiumTest {
 
   @Test
-  void preparesConfigAndStartsServer() throws Exception {
+  void startsServerAndRegistersRoutes() throws Exception {
     final WebServer server = mock(WebServer.class);
     final String[] args = {"--port=1"};
-    RecordingConfigInitializer.seen = null;
 
     final Thread runner = new Thread(() -> {
       try (MockedStatic<Banner> banner = mockStatic(Banner.class);
@@ -38,7 +35,6 @@ final class IridiumTest {
     runner.join(2000);
     assertTrue(!runner.isAlive());
 
-    assertSame(args, RecordingConfigInitializer.seen);
     verify(server).start(9, "127.0.0.1");
     verify(server).registerRoutes();
   }

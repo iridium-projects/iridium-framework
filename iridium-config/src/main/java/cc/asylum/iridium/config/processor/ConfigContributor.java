@@ -1,8 +1,9 @@
 package cc.asylum.iridium.config.processor;
 
+import cc.asylum.iridium.codegen.Service;
 import cc.asylum.iridium.codegen.bean.BeanContributor;
 import cc.asylum.iridium.codegen.bean.BeanRegistration;
-import cc.asylum.iridium.codegen.Service;
+import cc.asylum.iridium.codegen.code.Types;
 import cc.asylum.iridium.config.ConfigurationProperties;
 import cc.asylum.iridium.core.component.Component;
 
@@ -15,7 +16,7 @@ import java.util.Set;
  * Registers {@code @ConfigurationProperties} types as beans during annotation
  * processing.
  */
-@Service(before = BeanContributor.class)
+@Service
 public final class ConfigContributor implements BeanContributor {
 
   /**
@@ -39,7 +40,7 @@ public final class ConfigContributor implements BeanContributor {
       }
       final var init = ConfigBinding.bindRoot(registration.processing, config);
       if (init != null) {
-        registration.put(name, init);
+        registration.registrar.register(name, Types.of(config), init);
       }
     }
   }

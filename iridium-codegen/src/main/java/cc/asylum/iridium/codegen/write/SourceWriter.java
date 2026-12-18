@@ -15,7 +15,6 @@ import javax.lang.model.element.Element;
 import javax.tools.StandardLocation;
 import java.io.IOException;
 import java.io.Writer;
-import java.time.Instant;
 import java.util.function.Consumer;
 
 /**
@@ -65,7 +64,6 @@ public final class SourceWriter {
   private static AnnotationUse generated() {
     return new AnnotationUseBuilder(TypeRef.of(Generated.class))
       .member("author", AUTHOR)
-      .member("date", Instant.now().toString())
       .build();
   }
 
@@ -87,10 +85,14 @@ public final class SourceWriter {
     final Element... originatingElements
   ) {
     final SourceFile file = Forgery.file(pkg, source -> source.class_(name, type -> generatedClass(type, configure)));
+    final String fqcn = pkg == null || pkg.isEmpty() ? name : pkg + "." + name;
     try {
-      BACKEND.write(file, filer);
+      final var javaFile = filer.createSourceFile(fqcn, originatingElements);
+      try (final Writer writer = javaFile.openWriter()) {
+        writer.write(BACKEND.render(file));
+      }
     } catch (final IOException e) {
-      throw new RuntimeException("Failed to generate " + pkg + "." + name, e);
+      throw new RuntimeException("Failed to generate " + fqcn, e);
     }
   }
 

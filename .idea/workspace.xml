@@ -5,31 +5,37 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="c817970f-ca2e-4e19-ad9f-dc65084269ee" name="Changes" comment="chore: moved iridium-bom to iridum-framework">
-      <change beforePath="$PROJECT_DIR$/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/build.gradle.kts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/buildSrc/build.gradle.kts" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/buildSrc/settings.gradle.kts" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/buildSrc/src/main/kotlin/iridium.common-convention.gradle.kts" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/buildSrc/src/main/kotlin/iridium.module-convention.gradle.kts" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-bom/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-bom/build.gradle.kts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-codegen/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-codegen/build.gradle.kts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-config/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-config/build.gradle.kts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-core/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-core/build.gradle.kts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-data/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-data/build.gradle.kts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-data/iridium-data-entity/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-data/iridium-data-entity/build.gradle.kts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-data/iridium-data-migration/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-data/iridium-data-migration/build.gradle.kts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-data/iridium-data-migration/src/main/java/cc/asylum/iridium/data/migration/format/MigrationFileName.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-data/iridium-data-migration/src/main/java/cc/asylum/iridium/data/migration/format/MigrationFileName.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-data/iridium-data-repository/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-data/iridium-data-repository/build.gradle.kts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-data/iridium-data-specification/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-data/iridium-data-specification/build.gradle.kts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-event/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-event/build.gradle.kts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-hot-reloading/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-hot-reloading/build.gradle.kts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-log/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-log/build.gradle.kts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-messaging/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-messaging/build.gradle.kts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-serialization/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-serialization/build.gradle.kts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-validation/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/build.gradle.kts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-web/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-web/build.gradle.kts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-web/src/main/java/cc/asylum/iridium/web/Iridium.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-web/src/main/java/cc/asylum/iridium/web/Iridium.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-ws/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-ws/build.gradle.kts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/settings.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/settings.gradle.kts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-codegen/src/main/java/cc/asylum/iridium/codegen/Register.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-codegen/src/main/java/cc/asylum/iridium/codegen/Register.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-codegen/src/main/java/cc/asylum/iridium/codegen/bean/BeanRegistration.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-codegen/src/main/java/cc/asylum/iridium/codegen/bean/BeanRegistration.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-codegen/src/main/java/cc/asylum/iridium/codegen/code/Types.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-codegen/src/main/java/cc/asylum/iridium/codegen/code/Types.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-codegen/src/main/java/cc/asylum/iridium/codegen/model/Mirrors.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-codegen/src/main/java/cc/asylum/iridium/codegen/model/Mirrors.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-codegen/src/main/java/cc/asylum/iridium/codegen/write/Registrar.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-codegen/src/main/java/cc/asylum/iridium/codegen/write/Registrar.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-codegen/src/main/java/cc/asylum/iridium/codegen/write/SourceWriter.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-codegen/src/main/java/cc/asylum/iridium/codegen/write/SourceWriter.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-codegen/src/test/java/cc/asylum/iridium/codegen/bean/BeanRegistrationTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-codegen/src/test/java/cc/asylum/iridium/codegen/bean/BeanRegistrationTest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-config/src/main/java/cc/asylum/iridium/config/Config.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-config/src/main/java/cc/asylum/iridium/config/Config.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-config/src/main/java/cc/asylum/iridium/config/processor/ConfigContributor.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-config/src/main/java/cc/asylum/iridium/config/processor/ConfigContributor.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/bean/BeanPool.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/bean/BeanPool.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/hook/ShutdownHook.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/hook/ShutdownHook.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/processor/bean/BeanProcessor.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/processor/bean/BeanProcessor.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/processor/bean/FactoryContributor.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/processor/bean/FactoryContributor.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/processor/bean/ShutdownContributor.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/processor/bean/ShutdownContributor.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/test/java/cc/asylum/iridium/core/bean/BeanPoolTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-core/src/test/java/cc/asylum/iridium/core/bean/BeanPoolTest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/test/java/cc/asylum/iridium/core/processor/bean/BeanProcessorTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-core/src/test/java/cc/asylum/iridium/core/processor/bean/BeanProcessorTest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/test/java/cc/asylum/iridium/core/processor/bean/FactoryContributorTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-core/src/test/java/cc/asylum/iridium/core/processor/bean/FactoryContributorTest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/test/java/cc/asylum/iridium/core/processor/bean/ShutdownContributorTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-core/src/test/java/cc/asylum/iridium/core/processor/bean/ShutdownContributorTest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-event/src/main/java/cc/asylum/iridium/event/EventDefinition.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-event/src/main/java/cc/asylum/iridium/event/EventDefinition.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-event/src/main/java/cc/asylum/iridium/event/processor/EventBusContributor.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-event/src/main/java/cc/asylum/iridium/event/processor/EventBusContributor.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-event/src/main/java/cc/asylum/iridium/event/processor/EventContributor.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-event/src/main/java/cc/asylum/iridium/event/processor/EventContributor.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-hot-reloading/src/main/java/cc/asylum/iridium/reloading/watcher/ChangeBatch.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-hot-reloading/src/main/java/cc/asylum/iridium/reloading/watcher/ChangeBatch.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-hot-reloading/src/main/java/cc/asylum/iridium/reloading/watcher/ChangeCollector.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-hot-reloading/src/main/java/cc/asylum/iridium/reloading/watcher/ChangeCollector.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-hot-reloading/src/main/java/cc/asylum/iridium/reloading/watcher/WatchRegistry.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-hot-reloading/src/main/java/cc/asylum/iridium/reloading/watcher/WatchRegistry.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-web/src/main/java/cc/asylum/iridium/web/controller/RestController.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-web/src/main/java/cc/asylum/iridium/web/controller/RestController.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-web/src/main/java/cc/asylum/iridium/web/processor/bean/ControllerContributor.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-web/src/test/java/cc/asylum/iridium/web/IridiumTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-web/src/test/java/cc/asylum/iridium/web/IridiumTest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-web/src/test/java/cc/asylum/iridium/web/processor/bean/ControllerContributorTest.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-ws/src/main/java/cc/asylum/iridium/WSController.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-ws/src/main/java/cc/asylum/iridium/WSController.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-ws/src/main/java/cc/asylum/iridium/processor/bean/WSControllerContributor.java" beforeDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -52,33 +58,56 @@
             <expand>
               <path>
                 <item name="" type="6a2764b6:ExternalProjectsStructure$RootNode" />
-                <item name="iridium" type="f1a62948:ProjectNode" />
+                <item name="iridium-framework" type="f1a62948:ProjectNode" />
               </path>
               <path>
                 <item name="" type="6a2764b6:ExternalProjectsStructure$RootNode" />
-                <item name="iridium" type="f1a62948:ProjectNode" />
-                <item name="iridium" type="2d1252cf:ModuleNode" />
-              </path>
-              <path>
-                <item name="" type="6a2764b6:ExternalProjectsStructure$RootNode" />
-                <item name="iridium" type="f1a62948:ProjectNode" />
-                <item name="iridium" type="2d1252cf:ModuleNode" />
-                <item name="iridium-bom" type="2d1252cf:ModuleNode" />
-              </path>
-              <path>
-                <item name="" type="6a2764b6:ExternalProjectsStructure$RootNode" />
-                <item name="iridium" type="f1a62948:ProjectNode" />
-                <item name="iridium" type="2d1252cf:ModuleNode" />
-                <item name="iridium-bom" type="2d1252cf:ModuleNode" />
+                <item name="iridium-framework" type="f1a62948:ProjectNode" />
                 <item name="Tasks" type="e4a08cd1:TasksNode" />
               </path>
               <path>
                 <item name="" type="6a2764b6:ExternalProjectsStructure$RootNode" />
-                <item name="iridium" type="f1a62948:ProjectNode" />
-                <item name="iridium" type="2d1252cf:ModuleNode" />
-                <item name="iridium-bom" type="2d1252cf:ModuleNode" />
+                <item name="iridium-framework" type="f1a62948:ProjectNode" />
                 <item name="Tasks" type="e4a08cd1:TasksNode" />
                 <item name="build" type="c8890929:TasksNode$1" />
+              </path>
+              <path>
+                <item name="" type="6a2764b6:ExternalProjectsStructure$RootNode" />
+                <item name="iridium-framework" type="f1a62948:ProjectNode" />
+                <item name="Tasks" type="e4a08cd1:TasksNode" />
+                <item name="publishing" type="c8890929:TasksNode$1" />
+              </path>
+              <path>
+                <item name="" type="6a2764b6:ExternalProjectsStructure$RootNode" />
+                <item name="iridium-framework" type="f1a62948:ProjectNode" />
+                <item name="iridium-config" type="2d1252cf:ModuleNode" />
+              </path>
+              <path>
+                <item name="" type="6a2764b6:ExternalProjectsStructure$RootNode" />
+                <item name="iridium-framework" type="f1a62948:ProjectNode" />
+                <item name="iridium-config" type="2d1252cf:ModuleNode" />
+                <item name="Dependencies" type="6de06a37:ExternalSystemViewDefaultContributor$MyDependenciesNode" />
+              </path>
+              <path>
+                <item name="" type="6a2764b6:ExternalProjectsStructure$RootNode" />
+                <item name="iridium-framework" type="f1a62948:ProjectNode" />
+                <item name="iridium-config" type="2d1252cf:ModuleNode" />
+                <item name="Dependencies" type="6de06a37:ExternalSystemViewDefaultContributor$MyDependenciesNode" />
+                <item name="compileClasspath" type="62daadca:ExternalSystemViewDefaultContributor$DependencyScopeExternalSystemNode" />
+              </path>
+              <path>
+                <item name="" type="6a2764b6:ExternalProjectsStructure$RootNode" />
+                <item name="iridium-framework" type="f1a62948:ProjectNode" />
+                <item name="iridium-config" type="2d1252cf:ModuleNode" />
+                <item name="Dependencies" type="6de06a37:ExternalSystemViewDefaultContributor$MyDependenciesNode" />
+                <item name="testCompileClasspath" type="62daadca:ExternalSystemViewDefaultContributor$DependencyScopeExternalSystemNode" />
+              </path>
+              <path>
+                <item name="" type="6a2764b6:ExternalProjectsStructure$RootNode" />
+                <item name="iridium-framework" type="f1a62948:ProjectNode" />
+                <item name="iridium-config" type="2d1252cf:ModuleNode" />
+                <item name="Dependencies" type="6de06a37:ExternalSystemViewDefaultContributor$MyDependenciesNode" />
+                <item name="testRuntimeClasspath" type="62daadca:ExternalSystemViewDefaultContributor$DependencyScopeExternalSystemNode" />
               </path>
             </expand>
             <select />
@@ -100,61 +129,61 @@
   </component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.0" />
-      <entry key="MS500" value="1.0" />
-      <entry key="S2" value="1.0" />
-      <entry key="S5" value="1.0" />
-      <entry key="S10" value="1.0000000000000788" />
-      <entry key="S30" value="1.0001414372339401" />
-      <entry key="S60" value="1.0291564664090702" />
-      <entry key="M2" value="1.4453786389442878" />
-      <entry key="M5" value="4.80920423098355" />
-      <entry key="M10" value="11.500705593279775" />
-      <entry key="M15" value="16.30264573933313" />
-      <entry key="M30" value="24.005781364475425" />
-      <entry key="H1" value="31.029114619155507" />
-      <entry key="H2" value="37.58230721980375" />
-      <entry key="H4" value="42.70243713564885" />
-      <entry key="D1" value="48.586855937134835" />
-      <entry key="W1" value="49.792557879933895" />
+      <entry key="MS100" value="1.5150339861999184E-26" />
+      <entry key="MS500" value="1.1800977788719794E-5" />
+      <entry key="S2" value="0.09851702461788815" />
+      <entry key="S5" value="0.5997955405156796" />
+      <entry key="S10" value="1.0952503497083326" />
+      <entry key="S30" value="1.6363935363368556" />
+      <entry key="S60" value="1.8353757523170058" />
+      <entry key="M2" value="2.3255595292686433" />
+      <entry key="M5" value="5.693283401243788" />
+      <entry key="M10" value="12.37520704366275" />
+      <entry key="M15" value="17.18661398093384" />
+      <entry key="M30" value="24.921776817148697" />
+      <entry key="H1" value="31.97526398249985" />
+      <entry key="H2" value="38.54985712225456" />
+      <entry key="H4" value="43.68405433980864" />
+      <entry key="D1" value="49.58337887593595" />
+      <entry key="W1" value="50.79204906072545" />
     </decayedCancelled>
     <decayedSelected>
-      <entry key="MS100" value="0.0" />
-      <entry key="MS500" value="0.0" />
-      <entry key="S2" value="0.0" />
-      <entry key="S5" value="2.8870602985888034E-143" />
-      <entry key="S10" value="7.565299009219974E-72" />
-      <entry key="S30" value="3.113144107612145E-24" />
-      <entry key="S60" value="2.4949441399360047E-12" />
-      <entry key="M2" value="2.233736610487475E-6" />
-      <entry key="M5" value="0.008321998021698189" />
-      <entry key="M10" value="0.1290788913978999" />
-      <entry key="M15" value="0.3244759828721255" />
-      <entry key="M30" value="0.9194131545368398" />
-      <entry key="H1" value="2.031072108879307" />
-      <entry key="H2" value="3.5458396004840673" />
-      <entry key="H4" value="4.909702383263117" />
-      <entry key="D1" value="6.585635521449156" />
-      <entry key="W1" value="6.938936369907655" />
+      <entry key="MS100" value="1.000006197804754" />
+      <entry key="MS500" value="1.1060710158858365" />
+      <entry key="S2" value="1.900157625828024" />
+      <entry key="S5" value="2.4446897078680703" />
+      <entry key="S10" value="2.698123460729193" />
+      <entry key="S30" value="2.8934187724833036" />
+      <entry key="S60" value="2.9459258234334165" />
+      <entry key="M2" value="2.9727660799410778" />
+      <entry key="M5" value="2.997213010194292" />
+      <entry key="M10" value="3.1223023761588733" />
+      <entry key="M15" value="3.3186437636499226" />
+      <entry key="M30" value="3.9144946664319216" />
+      <entry key="H1" value="5.026741564163495" />
+      <entry key="H2" value="6.542399121180687" />
+      <entry key="H4" value="7.907407959949848" />
+      <entry key="D1" value="9.585135507668383" />
+      <entry key="W1" value="9.938861397226983" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="1.7094078636358102E-7" />
-      <entry key="MS500" value="0.04431687611498308" />
-      <entry key="S2" value="0.45881994115568253" />
-      <entry key="S5" value="0.7322458414868372" />
-      <entry key="S10" value="0.8557136445604756" />
-      <entry key="S30" value="0.9495274096190107" />
-      <entry key="S60" value="1.0035189318370543" />
-      <entry key="M2" value="1.4324472478717336" />
-      <entry key="M5" value="4.811772360292712" />
-      <entry key="M10" value="11.625988838532656" />
-      <entry key="M15" value="16.62406920676793" />
-      <entry key="M30" value="24.92311367795034" />
-      <entry key="H1" value="33.0586604177312" />
-      <entry key="H2" value="41.127038640368426" />
-      <entry key="H4" value="47.61142665685326" />
-      <entry key="D1" value="55.172339747807044" />
-      <entry key="W1" value="56.7314715808359" />
+      <entry key="MS100" value="8.614582951104544E-6" />
+      <entry key="MS500" value="0.12873522037553076" />
+      <entry key="S2" value="1.1726311704594123" />
+      <entry key="S5" value="2.447249132303736" />
+      <entry key="S10" value="3.4008432190056883" />
+      <entry key="S30" value="4.368310308367502" />
+      <entry key="S60" value="4.695858295855773" />
+      <entry key="M2" value="5.254324507116148" />
+      <entry key="M5" value="8.67203622744736" />
+      <entry key="M10" value="15.487317721952552" />
+      <entry key="M15" value="20.497931009189955" />
+      <entry key="M30" value="28.832047658852915" />
+      <entry key="H1" value="36.99940615767561" />
+      <entry key="H2" value="45.090611008547654" />
+      <entry key="H4" value="51.59048070287337" />
+      <entry key="D1" value="59.16831783862958" />
+      <entry key="W1" value="60.73088138262855" />
     </decayedShown>
   </component>
   <component name="ProjectColorInfo">{
@@ -171,6 +200,7 @@
     "Gradle.iridium-framework [:iridium-web:test].executor": "Run",
     "Gradle.iridium-framework [:iridium:cc.asylum.iridium.Main.main()].executor": "Run",
     "Gradle.iridium-framework [build].executor": "Run",
+    "Gradle.iridium-framework [publishToMavenLocal].executor": "Run",
     "ModuleVcsDetector.initialDetectionPerformed": "true",
     "RunOnceActivity.ShowReadmeOnStart": "true",
     "RunOnceActivity.git.unshallow": "true",
@@ -186,7 +216,7 @@
     "project.structure.side.proportion": "0.2"
   }
 }]]></component>
-  <component name="RunManager" selected="Application.Main">
+  <component name="RunManager" selected="Gradle.iridium-framework [publishToMavenLocal]">
     <configuration name="Main" type="Application" factoryName="Application" temporary="true" nameIsGenerated="true">
       <option name="MAIN_CLASS_NAME" value="cc.asylum.iridium.Main" />
       <module name="iridium-framework.iridium.main" />
@@ -275,6 +305,31 @@
       <GradleCoverageDisabled>false</GradleCoverageDisabled>
       <method v="2" />
     </configuration>
+    <configuration name="iridium-framework [publishToMavenLocal]" type="GradleRunConfiguration" factoryName="Gradle" temporary="true">
+      <ExternalSystemSettings>
+        <option name="executionName" />
+        <option name="externalProjectPath" value="$PROJECT_DIR$" />
+        <option name="externalSystemIdString" value="GRADLE" />
+        <option name="scriptParameters" />
+        <option name="taskDescriptions">
+          <list />
+        </option>
+        <option name="taskNames">
+          <list>
+            <option value="publishToMavenLocal" />
+          </list>
+        </option>
+        <option name="vmOptions" />
+      </ExternalSystemSettings>
+      <ExternalSystemDebugServerProcess>true</ExternalSystemDebugServerProcess>
+      <ExternalSystemReattachDebugProcess>true</ExternalSystemReattachDebugProcess>
+      <ExternalSystemDebugDisabled>false</ExternalSystemDebugDisabled>
+      <DebugAllEnabled>false</DebugAllEnabled>
+      <RunAsTest>false</RunAsTest>
+      <GradleProfilingDisabled>false</GradleProfilingDisabled>
+      <GradleCoverageDisabled>false</GradleCoverageDisabled>
+      <method v="2" />
+    </configuration>
     <configuration default="true" type="JetRunConfigurationType">
       <module name="iridium-framework" />
       <method v="2">
@@ -288,9 +343,10 @@
     </configuration>
     <recent_temporary>
       <list>
+        <item itemvalue="Gradle.iridium-framework [publishToMavenLocal]" />
+        <item itemvalue="Gradle.iridium-framework [build]" />
         <item itemvalue="Application.Main" />
         <item itemvalue="Gradle.iridium-framework [:iridium-bom:build]" />
-        <item itemvalue="Gradle.iridium-framework [build]" />
         <item itemvalue="Gradle.iridium-framework [:iridium-web:test]" />
       </list>
     </recent_temporary>

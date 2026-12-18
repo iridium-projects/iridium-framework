@@ -11,7 +11,7 @@ import java.lang.annotation.Target;
  * Annotation used to mark rest controllers. Makes controller class a dependency
  * injection target.
  */
-@Register
+@Register(inherited = true)
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.CLASS)
 public @interface RestController {
