@@ -14,13 +14,13 @@ steps:
       - 'echo "Dev release $VERSION from $BRANCH"'
 
   - name: build
-    image: gradle:9.3.1-jdk25
+    image: gradle:9.9.4-jdk25
     commands:
       - 'VERSION="$${CI_COMMIT_BRANCH#dev/}"; case "$VERSION" in *-SNAPSHOT) ;; *) VERSION="$${VERSION}-SNAPSHOT";; esac'
       - ./gradlew --no-daemon assemble -PreleaseVersion="$${VERSION}"
 
   - name: test
-    image: gradle:9.3.1-jdk25
+    image: gradle:9.9.4-jdk25
     when:
       - evaluate: 'SKIP_TESTS != "true"'
     commands:
@@ -47,7 +47,7 @@ steps:
       - trivy fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --exit-code 1 --no-progress --skip-dirs .git --skip-dirs .gradle --skip-dirs node_modules .
 
   - name: publish
-    image: gradle:9.3.1-jdk25
+    image: gradle:9.9.4-jdk25
     environment:
       ORG_GRADLE_PROJECT_nexusUsername:
         from_secret: nexus_username

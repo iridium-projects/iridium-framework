@@ -5,12 +5,12 @@ when:
 
 steps:
   - name: build
-    image: gradle:9.3.1-jdk25
+    image: gradle:9.9.4-jdk25
     commands:
       - ./gradlew --no-daemon assemble
 
   - name: test
-    image: gradle:9.3.1-jdk25
+    image: gradle:9.9.4-jdk25
     when:
       - evaluate: 'SKIP_TESTS != "true" && not (CI_COMMIT_MESSAGE contains "[skip tests]")'
     commands:
@@ -35,7 +35,7 @@ steps:
       - trivy fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --exit-code 1 --no-progress --skip-dirs .git --skip-dirs .gradle --skip-dirs node_modules .
 
   - name: coverage
-    image: gradle:9.3.1-jdk25
+    image: gradle:9.9.4-jdk25
     when:
       - evaluate: 'SKIP_COVERAGE != "true" && SKIP_TESTS != "true" && not (CI_COMMIT_MESSAGE contains "[skip coverage]")'
     commands:
