@@ -1,11 +1,11 @@
 package cc.asylum.iridium.core.processor.bean;
 
 import cc.asylum.forgery.model.TypeRef;
-import cc.asylum.iridium.codegen.Processing;
-import cc.asylum.iridium.codegen.Processor;
-import cc.asylum.iridium.codegen.Register;
-import cc.asylum.iridium.codegen.Service;
+import cc.asylum.iridium.codegen.*;
 import cc.asylum.iridium.codegen.bean.BeanContributor;
+import cc.asylum.iridium.codegen.bean.BeanGenerationContext;
+import cc.asylum.iridium.codegen.bean.BeanGenerationListener;
+import cc.asylum.iridium.codegen.bean.BeanMetadata;
 import cc.asylum.iridium.codegen.bean.BeanRegistration;
 import cc.asylum.iridium.codegen.code.Exprs;
 import cc.asylum.iridium.codegen.code.Types;
@@ -30,11 +30,12 @@ import java.util.*;
  * {@link BeanContributor} implementations. Registrations are accumulated across
  * processing rounds and written once during {@link #finish(Processing)}.
  */
-@Service
+@ServiceProvider
 public final class BeanProcessor extends Processor {
 
   private final Registrar registrar = Registrar.of("BeanRegistrarGenerated", BeanRegistrar.class, BeanPool.class, "pool");
   private final Set<String> claimed = new LinkedHashSet<>();
+  private final BeanMetadata metadata = new BeanMetadata();
   private final List<TypeElement> roots = new ArrayList<>();
 
   /**
@@ -57,7 +58,7 @@ public final class BeanProcessor extends Processor {
     final var roundRoots = Elements.rootTypes(processing.round(), ElementKind.CLASS, ElementKind.RECORD, ElementKind.INTERFACE);
     roots.addAll(roundRoots);
 
-    final BeanRegistration registration = new BeanRegistration(processing, registrar, claimed);
+    final BeanRegistration registration = new BeanRegistration(processing, registrar, claimed, metadata);
     final List<BeanContributor> contributors = contributors();
 
     contributors.stream().filter(BeanProcessor::beforeComponents).forEach(contributor -> contributor.contribute(registration));
@@ -76,10 +77,22 @@ public final class BeanProcessor extends Processor {
       return;
     }
 
-    registrar.write(
-        processing.filer(),
-        Elements.generatedPackage(processing.elements(), roots),
-        roots.toArray(new Element[0]));
+    final String pkg = Elements.generatedPackage(processing.elements(), roots, "bean");
+    final Element[] origins = roots.toArray(new Element[0]);
+    registrar.write(processing.filer(), pkg, origins);
+
+    final String registrarFqcn = pkg == null || pkg.isEmpty()
+        ? "BeanRegistrarGenerated"
+        : pkg + ".BeanRegistrarGenerated";
+    final BeanGenerationContext context = new BeanGenerationContext(
+        processing,
+        pkg == null ? "" : pkg,
+        registrarFqcn,
+        metadata,
+        List.copyOf(roots));
+    for (final BeanGenerationListener listener : listeners()) {
+      listener.onGenerated(context);
+    }
   }
 
   private void registerAnnotated(final BeanRegistration registration) {
@@ -131,6 +144,13 @@ public final class BeanProcessor extends Processor {
     }
   }
 
+  private static List<BeanGenerationListener> listeners() {
+    return ServiceLoader.load(BeanGenerationListener.class, BeanGenerationListener.class.getClassLoader())
+        .stream()
+        .map(ServiceLoader.Provider::get)
+        .toList();
+  }
+
   private static List<BeanContributor> contributors() {
     final List<BeanContributor> loaded = ServiceLoader.load(BeanContributor.class, BeanContributor.class.getClassLoader())
         .stream()
@@ -140,11 +160,11 @@ public final class BeanProcessor extends Processor {
   }
 
   private static boolean beforeComponents(final BeanContributor contributor) {
-    final Service service = contributor.getClass().getAnnotation(Service.class);
-    if (service == null) {
+    final ServiceProvider serviceProvider = contributor.getClass().getAnnotation(ServiceProvider.class);
+    if (serviceProvider == null) {
       return false;
     }
-    for (final Class<?> target : service.before()) {
+    for (final Class<?> target : serviceProvider.before()) {
       if (target == BeanContributor.class) {
         return true;
       }
@@ -159,13 +179,13 @@ public final class BeanProcessor extends Processor {
     }
 
     for (final BeanContributor contributor : contributors) {
-      final Service service = contributor.getClass().getAnnotation(Service.class);
-      if (service == null) {
+      final ServiceProvider serviceProvider = contributor.getClass().getAnnotation(ServiceProvider.class);
+      if (serviceProvider == null) {
         continue;
       }
 
       // If A declares after = B, A depends on B (B must run before A).
-      for (final Class<?> predecessor : service.after()) {
+      for (final Class<?> predecessor : serviceProvider.after()) {
         for (final BeanContributor candidate : contributors) {
           if (candidate != contributor && candidate.getClass() == predecessor) {
             deps.get(contributor).add(candidate);
@@ -174,7 +194,7 @@ public final class BeanProcessor extends Processor {
       }
 
       // If A declares before = B, B depends on A (A must run before B).
-      for (final Class<?> successor : service.before()) {
+      for (final Class<?> successor : serviceProvider.before()) {
         for (final BeanContributor candidate : contributors) {
           if (candidate != contributor && candidate.getClass() == successor) {
             deps.get(candidate).add(contributor);

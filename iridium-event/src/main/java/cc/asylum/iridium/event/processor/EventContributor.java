@@ -2,7 +2,7 @@ package cc.asylum.iridium.event.processor;
 
 import cc.asylum.forgery.expr.Expr;
 import cc.asylum.forgery.model.TypeRef;
-import cc.asylum.iridium.codegen.Service;
+import cc.asylum.iridium.codegen.ServiceProvider;
 import cc.asylum.iridium.codegen.bean.BeanContributor;
 import cc.asylum.iridium.codegen.bean.BeanRegistration;
 import cc.asylum.iridium.codegen.code.Exprs;
@@ -11,6 +11,7 @@ import cc.asylum.iridium.core.annotation.Internal;
 import cc.asylum.iridium.event.Event;
 import cc.asylum.iridium.event.EventBus;
 import cc.asylum.iridium.event.EventDefinition;
+import cc.asylum.iridium.event.EventHandler;
 import cc.asylum.iridium.event.Subscribe;
 
 import javax.lang.model.element.ExecutableElement;
@@ -30,7 +31,7 @@ import java.util.Map;
  * methods during annotation processing.
  */
 @Internal
-@Service
+@ServiceProvider
 public final class EventContributor implements BeanContributor {
 
   /**
@@ -125,11 +126,19 @@ public final class EventContributor implements BeanContributor {
     for (final ExecutableElement method : handlers) {
       final TypeElement owner = (TypeElement) method.getEnclosingElement();
       final String name = method.getParameters().getFirst().getSimpleName().toString();
+      final Subscribe subscribe = method.getAnnotation(Subscribe.class);
+      final int priority = subscribe == null ? 0 : subscribe.priority();
 
-      exprs.add(Exprs.lambda(name, Exprs.invoke(
+      final Expr lambda = Exprs.lambda(name, Exprs.invoke(
           registration.get(owner),
           method.getSimpleName().toString(),
-          List.of(Exprs.name(name).cast(eventType)))));
+          List.of(Exprs.name(name).cast(eventType))));
+
+      if (priority == 0) {
+        exprs.add(lambda);
+      } else {
+        exprs.add(Exprs.invokeStatic(EventHandler.class, "of", Expr.lit(priority), lambda));
+      }
     }
     return exprs;
   }

@@ -2,7 +2,7 @@ package cc.asylum.iridium.serialization.processor;
 
 import cc.asylum.iridium.codegen.Processing;
 import cc.asylum.iridium.codegen.Processor;
-import cc.asylum.iridium.codegen.Service;
+import cc.asylum.iridium.codegen.ServiceProvider;
 import cc.asylum.iridium.codegen.model.Diagnostics;
 import cc.asylum.iridium.codegen.model.Elements;
 import cc.asylum.iridium.serialization.Serializable;
@@ -13,6 +13,7 @@ import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.TypeElement;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.ServiceLoader;
 import java.util.Set;
 
@@ -22,7 +23,7 @@ import java.util.Set;
  * {@link Serializable} types and delegates format handling to discovered
  * {@link SerializationContributor}s.
  */
-@Service
+@ServiceProvider
 public final class SerializationProcessor extends Processor {
 
   private final Set<String> processed = new LinkedHashSet<>();
@@ -58,7 +59,10 @@ public final class SerializationProcessor extends Processor {
     }
 
     if (pkg == null) {
-      pkg = Elements.generatedPackage(processing.elements(), types);
+      final List<TypeElement> roots = Elements.rootTypes(
+          processing.round(), ElementKind.CLASS, ElementKind.RECORD, ElementKind.INTERFACE);
+      pkg = Elements.generatedPackage(
+          processing.elements(), roots.isEmpty() ? types : roots, "serialization");
     }
 
     final SerializationWriter writer = new SerializationWriter(processing.messager());
@@ -79,7 +83,8 @@ public final class SerializationProcessor extends Processor {
           continue;
         }
 
-        if (!writer.write(processing.filer(), pkg, type, format)) {
+        final String formatPkg = pkg + "." + format.name().toLowerCase(Locale.ROOT);
+        if (!writer.write(processing.filer(), formatPkg, type, format)) {
           continue;
         }
 
@@ -97,7 +102,7 @@ public final class SerializationProcessor extends Processor {
             type,
             type.asType(),
             format,
-            pkg,
+            formatPkg,
             SerializationWriter.targetName(type, format));
 
         for (final SerializationContributor contributor : matching) {

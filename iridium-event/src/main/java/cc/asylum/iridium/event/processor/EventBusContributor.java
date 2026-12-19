@@ -1,6 +1,6 @@
 package cc.asylum.iridium.event.processor;
 
-import cc.asylum.iridium.codegen.Service;
+import cc.asylum.iridium.codegen.ServiceProvider;
 import cc.asylum.iridium.codegen.bean.BeanContributor;
 import cc.asylum.iridium.codegen.bean.BeanRegistration;
 import cc.asylum.iridium.codegen.code.Exprs;
@@ -18,7 +18,7 @@ import javax.lang.model.element.TypeElement;
  * method is present.
  */
 @Internal
-@Service
+@ServiceProvider
 public final class EventBusContributor implements BeanContributor {
 
   /**

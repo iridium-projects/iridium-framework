@@ -1,7 +1,10 @@
 package cc.asylum.iridium.web.webserver;
 
 import cc.asylum.iridium.core.bean.BeanPool;
-import cc.asylum.iridium.core.hook.ShutdownHook;
+import cc.asylum.iridium.event.EventBus;
+import cc.asylum.iridium.event.EventDefinition;
+import cc.asylum.iridium.event.EventHandler;
+import cc.asylum.iridium.event.ShutdownEvent;
 import cc.asylum.iridium.validation.Validation;
 import cc.asylum.iridium.web.router.Router;
 import org.junit.jupiter.api.AfterEach;
@@ -22,21 +25,16 @@ final class WebServerTest {
   }
 
   @Test
-  void stopRunsHooksByPriority() {
+  void stopPublishesShutdownEventByPriority() {
     final AtomicInteger order = new AtomicInteger();
     final int[] seen = new int[2];
-    BeanPool.instance().put("late", (ShutdownHook) () -> seen[order.getAndIncrement()] = 2);
-    BeanPool.instance().put("early", new ShutdownHook() {
-      @Override
-      public void run() {
-        seen[order.getAndIncrement()] = 1;
-      }
-
-      @Override
-      public int priority() {
-        return -1;
-      }
-    });
+    final EventBus bus = new EventBus(64, 1);
+    bus.register(EventDefinition.of(
+        0,
+        ShutdownEvent.class,
+        event -> seen[order.getAndIncrement()] = 2,
+        EventHandler.of(-1, event -> seen[order.getAndIncrement()] = 1)));
+    BeanPool.instance().put("eventBus", bus);
 
     final WebServer server = new StubServer();
     server.stop();

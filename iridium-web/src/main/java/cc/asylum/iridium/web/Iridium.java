@@ -2,6 +2,8 @@ package cc.asylum.iridium.web;
 
 import cc.asylum.iridium.core.bean.BeanPool;
 import cc.asylum.iridium.core.config.ConfigInitializer;
+import cc.asylum.iridium.event.EventBus;
+import cc.asylum.iridium.event.StartupEvent;
 import cc.asylum.iridium.web.webserver.WebServer;
 import lombok.extern.slf4j.Slf4j;
 
@@ -47,6 +49,9 @@ public final class Iridium {
     final var server = WebServer.load();
     server.start(port, host);
     server.registerRoutes();
+
+    BeanPool.instance().find(EventBus.class)
+        .ifPresent(bus -> bus.publishSync(new StartupEvent()));
 
     log.info("Iridium application listening on {}:{}", host, port);
 

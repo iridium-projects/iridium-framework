@@ -13,6 +13,6 @@ dependencies {
         api(project(":iridium-config"))
         api(project(":iridium-validation"))
         api(project(":iridium-serialization"))
-        api(project(":iridium-hot-reloading"))
+        api(project(":iridium-event"))
     }
 }

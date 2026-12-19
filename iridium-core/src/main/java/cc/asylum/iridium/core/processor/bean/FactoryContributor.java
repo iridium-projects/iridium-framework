@@ -1,6 +1,6 @@
 package cc.asylum.iridium.core.processor.bean;
 
-import cc.asylum.iridium.codegen.Service;
+import cc.asylum.iridium.codegen.ServiceProvider;
 import cc.asylum.iridium.codegen.bean.BeanContributor;
 import cc.asylum.iridium.codegen.bean.BeanRegistration;
 import cc.asylum.iridium.codegen.code.Exprs;
@@ -16,7 +16,7 @@ import javax.lang.model.element.TypeElement;
  * <p>Each factory method must be declared on a {@code @Register} type. The
  * generated bean is obtained by invoking the method on the enclosing bean.
  */
-@Service
+@ServiceProvider
 public final class FactoryContributor implements BeanContributor {
 
   /**

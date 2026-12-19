@@ -91,7 +91,7 @@ public final class WebSocketModel {
         processing.round(), ElementKind.CLASS, ElementKind.RECORD, ElementKind.INTERFACE);
     registrar.write(
         processing.filer(),
-        Elements.generatedPackage(processing.elements(), roots),
+        Elements.generatedPackage(processing.elements(), roots, "ws"),
         roots.toArray(new Element[0]));
   }
 

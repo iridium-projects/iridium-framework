@@ -1,7 +1,7 @@
 package cc.asylum.iridium.core.annotation.processor;
 
 import cc.asylum.iridium.codegen.Generated;
-import cc.asylum.iridium.codegen.Service;
+import cc.asylum.iridium.codegen.ServiceProvider;
 import cc.asylum.iridium.core.annotation.Internal;
 import com.sun.source.util.TreePath;
 import com.sun.source.util.Trees;
@@ -25,7 +25,7 @@ import java.util.Set;
  * isolating and claims no annotations.
  */
 @Internal
-@Service(isolating = true)
+@ServiceProvider(isolating = true)
 @SupportedAnnotationTypes("*")
 public final class InternalUsageProcessor extends AbstractProcessor {
 

@@ -76,12 +76,12 @@ final class WebSocketCodegenTest {
     final Path classes = Files.createDirectories(root.resolve("classes"));
     compile(source, classes);
 
-    final Path registrar = classes.resolve("app/gen/WebSocketRegistrarGenerated.class");
+    final Path registrar = classes.resolve("app/gen/ws/WebSocketRegistrarGenerated.class");
     assertTrue(Files.exists(registrar), "generated registrar is missing");
 
     try (URLClassLoader loader = new URLClassLoader(
         new URL[] { classes.toUri().toURL() }, getClass().getClassLoader())) {
-      final Class<?> generated = loader.loadClass("app.gen.WebSocketRegistrarGenerated");
+      final Class<?> generated = loader.loadClass("app.gen.ws.WebSocketRegistrarGenerated");
       assertTrue(WebSocketRegistrar.class.isAssignableFrom(generated));
       assertNotNull(generated.getDeclaredConstructor().newInstance());
     }

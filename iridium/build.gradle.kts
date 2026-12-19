@@ -5,6 +5,7 @@ plugins {
 
 dependencies {
     api(project(":iridium-core"))
+    api(project(":iridium-event"))
     api(project(":iridium-log"))
     api(project(":iridium-web"))
     api(project(":iridium-config"))

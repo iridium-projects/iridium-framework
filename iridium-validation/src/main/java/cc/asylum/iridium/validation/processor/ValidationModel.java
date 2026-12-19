@@ -53,7 +53,8 @@ public final class ValidationModel {
     if (pkg == null) {
       pkg = Elements.generatedPackage(
         processing.elements(),
-        Elements.rootTypes(processing.round(), ElementKind.CLASS, ElementKind.RECORD));
+        Elements.rootTypes(processing.round(), ElementKind.CLASS, ElementKind.RECORD, ElementKind.INTERFACE),
+        "validation");
     }
 
     final var writer = new ValidatorWriter(processing.types(), processing.elements(), processing.messager());

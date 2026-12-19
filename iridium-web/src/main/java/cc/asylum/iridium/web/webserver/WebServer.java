@@ -1,12 +1,10 @@
 package cc.asylum.iridium.web.webserver;
 
 import cc.asylum.iridium.core.bean.BeanPool;
-import cc.asylum.iridium.core.hook.ShutdownHook;
-import cc.asylum.iridium.core.result.Result;
-import cc.asylum.iridium.core.result.Unit;
+import cc.asylum.iridium.event.EventBus;
+import cc.asylum.iridium.event.ShutdownEvent;
 import cc.asylum.iridium.validation.Validation;
 
-import java.util.Comparator;
 import java.util.ServiceLoader;
 
 /**
@@ -23,12 +21,14 @@ public interface WebServer {
   void start(final int port, final String host);
 
   /**
-   * Stops the server, running registered shutdown hooks in priority order.
+   * Stops the server, publishing a synchronous {@link ShutdownEvent} and
+   * draining the {@link EventBus} when present.
    */
   default void stop() {
-    BeanPool.instance().all(ShutdownHook.class).stream()
-        .sorted(Comparator.comparingInt(ShutdownHook::priority))
-        .forEach(ShutdownHook::run);
+    BeanPool.instance().find(EventBus.class).ifPresent(bus -> {
+      bus.publishSync(new ShutdownEvent());
+      bus.stop();
+    });
   }
 
   /**

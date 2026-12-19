@@ -12,4 +12,11 @@ import java.lang.annotation.Target;
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.CLASS)
 public @interface Subscribe {
+
+  /**
+   * Execution priority for this handler. Lower values run first.
+   *
+   * @return the handler priority, defaulting to {@code 0}
+   */
+  int priority() default 0;
 }

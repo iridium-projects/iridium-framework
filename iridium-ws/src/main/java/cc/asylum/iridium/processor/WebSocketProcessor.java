@@ -3,7 +3,7 @@ package cc.asylum.iridium.processor;
 import cc.asylum.iridium.WSController;
 import cc.asylum.iridium.codegen.Processing;
 import cc.asylum.iridium.codegen.Processor;
-import cc.asylum.iridium.codegen.Service;
+import cc.asylum.iridium.codegen.ServiceProvider;
 
 import java.util.Set;
 
@@ -11,7 +11,7 @@ import java.util.Set;
  * Annotation processor that generates WebSocket endpoint registrations for
  * {@link WSController}-annotated types.
  */
-@Service
+@ServiceProvider
 public final class WebSocketProcessor extends Processor {
 
   /**

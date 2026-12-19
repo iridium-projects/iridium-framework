@@ -47,6 +47,9 @@ final class ElementsTest {
     final Element left = packaged(utils, "app.web");
     final Element right = packaged(utils, "app.api");
     assertEquals("app.gen", Elements.generatedPackage(utils, List.of(left, right)));
+    assertEquals("app.gen.bean", Elements.generatedPackage(utils, List.of(left, right), "bean"));
+    assertEquals("app.gen", Elements.generatedPackage(utils, List.of(left, right), ""));
+    assertEquals("app.gen", Elements.generatedPackage(utils, List.of(left, right), null));
   }
 
   @Test

@@ -22,7 +22,6 @@ import javax.tools.StandardLocation;
 import java.io.IOException;
 import java.io.StringWriter;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -35,11 +34,11 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-final class ServiceProcessorTest {
+final class ServiceProviderProcessorTest {
 
   @Test
   void supportedTypes() {
-    assertEquals(Set.of(Service.class.getCanonicalName()), new ServiceProcessor().getSupportedAnnotationTypes());
+    assertEquals(Set.of(ServiceProvider.class.getCanonicalName()), new ServiceProcessor().getSupportedAnnotationTypes());
   }
 
   @Test
@@ -49,7 +48,7 @@ final class ServiceProcessorTest {
     when(field.getKind()).thenAnswer(invocation -> ElementKind.FIELD);
     final TypeElement missing = type("app.Missing", ElementKind.CLASS, List.of(), objectType(), null);
     final TypeElement framework = type("cc.asylum.iridium.codegen.Internal", ElementKind.CLASS, List.of(), objectType(), sample(false));
-    when(round.getElementsAnnotatedWith(Service.class)).thenAnswer(invocation -> java.util.Set.<Element>of(field, missing, framework));
+    when(round.getElementsAnnotatedWith(ServiceProvider.class)).thenAnswer(invocation -> java.util.Set.<Element>of(field, missing, framework));
     final ServiceProcessor processor = new ServiceProcessor();
     processor.process(processing(round, mock(Filer.class)));
     processor.finish(processing(round, mock(Filer.class)));
@@ -64,7 +63,7 @@ final class ServiceProcessorTest {
     final TypeElement type = type("app.Impl", ElementKind.CLASS, List.of(), processorType(), sample(true));
     when(type.getAnnotationMirrors()).thenAnswer(invocation -> java.util.List.<AnnotationMirror>of(serviceMirror(List.of(item))));
     final RoundEnvironment round = mock(RoundEnvironment.class);
-    when(round.getElementsAnnotatedWith(Service.class)).thenAnswer(invocation -> java.util.Set.<Element>of(type));
+    when(round.getElementsAnnotatedWith(ServiceProvider.class)).thenAnswer(invocation -> java.util.Set.<Element>of(type));
     final Filer filer = mock(Filer.class);
     final StringWriter services = writer(filer, "META-INF/services/app.Api");
     final StringWriter incremental = writer(filer, "META-INF/gradle/incremental.annotation.processors");
@@ -82,7 +81,7 @@ final class ServiceProcessorTest {
     final TypeElement parent = type("app.Base", ElementKind.CLASS, List.of(declared(iface)), abstractProcessorType(), null);
     final TypeElement type = type("app.Impl", ElementKind.CLASS, List.of(declared(type("app.Extra", ElementKind.INTERFACE, List.of(), objectType(), null))), declared(parent), sample(false));
     final RoundEnvironment round = mock(RoundEnvironment.class);
-    when(round.getElementsAnnotatedWith(Service.class)).thenAnswer(invocation -> java.util.Set.<Element>of(type));
+    when(round.getElementsAnnotatedWith(ServiceProvider.class)).thenAnswer(invocation -> java.util.Set.<Element>of(type));
     final Filer filer = mock(Filer.class);
     final StringWriter extra = writer(filer, "META-INF/services/app.Extra");
     final StringWriter api = writer(filer, "META-INF/services/app.Api");
@@ -109,7 +108,7 @@ final class ServiceProcessorTest {
     final TypeElement type = type("app.Broken", ElementKind.CLASS, List.of(notDeclared), notDeclared, sample(false));
     when(type.getAnnotationMirrors()).thenAnswer(invocation -> java.util.List.<AnnotationMirror>of(serviceMirror(List.of(raw, mirror, "ignored"))));
     final RoundEnvironment round = mock(RoundEnvironment.class);
-    when(round.getElementsAnnotatedWith(Service.class)).thenAnswer(invocation -> java.util.Set.<Element>of(type));
+    when(round.getElementsAnnotatedWith(ServiceProvider.class)).thenAnswer(invocation -> java.util.Set.<Element>of(type));
     final Filer filer = mock(Filer.class);
     final ServiceProcessor processor = new ServiceProcessor();
     processor.process(processing(round, filer));
@@ -122,7 +121,7 @@ final class ServiceProcessorTest {
     final TypeElement iface = type("app.Api", ElementKind.INTERFACE, List.of(), objectType(), null);
     final TypeElement type = type("app.Impl", ElementKind.CLASS, List.of(declared(iface)), objectType(), sample(false));
     final RoundEnvironment round = mock(RoundEnvironment.class);
-    when(round.getElementsAnnotatedWith(Service.class)).thenAnswer(invocation -> java.util.Set.<Element>of(type));
+    when(round.getElementsAnnotatedWith(ServiceProvider.class)).thenAnswer(invocation -> java.util.Set.<Element>of(type));
     final Filer filer = mock(Filer.class);
     when(filer.createResource(eq(StandardLocation.CLASS_OUTPUT), eq(""), eq("META-INF/services/app.Api"))).thenThrow(new IOException("nope"));
     final ServiceProcessor processor = new ServiceProcessor();
@@ -138,7 +137,7 @@ final class ServiceProcessorTest {
     when(parent.getSuperclass()).thenAnswer(invocation -> null);
     final TypeElement type = type("app.Impl", ElementKind.CLASS, List.of(), declared(parent), sample(false));
     final RoundEnvironment round = mock(RoundEnvironment.class);
-    when(round.getElementsAnnotatedWith(Service.class)).thenAnswer(invocation -> java.util.Set.<Element>of(type));
+    when(round.getElementsAnnotatedWith(ServiceProvider.class)).thenAnswer(invocation -> java.util.Set.<Element>of(type));
     new ServiceProcessor().process(processing(round, mock(Filer.class)));
   }
 
@@ -147,7 +146,7 @@ final class ServiceProcessorTest {
     final TypeElement framework = type("cc.asylum.iridium.codegen.ServiceProcessor", ElementKind.CLASS, List.of(), declared(type(Processor.class.getCanonicalName(), ElementKind.CLASS, List.of(), objectType(), null)), sample(false));
     final TypeElement plain = type("app.Plain", ElementKind.CLASS, List.of(), objectType(), sample(false));
     final RoundEnvironment round = mock(RoundEnvironment.class);
-    when(round.getElementsAnnotatedWith(Service.class)).thenAnswer(invocation -> java.util.Set.<Element>of(framework, plain));
+    when(round.getElementsAnnotatedWith(ServiceProvider.class)).thenAnswer(invocation -> java.util.Set.<Element>of(framework, plain));
     final Filer filer = mock(Filer.class);
     final ServiceProcessor processor = new ServiceProcessor();
     processor.process(processing(round, filer));
@@ -166,8 +165,8 @@ final class ServiceProcessorTest {
     return writer;
   }
 
-  private static Service sample(final boolean isolating) {
-    return new Service() {
+  private static ServiceProvider sample(final boolean isolating) {
+    return new ServiceProvider() {
       @Override
       public Class<?>[] value() {
         return new Class<?>[0];
@@ -189,7 +188,7 @@ final class ServiceProcessorTest {
 
       @Override
       public Class<? extends java.lang.annotation.Annotation> annotationType() {
-        return Service.class;
+        return ServiceProvider.class;
       }
     };
   }
@@ -197,7 +196,7 @@ final class ServiceProcessorTest {
   private static AnnotationMirror serviceMirror(final List<?> value) {
     final AnnotationMirror mirror = mock(AnnotationMirror.class);
     final DeclaredType type = mock(DeclaredType.class);
-    final TypeElement element = type("cc.asylum.iridium.codegen.Service", ElementKind.ANNOTATION_TYPE, List.of(), objectType(), null);
+    final TypeElement element = type("cc.asylum.iridium.codegen.ServiceProvider", ElementKind.ANNOTATION_TYPE, List.of(), objectType(), null);
     when(type.asElement()).thenAnswer(invocation -> element);
     when(mirror.getAnnotationType()).thenAnswer(invocation -> type);
     final ExecutableElement member = mock(ExecutableElement.class);
@@ -215,7 +214,7 @@ final class ServiceProcessorTest {
     final ElementKind kind,
     final List<? extends TypeMirror> interfaces,
     final TypeMirror superclass,
-    final Service service
+    final ServiceProvider serviceProvider
   ) {
     final TypeElement element = mock(TypeElement.class);
     final Name name = mock(Name.class);
@@ -227,7 +226,7 @@ final class ServiceProcessorTest {
     when(element.getKind()).thenAnswer(invocation -> kind);
     when(element.getInterfaces()).thenAnswer(invocation -> interfaces);
     when(element.getSuperclass()).thenAnswer(invocation -> superclass);
-    when(element.getAnnotation(Service.class)).thenAnswer(invocation -> service);
+    when(element.getAnnotation(ServiceProvider.class)).thenAnswer(invocation -> serviceProvider);
     when(element.getAnnotationMirrors()).thenAnswer(invocation -> java.util.List.<AnnotationMirror>of());
     return element;
   }

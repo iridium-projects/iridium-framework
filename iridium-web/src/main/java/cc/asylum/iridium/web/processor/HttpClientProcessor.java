@@ -2,7 +2,7 @@ package cc.asylum.iridium.web.processor;
 
 import cc.asylum.iridium.codegen.Processing;
 import cc.asylum.iridium.codegen.Processor;
-import cc.asylum.iridium.codegen.Service;
+import cc.asylum.iridium.codegen.ServiceProvider;
 import cc.asylum.iridium.web.processor.client.HttpClientModel;
 import cc.asylum.iridium.web.http.HttpClient;
 
@@ -12,7 +12,7 @@ import java.util.Set;
  * Annotation processor that generates client implementations for
  * {@link HttpClient} interfaces.
  */
-@Service(isolating = true)
+@ServiceProvider(isolating = true)
 public final class HttpClientProcessor extends Processor {
 
   /**

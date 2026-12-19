@@ -2,7 +2,7 @@ package cc.asylum.iridium.validation.processor;
 
 import cc.asylum.iridium.codegen.Processing;
 import cc.asylum.iridium.codegen.Processor;
-import cc.asylum.iridium.codegen.Service;
+import cc.asylum.iridium.codegen.ServiceProvider;
 
 import java.util.Set;
 
@@ -11,7 +11,7 @@ import java.util.Set;
  * constraint annotations and registers them with {@link
  * cc.asylum.iridium.validation.Validation}.
  */
-@Service
+@ServiceProvider
 public final class ValidationProcessor extends Processor {
 
   private final ValidationModel model = new ValidationModel();

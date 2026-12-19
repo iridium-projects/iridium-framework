@@ -2,7 +2,6 @@ package cc.asylum.iridium.event;
 
 import cc.asylum.iridium.config.Value;
 import cc.asylum.iridium.core.component.Component;
-import cc.asylum.iridium.core.hook.OnShutdown;
 import cc.asylum.iridium.core.result.Err;
 import cc.asylum.iridium.core.result.Ok;
 import cc.asylum.iridium.core.result.Result;
@@ -18,27 +17,35 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Dispatches events to the handlers registered on their event definitions.
- * Events are spread across a fixed set of lock-free lanes and processed by a
- * pool of worker threads.
+ *
+ * <p>Asynchronous events are spread across a fixed set of lock-free lanes and
+ * processed by a pool of worker threads, which are started lazily on the first
+ * asynchronous {@link #publish(Object)} call. Synchronous events can be
+ * dispatched immediately on the calling thread via {@link #publishSync(Object)}
+ * without starting worker threads.
  */
 @Component
 public final class EventBus {
 
   private static final int LANES = 4;
   private static final Result<Unit, QueueOverflowException> PUBLISHED = new Ok<>(Unit.INSTANCE);
+  private static final Result<Unit, Exception> PUBLISHED_SYNC = new Ok<>(Unit.INSTANCE);
   private static final Result<Unit, QueueOverflowException> FULL = new Err<>(new QueueOverflowException());
   private static final Result<Unit, Exception> NULL_EVENT = new Err<>(new NullPointerException("event"));
   private static final Result<Unit, Exception> UNKNOWN = new Err<>(new UnknownEventException(Object.class));
 
-  private final EventLane[] lanes = new EventLane[LANES];
-  private final EventWorker[] workers;
+  private final int queueSlots;
+  private final int workerCount;
+  private volatile EventLane[] lanes;
+  private volatile EventWorker[] workers;
   private final int[] parked = new int[LANES];
   private final AtomicInteger lane = new AtomicInteger();
   private final Map<Class<?>, EventDefinition<?>> definitions = new IdentityHashMap<>();
   private volatile boolean running = true;
 
   /**
-   * Creates an event bus and starts its worker threads.
+   * Creates an event bus whose async lanes and worker threads are initialized
+   * lazily on the first asynchronous publish.
    *
    * @param queueSlots slots per lane; must be a power of two
    * @param workers number of workers, defaulting to the available processors
@@ -46,24 +53,29 @@ public final class EventBus {
   public EventBus(
       final @Value("${iridium.event.queueSlots:4096}") int queueSlots,
       final @Value("${iridium.event.workers:0}") int workers) {
-    for (int i = 0; i < LANES; i++) {
-      lanes[i] = new EventLane(queueSlots);
-    }
-    this.workers = start(workers < 1 ? Runtime.getRuntime().availableProcessors() : workers);
+    this.queueSlots = queueSlots;
+    this.workerCount = workers < 1 ? Runtime.getRuntime().availableProcessors() : workers;
   }
 
   /**
-   * Registers the definition used to dispatch events of its type.
+   * Registers the definition used to dispatch events of its type, merging
+   * handlers in priority order if a definition for the same type already
+   * exists.
    *
    * @param definition the event definition
    * @param <E> the event type
    */
+  @SuppressWarnings("unchecked")
   public <E> void register(final EventDefinition<E> definition) {
-    definitions.put(definition.type(), definition);
+    definitions.merge(
+        definition.type(),
+        definition,
+        (existing, incoming) -> ((EventDefinition<E>) existing).merge((EventDefinition<E>) incoming));
   }
 
   /**
-   * Publishes an event using the definition registered for its runtime type.
+   * Publishes an event asynchronously using the definition registered for its
+   * runtime type.
    *
    * @param event the event to publish
    * @return success, or an error when the event is null, unknown or the queue is
@@ -83,7 +95,7 @@ public final class EventBus {
   }
 
   /**
-   * Publishes an event with an explicit definition.
+   * Publishes an event asynchronously with an explicit definition.
    *
    * @param definition the event definition
    * @param event the event to publish
@@ -94,8 +106,47 @@ public final class EventBus {
     return offer(definition, event);
   }
 
+  /**
+   * Dispatches an event synchronously on the calling thread in handler priority
+   * order without starting async worker threads.
+   *
+   * @param event the event to dispatch
+   * @return success, or an error when the event is null or has no registered
+   *     definition
+   */
+  @SuppressWarnings("unchecked")
+  public Result<Unit, Exception> publishSync(final Object event) {
+    if (event == null) {
+      return NULL_EVENT;
+    }
+
+    final EventDefinition<Object> definition = (EventDefinition<Object>) definitions.get(event.getClass());
+    if (definition == null) {
+      return UNKNOWN;
+    }
+
+    definition.dispatch(event);
+    return PUBLISHED_SYNC;
+  }
+
+  /**
+   * Dispatches an event synchronously on the calling thread with an explicit
+   * definition.
+   *
+   * @param definition the event definition
+   * @param event the event to dispatch
+   * @param <E> the event type
+   */
+  public <E> void publishSync(final EventDefinition<E> definition, final E event) {
+    definition.dispatch(event);
+  }
+
   @SuppressWarnings({ "unchecked", "rawtypes" })
   private Result offer(final EventDefinition<?> definition, final Object event) {
+    if (!running) {
+      return FULL;
+    }
+    ensureStarted();
     final int index = laneIndex();
     if (!running || !lanes[index].offer(definition, event)) {
       return FULL;
@@ -107,6 +158,23 @@ public final class EventBus {
     return PUBLISHED;
   }
 
+  private void ensureStarted() {
+    if (lanes != null) {
+      return;
+    }
+    synchronized (this) {
+      if (lanes != null) {
+        return;
+      }
+      final EventLane[] createdLanes = new EventLane[LANES];
+      for (int i = 0; i < LANES; i++) {
+        createdLanes[i] = new EventLane(queueSlots);
+      }
+      lanes = createdLanes;
+      workers = start(workerCount);
+    }
+  }
+
   /**
    * Polls the lane assigned to a worker into the given delivery.
    *
@@ -115,7 +183,8 @@ public final class EventBus {
    * @return {@code true} when an event was polled
    */
   public boolean poll(final int worker, final EventDelivery<?> delivery) {
-    return lanes[worker & (LANES - 1)].poll(delivery);
+    final EventLane[] activeLanes = lanes;
+    return activeLanes != null && activeLanes[worker & (LANES - 1)].poll(delivery);
   }
 
   /**
@@ -137,16 +206,23 @@ public final class EventBus {
   }
 
   /**
-   * Stops the workers and drains the remaining events.
+   * Stops the workers (if started) and drains any remaining queued events.
    */
-  @OnShutdown
   public void stop() {
     running = false;
-    for (final EventWorker worker : workers) {
+    final EventWorker[] activeWorkers;
+    synchronized (this) {
+      activeWorkers = workers;
+    }
+    if (activeWorkers == null) {
+      return;
+    }
+
+    for (final EventWorker worker : activeWorkers) {
       worker.stop();
     }
 
-    for (final EventWorker worker : workers) {
+    for (final EventWorker worker : activeWorkers) {
       worker.join();
     }
 
@@ -154,7 +230,7 @@ public final class EventBus {
     boolean drained;
     do {
       drained = false;
-      for (int i = 0; i < workers.length; i++) {
+      for (int i = 0; i < activeWorkers.length; i++) {
         while (poll(i, left)) {
           left.dispatch();
           drained = true;

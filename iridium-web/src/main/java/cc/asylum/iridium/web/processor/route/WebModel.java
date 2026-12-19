@@ -60,7 +60,7 @@ public final class WebModel {
 
     use(middlewares, routes, processing, registrar);
     register(controllers, routes, registrar);
-    registrar.write(processing.filer(), Elements.generatedPackage(processing.elements(), roots), roots.toArray(new TypeElement[0]));
+    registrar.write(processing.filer(), Elements.generatedPackage(processing.elements(), roots, "web"), roots.toArray(new TypeElement[0]));
   }
 
   private static void use(

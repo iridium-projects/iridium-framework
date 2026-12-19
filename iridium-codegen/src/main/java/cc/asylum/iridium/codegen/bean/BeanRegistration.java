@@ -7,6 +7,8 @@ import cc.asylum.iridium.codegen.write.Registrar;
 import cc.asylum.iridium.codegen.Processing;
 
 import cc.asylum.forgery.expr.Expr;
+import cc.asylum.forgery.model.ClassRef;
+import cc.asylum.forgery.model.ParameterizedRef;
 import cc.asylum.forgery.model.TypeRef;
 
 import javax.lang.model.element.Element;
@@ -48,6 +50,8 @@ public final class BeanRegistration {
   public final Registrar registrar;
   private final List<ArgumentBinder> binders;
   private final Set<String> names;
+  private final BeanMetadata metadata;
+  private final List<BeanDependencySpec> pendingDependencies = new ArrayList<>();
 
   /**
    * Creates a registration context.
@@ -56,7 +60,7 @@ public final class BeanRegistration {
    * @param registrar the registrar that receives bean definitions
    */
   public BeanRegistration(final Processing processing, final Registrar registrar) {
-    this(processing, registrar, new LinkedHashSet<>());
+    this(processing, registrar, new LinkedHashSet<>(), new BeanMetadata());
   }
 
   /**
@@ -68,9 +72,28 @@ public final class BeanRegistration {
    * @param names the shared set of claimed bean names
    */
   public BeanRegistration(final Processing processing, final Registrar registrar, final Set<String> names) {
+    this(processing, registrar, names, new BeanMetadata());
+  }
+
+  /**
+   * Creates a registration context sharing an existing set of claimed bean
+   * names and bean graph metadata across processing rounds.
+   *
+   * @param processing the current annotation-processing context
+   * @param registrar the registrar that receives bean definitions
+   * @param names the shared set of claimed bean names
+   * @param metadata the shared bean graph metadata collector
+   */
+  public BeanRegistration(
+    final Processing processing,
+    final Registrar registrar,
+    final Set<String> names,
+    final BeanMetadata metadata
+  ) {
     this.processing = processing;
     this.registrar = registrar;
     this.names = names;
+    this.metadata = metadata;
     this.binders = ServiceLoader.load(ArgumentBinder.class, ArgumentBinder.class.getClassLoader())
       .stream()
       .map(ServiceLoader.Provider::get)
@@ -143,6 +166,7 @@ public final class BeanRegistration {
    */
   public void put(final String name, final Expr value) {
     registrar.put(name, value);
+    pendingDependencies.clear();
   }
 
   /**
@@ -156,10 +180,33 @@ public final class BeanRegistration {
    */
   public boolean register(final Element origin, final String name, final TypeRef type, final Expr factory) {
     if (!claim(origin, name)) {
+      pendingDependencies.clear();
       return false;
     }
     registrar.register(name, type, factory);
+    recordBean(origin, name, type, inferKind(origin, typeName(type)));
     return true;
+  }
+
+  /**
+   * Registers a lazy bean factory for a bean name that was already claimed via
+   * {@link #claim(Element, String)}.
+   *
+   * @param origin the originating element
+   * @param name the already-claimed bean name
+   * @param type the bean's declared type
+   * @param factory the expression that produces the bean
+   * @param kind the bean creation kind recorded in bean graph metadata
+   */
+  public void registerClaimed(
+    final Element origin,
+    final String name,
+    final TypeRef type,
+    final Expr factory,
+    final String kind
+  ) {
+    registrar.register(name, type, factory);
+    recordBean(origin, name, type, kind);
   }
 
   /**
@@ -206,6 +253,7 @@ public final class BeanRegistration {
    */
   public void onReady(final Expr action) {
     registrar.onReady(action);
+    metadata.addReadyHook(new ReadyHookSpec(drainDependencies()));
   }
 
   /**
@@ -215,6 +263,7 @@ public final class BeanRegistration {
    * @return a {@code pool.get(Type.class)} expression
    */
   public Expr get(final TypeElement type) {
+    pendingDependencies.add(new BeanDependencySpec("SINGLE", type.getQualifiedName().toString()));
     return pool().invoke("get", Exprs.classLit(type));
   }
 
@@ -225,6 +274,7 @@ public final class BeanRegistration {
    * @return a {@code pool.get(Type.class)} expression
    */
   public Expr get(final Class<?> type) {
+    pendingDependencies.add(new BeanDependencySpec("SINGLE", type.getName()));
     return pool().invoke("get", Exprs.classLit(type));
   }
 
@@ -332,20 +382,102 @@ public final class BeanRegistration {
     return args;
   }
 
-  private static Expr resolvePoolArg(final TypeMirror type, final Expr pool) {
+  private Expr resolvePoolArg(final TypeMirror type, final Expr pool) {
     if (type instanceof final DeclaredType declared
         && declared.asElement() instanceof final TypeElement element
         && declared.getTypeArguments().size() == 1) {
       final String qualified = element.getQualifiedName().toString();
       final TypeMirror argument = declared.getTypeArguments().getFirst();
       if ("java.util.List".equals(qualified)) {
-        return pool.invoke("all", Exprs.classLit(Types.raw(argument)));
+        final TypeRef raw = Types.raw(argument);
+        pendingDependencies.add(new BeanDependencySpec("ALL", typeName(raw)));
+        return pool.invoke("all", Exprs.classLit(raw));
       }
       if ("java.util.Optional".equals(qualified)) {
-        return pool.invoke("find", Exprs.classLit(Types.raw(argument)));
+        final TypeRef raw = Types.raw(argument);
+        pendingDependencies.add(new BeanDependencySpec("OPTIONAL", typeName(raw)));
+        return pool.invoke("find", Exprs.classLit(raw));
       }
     }
-    return pool.invoke("get", Exprs.classLit(Types.raw(type)));
+    final TypeRef raw = Types.raw(type);
+    pendingDependencies.add(new BeanDependencySpec("SINGLE", typeName(raw)));
+    return pool.invoke("get", Exprs.classLit(raw));
+  }
+
+  private void recordBean(final Element origin, final String name, final TypeRef type, final String kind) {
+    final String qualifiedType = typeName(type);
+    metadata.addBean(new BeanSpec(
+      name,
+      qualifiedType,
+      kind,
+      supertypes(origin, qualifiedType),
+      drainDependencies()));
+  }
+
+  private List<BeanDependencySpec> drainDependencies() {
+    if (pendingDependencies.isEmpty()) {
+      return List.of();
+    }
+    final List<BeanDependencySpec> drained = new ArrayList<>(new LinkedHashSet<>(pendingDependencies));
+    pendingDependencies.clear();
+    return drained;
+  }
+
+  private List<String> supertypes(final Element origin, final String qualifiedType) {
+    TypeElement element = null;
+    if (origin instanceof final TypeElement typeElement
+        && typeElement.getQualifiedName() != null
+        && qualifiedType.equals(typeElement.getQualifiedName().toString())) {
+      element = typeElement;
+    }
+    if (element == null && processing.elements() != null) {
+      element = processing.elements().getTypeElement(qualifiedType);
+    }
+    if (element == null || element.asType() == null || processing.types() == null) {
+      return List.of();
+    }
+    final Set<String> collected = new LinkedHashSet<>();
+    collectSupertypes(element.asType(), collected);
+    collected.remove("java.lang.Object");
+    return List.copyOf(collected);
+  }
+
+  private void collectSupertypes(final TypeMirror type, final Set<String> collected) {
+    final List<? extends TypeMirror> direct = processing.types().directSupertypes(type);
+    if (direct == null) {
+      return;
+    }
+    for (final TypeMirror supertype : direct) {
+      if (!(supertype instanceof final DeclaredType declared)
+          || !(declared.asElement() instanceof final TypeElement element)
+          || element.getQualifiedName() == null) {
+        continue;
+      }
+      final String name = element.getQualifiedName().toString();
+      if (!"java.lang.Object".equals(name) && collected.add(name)) {
+        collectSupertypes(supertype, collected);
+      }
+    }
+  }
+
+  private static String inferKind(final Element origin, final String qualifiedType) {
+    if (origin instanceof ExecutableElement) {
+      return "factory";
+    }
+    if (origin instanceof TypeElement) {
+      return "component";
+    }
+    return "custom";
+  }
+
+  private static String typeName(final TypeRef type) {
+    if (type instanceof final ClassRef classRef) {
+      return classRef.canonicalName();
+    }
+    if (type instanceof final ParameterizedRef parameterized) {
+      return typeName(parameterized.raw());
+    }
+    return type.toString();
   }
 
   /**

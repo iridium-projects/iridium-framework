@@ -68,6 +68,29 @@ public final class Elements {
   }
 
   /**
+   * Chooses a generated subpackage name from a set of originating elements.
+   *
+   * <p>The base package from {@link #generatedPackage(javax.lang.model.util.Elements, Collection)}
+   * is suffixed with {@code .<subpackage>} when {@code subpackage} is non-blank.
+   *
+   * @param elements the element utilities
+   * @param origins the originating elements
+   * @param subpackage the subpackage segment(s) under {@code .gen}
+   * @return the generated package name
+   */
+  public static String generatedPackage(
+      final javax.lang.model.util.Elements elements,
+      final Collection<? extends Element> origins,
+      final String subpackage
+  ) {
+    final String base = generatedPackage(elements, origins);
+    if (subpackage == null || subpackage.isBlank()) {
+      return base;
+    }
+    return base + "." + subpackage;
+  }
+
+  /**
    * Computes the common package prefix of a set of package names.
    *
    * @param packages the package names

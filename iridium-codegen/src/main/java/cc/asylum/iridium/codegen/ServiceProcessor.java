@@ -17,13 +17,14 @@ import java.util.Set;
 import cc.asylum.iridium.codegen.model.Mirrors;
 
 /**
- * Annotation processor that turns {@link Service}-annotated types into
+ * Annotation processor that turns {@link ServiceProvider}-annotated types into
  * {@code META-INF/services} registrations and Gradle incremental metadata.
  *
- * <p>It accumulates registrations across rounds and writes them during
+ * <p>
+ * It accumulates registrations across rounds and writes them during
  * {@link #finish(Processing)}.
  */
-@Service(isolating = false)
+@ServiceProvider(isolating = false)
 public final class ServiceProcessor extends Processor {
 
   private static final String PROCESSOR = "javax.annotation.processing.Processor";
@@ -33,24 +34,24 @@ public final class ServiceProcessor extends Processor {
   private final Map<String, Boolean> incremental = new LinkedHashMap<>();
 
   /**
-   * Restricts processing to {@link Service}.
+   * Restricts processing to {@link ServiceProvider}.
    *
    * @return the supported annotation type names
    */
   @Override
   public Set<String> getSupportedAnnotationTypes() {
-    return Set.of(Service.class.getCanonicalName());
+    return Set.of(ServiceProvider.class.getCanonicalName());
   }
 
   @Override
   protected void process(final Processing processing) {
-    for (final Element element : processing.round().getElementsAnnotatedWith(Service.class)) {
+    for (final Element element : processing.round().getElementsAnnotatedWith(ServiceProvider.class)) {
       if (element.getKind() != ElementKind.CLASS) {
         continue;
       }
 
       final TypeElement type = (TypeElement) element;
-      final Service service = type.getAnnotation(Service.class);
+      final ServiceProvider service = type.getAnnotation(ServiceProvider.class);
       if (service == null) {
         continue;
       }
@@ -109,7 +110,7 @@ public final class ServiceProcessor extends Processor {
 
   private Set<String> declaredContracts(final TypeElement type) {
     final Set<String> contracts = new LinkedHashSet<>();
-    final AnnotationMirror mirror = Mirrors.of(type, Service.class);
+    final AnnotationMirror mirror = Mirrors.of(type, ServiceProvider.class);
     final Object value = Mirrors.memberValue(mirror, "value");
     if (value instanceof final java.util.List<?> list) {
       for (final Object item : list) {

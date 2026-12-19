@@ -19,7 +19,6 @@
             <option value="$PROJECT_DIR$/iridium-data/iridium-data-repository" />
             <option value="$PROJECT_DIR$/iridium-data/iridium-data-specification" />
             <option value="$PROJECT_DIR$/iridium-event" />
-            <option value="$PROJECT_DIR$/iridium-hot-reloading" />
             <option value="$PROJECT_DIR$/iridium-log" />
             <option value="$PROJECT_DIR$/iridium-messaging" />
             <option value="$PROJECT_DIR$/iridium-serialization" />

@@ -76,18 +76,18 @@ final class SerializationCodegenTest {
     final Path classes = Files.createDirectories(root.resolve("classes"));
     compile(source, classes);
 
-    assertTrue(Files.exists(classes.resolve("app/gen/JsonOnlyJsonSerializationTarget.class")));
-    assertFalse(Files.exists(classes.resolve("app/gen/JsonOnlyXmlSerializationTarget.class")));
-    assertTrue(Files.exists(classes.resolve("app/gen/XmlOnlyXmlSerializationTarget.class")));
-    assertFalse(Files.exists(classes.resolve("app/gen/XmlOnlyJsonSerializationTarget.class")));
-    assertTrue(Files.exists(classes.resolve("app/gen/BothFormatsJsonSerializationTarget.class")));
-    assertTrue(Files.exists(classes.resolve("app/gen/BothFormatsXmlSerializationTarget.class")));
-    assertTrue(Files.exists(classes.resolve("app/gen/DefaultFormatJsonSerializationTarget.class")));
-    assertFalse(Files.exists(classes.resolve("app/gen/DefaultFormatXmlSerializationTarget.class")));
+    assertTrue(Files.exists(classes.resolve("app/gen/serialization/json/JsonOnlyJsonSerializationTarget.class")));
+    assertFalse(Files.exists(classes.resolve("app/gen/serialization/xml/JsonOnlyXmlSerializationTarget.class")));
+    assertTrue(Files.exists(classes.resolve("app/gen/serialization/xml/XmlOnlyXmlSerializationTarget.class")));
+    assertFalse(Files.exists(classes.resolve("app/gen/serialization/json/XmlOnlyJsonSerializationTarget.class")));
+    assertTrue(Files.exists(classes.resolve("app/gen/serialization/json/BothFormatsJsonSerializationTarget.class")));
+    assertTrue(Files.exists(classes.resolve("app/gen/serialization/xml/BothFormatsXmlSerializationTarget.class")));
+    assertTrue(Files.exists(classes.resolve("app/gen/serialization/json/DefaultFormatJsonSerializationTarget.class")));
+    assertFalse(Files.exists(classes.resolve("app/gen/serialization/xml/DefaultFormatXmlSerializationTarget.class")));
 
     try (URLClassLoader loader = new URLClassLoader(new URL[]{classes.toUri().toURL()}, getClass().getClassLoader())) {
       final Class<?> jsonOnly = loader.loadClass("app.JsonOnly");
-      final Class<?> jsonWrapper = loader.loadClass("app.gen.JsonOnlyJsonSerializationTarget");
+      final Class<?> jsonWrapper = loader.loadClass("app.gen.serialization.json.JsonOnlyJsonSerializationTarget");
       final Object value = jsonOnly.getConstructor(int.class).newInstance(7);
       @SuppressWarnings("unchecked")
       final SerializationTarget<Object> target = (SerializationTarget<Object>) jsonWrapper
@@ -107,7 +107,7 @@ final class SerializationCodegenTest {
       assertEquals(value, wrapped.value());
       assertEquals(Serializable.Format.JSON, wrapped.format());
 
-      final Class<?> xmlWrapper = loader.loadClass("app.gen.BothFormatsXmlSerializationTarget");
+      final Class<?> xmlWrapper = loader.loadClass("app.gen.serialization.xml.BothFormatsXmlSerializationTarget");
       final Class<?> both = loader.loadClass("app.BothFormats");
       @SuppressWarnings("unchecked")
       final SerializationTarget<Object> xml = (SerializationTarget<Object>) xmlWrapper
@@ -132,7 +132,7 @@ final class SerializationCodegenTest {
         .filter(model -> model.type().getQualifiedName().contentEquals("app.JsonOnly"))
         .findFirst()
         .orElseThrow();
-    assertEquals("app.gen", jsonOnly.targetPackage());
+    assertEquals("app.gen.serialization.json", jsonOnly.targetPackage());
     assertEquals("JsonOnlyJsonSerializationTarget", jsonOnly.targetClass());
   }
 
