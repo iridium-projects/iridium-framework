@@ -43,7 +43,24 @@ public final class Paths {
     if (path == null || path.isEmpty() || "/".equals(path)) {
       return new String[] {""};
     }
-    return normalize(path).split("/", -1);
+    final String normalized = normalize(path);
+    int count = 1;
+    for (int i = 0; i < normalized.length(); i++) {
+      if (normalized.charAt(i) == '/') {
+        count++;
+      }
+    }
+    final String[] parts = new String[count];
+    int part = 0;
+    int start = 0;
+    for (int i = 0; i < normalized.length(); i++) {
+      if (normalized.charAt(i) == '/') {
+        parts[part++] = normalized.substring(start, i);
+        start = i + 1;
+      }
+    }
+    parts[part] = normalized.substring(start);
+    return parts;
   }
 
   /**

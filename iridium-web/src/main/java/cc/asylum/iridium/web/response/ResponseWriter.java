@@ -21,19 +21,26 @@ public final class ResponseWriter {
    * @return the serialized bytes wrapped in a {@link Result}
    */
   public Result<byte[], Exception> writeBody(final Response<?> response) {
-    return Result.of(() -> {
+    try {
       final Object body = response.body();
       if (body == null) {
-        return new byte[0];
+        return Result.ok(new byte[0]);
       }
 
       return switch (response.responseType()) {
-        case BYTES -> bytes(body);
-        case TEXT -> text(body);
-        case JSON -> value(Serializers.json().serializeBytes(body));
-        case XML -> value(Serializers.xml().serializeBytes(body));
+        case BYTES -> Result.ok(bytes(body));
+        case TEXT -> Result.ok(text(body));
+        case JSON -> Serializers.json().serializeBytes(body);
+        case XML -> Serializers.xml().serializeBytes(body);
       };
-    });
+    } catch (final Throwable error) {
+      return err(error);
+    }
+  }
+
+  @SuppressWarnings({"unchecked", "rawtypes"})
+  private static Result<byte[], Exception> err(final Throwable error) {
+    return (Result) Result.err(error);
   }
 
   /**
@@ -92,12 +99,4 @@ public final class ResponseWriter {
     };
   }
 
-  private static <T> T value(final Result<T, Exception> result) {
-    return result.unwrapOrElse(error -> {
-      if (error instanceof final RuntimeException runtime) {
-        throw runtime;
-      }
-      throw new IllegalStateException("Unable to serialize response body", error);
-    });
-  }
 }

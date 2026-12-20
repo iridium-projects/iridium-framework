@@ -24,7 +24,7 @@ public final class Response<T> {
       final ResponseType responseType,
       final T body) {
     this.status = status;
-    this.headers = Map.copyOf(headers);
+    this.headers = headers;
     this.responseType = Objects.requireNonNull(responseType, "responseType");
     this.body = body;
   }
@@ -189,7 +189,7 @@ public final class Response<T> {
   private static final class DefaultBodyBuilder implements BodyBuilder {
 
     private final int status;
-    private final Map<String, String> headers = new HashMap<>();
+    private Map<String, String> headers;
     private ResponseType responseType;
 
     private DefaultBodyBuilder(final int status) {
@@ -202,6 +202,9 @@ public final class Response<T> {
         throw new IllegalArgumentException("Header name and value must not be null");
       }
 
+      if (headers == null) {
+        headers = new HashMap<>(8);
+      }
       headers.put(name, value);
       return this;
     }
@@ -218,12 +221,16 @@ public final class Response<T> {
 
     @Override
     public <T> Response<T> body(final T body) {
-      return new Response<>(status, headers, type(body), body);
+      return new Response<>(status, frozenHeaders(), type(body), body);
     }
 
     @Override
     public <T> Response<T> build() {
-      return new Response<>(status, headers, type(null), null);
+      return new Response<>(status, frozenHeaders(), type(null), null);
+    }
+
+    private Map<String, String> frozenHeaders() {
+      return headers == null || headers.isEmpty() ? EMPTY : Map.copyOf(headers);
     }
 
     private ResponseType type(final Object body) {

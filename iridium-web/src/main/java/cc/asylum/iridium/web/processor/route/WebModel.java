@@ -75,7 +75,10 @@ public final class WebModel {
         continue;
       }
 
-      registrar.line(registrar.pool().invoke("use", Exprs.new_(Types.of(middleware.asType()), routes.args(constructor, processing))));
+      registrar.line(registrar.pool().invoke(
+          "use",
+          Exprs.new_(Types.of(middleware.asType()), routes.args(constructor, processing)),
+          Exprs.lit(RouteWriter.isBlocking(middleware))));
     }
   }
 

@@ -181,6 +181,40 @@ public final class Sources {
     return result;
   }
 
+  /**
+   * Returns all map entries under the prefix, including nested dotted keys
+   * (excluding indexed list entries) as well as direct environment children.
+   *
+   * @param prefix the configuration key prefix
+   * @return relative keys mapped to their highest-precedence values
+   */
+  public Map<String, String> entries(final String prefix) {
+    final Map<String, String> result = new LinkedHashMap<>();
+    for (final String key : storedKeys()) {
+      final String remainder = remainder(key, prefix);
+      if (remainder != null && !remainder.isEmpty() && remainder.indexOf('[') < 0) {
+        result.putIfAbsent(remainder, get(Keys.join(prefix, remainder)));
+      }
+    }
+
+    final String envPrefix = prefix.isEmpty()
+        ? ""
+        : Keys.separate(prefix).toUpperCase(Locale.ROOT) + "_";
+    for (final String envKey : environment.keySet()) {
+      if (!prefix.isEmpty() && !envKey.startsWith(envPrefix)) {
+        continue;
+      }
+
+      final String remainder = prefix.isEmpty() ? envKey : envKey.substring(envPrefix.length());
+      if (remainder.isEmpty() || remainder.contains("_")) {
+        continue;
+      }
+      final String child = remainder.toLowerCase(Locale.ROOT);
+      result.putIfAbsent(child, get(Keys.join(prefix, child)));
+    }
+    return result;
+  }
+
   private String fromEnvironment(final String key) {
     for (final String candidate : Keys.envCandidates(key)) {
       if (environment.containsKey(candidate)) {

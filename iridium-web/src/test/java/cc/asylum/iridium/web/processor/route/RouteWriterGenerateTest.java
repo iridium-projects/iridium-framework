@@ -9,6 +9,7 @@ import cc.asylum.forgery.type.ClassBuilder;
 import cc.asylum.iridium.codegen.Processing;
 import cc.asylum.iridium.codegen.write.NestedTypes;
 import cc.asylum.iridium.validation.Valid;
+import cc.asylum.iridium.web.controller.Blocking;
 import cc.asylum.iridium.web.controller.Produces;
 import cc.asylum.iridium.web.controller.RestController;
 import cc.asylum.iridium.web.controller.mapping.HttpMapping;
@@ -114,6 +115,54 @@ final class RouteWriterGenerateTest {
     final ExecutableElement text = method("text", List.of());
     produces(text, "TEXT", elements);
     assertTrue(writer.responseTypeOf(text).isEmpty());
+  }
+
+  @Test
+  void generatesBlockingOverrideForAnnotatedRoutes() {
+    final Types types = mock(Types.class);
+    final Elements elements = mock(Elements.class);
+    final Processing processing = new Processing(
+      types, elements, mock(Messager.class), mock(Filer.class), mock(RoundEnvironment.class));
+    final RouteWriter writer = new RouteWriter(processing);
+    final TypeElement controller = controller("/api");
+    when(controller.asType()).thenAnswer(invocation -> declared(types, "cc.asylum.Users"));
+
+    final ExecutableElement plain = method("plain", List.of());
+    assertFalse(methodNames(writer, controller, plain).contains("blocking"));
+
+    final ExecutableElement blocked = method("blocked", List.of());
+    when(blocked.getAnnotation(Blocking.class)).thenAnswer(invocation -> blocking());
+    assertTrue(methodNames(writer, controller, blocked).contains("blocking"));
+
+    final TypeElement blockingController = controller("/api");
+    when(blockingController.asType()).thenAnswer(invocation -> declared(types, "cc.asylum.Users"));
+    when(blockingController.getAnnotation(Blocking.class)).thenAnswer(invocation -> blocking());
+    assertTrue(methodNames(writer, blockingController, method("list", List.of())).contains("blocking"));
+  }
+
+  private static List<String> methodNames(
+      final RouteWriter writer,
+      final TypeElement controller,
+      final ExecutableElement method
+  ) {
+    final List<ClassBuilder> builders = new ArrayList<>();
+    final NestedTypes nested = (name, configure) -> {
+      final ClassBuilder builder = new ClassBuilder(name);
+      configure.accept(builder);
+      builders.add(builder);
+      return TypeRef.of(name);
+    };
+    assertTrue(writer.routeHandler(nested, controller, method).isPresent());
+    return builders.getFirst().build().methods().stream().map(MethodSpec::name).toList();
+  }
+
+  private static Blocking blocking() {
+    return new Blocking() {
+      @Override
+      public Class<? extends java.lang.annotation.Annotation> annotationType() {
+        return Blocking.class;
+      }
+    };
   }
 
   @Test

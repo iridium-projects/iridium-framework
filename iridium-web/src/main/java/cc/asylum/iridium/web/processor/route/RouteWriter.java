@@ -18,6 +18,7 @@ import cc.asylum.iridium.core.bean.BeanPool;
 import cc.asylum.iridium.core.util.Paths;
 import cc.asylum.iridium.validation.Valid;
 import cc.asylum.iridium.validation.Validation;
+import cc.asylum.iridium.web.controller.Blocking;
 import cc.asylum.iridium.web.controller.Produces;
 import cc.asylum.iridium.web.controller.RestController;
 import cc.asylum.iridium.web.controller.mapping.HttpMapping;
@@ -193,6 +194,7 @@ public final class RouteWriter {
     }
 
     final boolean bodyReader = readsBody;
+    final boolean handlerBlocking = isBlocking(controller) || isBlocking(method);
     final String name = controller.getSimpleName() + capitalize(method.getSimpleName().toString()) + "Handler";
     nested.nest(name, type -> {
       type.implements_(Handler.class);
@@ -215,6 +217,14 @@ public final class RouteWriter {
           reads.public_().overrides();
           reads.returns(boolean.class);
           reads.body(block -> block.return_(Expr.lit(true)));
+        });
+      }
+
+      if (handlerBlocking) {
+        type.method("blocking", blocking -> {
+          blocking.public_().overrides();
+          blocking.returns(boolean.class);
+          blocking.body(block -> block.return_(Expr.lit(true)));
         });
       }
 
@@ -268,6 +278,13 @@ public final class RouteWriter {
     return Optional.of(type);
   }
 
+
+  static boolean isBlocking(final Element element) {
+    if (element.getAnnotation(Blocking.class) != null) {
+      return true;
+    }
+    return Mirrors.withMeta(element, Blocking.class) != null;
+  }
 
   private boolean readsBody(final VariableElement parameter) {
     if (parameter.getAnnotation(RequestBody.class) != null) {

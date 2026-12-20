@@ -13,6 +13,5 @@ dependencies() {
     api(libs.slf4j.api)
     compileOnly(project(":iridium-codegen"))
     testImplementation(project(":iridium-codegen"))
-    compileOnly(project(":iridium-log"))
     annotationProcessor(project(":iridium-codegen"))
 }

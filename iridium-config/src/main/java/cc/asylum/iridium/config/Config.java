@@ -417,7 +417,7 @@ public final class Config {
       final Function<String, Result<T, ConfigError>> convert) {
     return sources().flatMap(loaded -> {
       final Map<String, T> result = new LinkedHashMap<>();
-      for (final Map.Entry<String, String> entry : loaded.children(prefix).entrySet()) {
+      for (final Map.Entry<String, String> entry : loaded.entries(prefix).entrySet()) {
         final Result<T, ConfigError> value = convert.apply(entry.getValue());
         if (value.isErr()) {
           return Result.err(value.unwrapErr());

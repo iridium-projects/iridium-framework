@@ -35,9 +35,14 @@ public final class Router {
   private final List<Route> routes = new ArrayList<>();
   private final Map<String, List<Route>> byMethod = new HashMap<>();
   private final Map<String, Route> exact = new HashMap<>();
+  private final Map<String, Map<String, Route>> exactByMethod = new HashMap<>();
+  private final Map<String, List<Route>> variableByMethod = new HashMap<>();
   private final List<Middleware> middlewares = new ArrayList<>();
 
   private List<Middleware> chain;
+  private boolean hasVariableBodyRoutes;
+  private boolean hasVariableBlockingRoutes;
+  private boolean hasBlockingMiddleware;
 
   /**
    * Registers a route.
@@ -55,6 +60,13 @@ public final class Router {
 
     if (route.exact()) {
       exact.put(route.method() + " " + route.path(), route);
+      exactByMethod
+          .computeIfAbsent(route.method(), ignored -> new HashMap<>())
+          .put(route.path(), route);
+    } else {
+      variableByMethod.computeIfAbsent(route.method(), ignored -> new ArrayList<>()).add(route);
+      hasVariableBodyRoutes |= route.readsBody();
+      hasVariableBlockingRoutes |= route.blocking();
     }
   }
 
@@ -73,7 +85,18 @@ public final class Router {
    * @param middleware the middleware to add
    */
   public void use(final Middleware middleware) {
+    use(middleware, middleware.blocking());
+  }
+
+  /**
+   * Adds a middleware to the chain and records whether it is blocking.
+   *
+   * @param middleware the middleware to add
+   * @param blocking whether the middleware may block
+   */
+  public void use(final Middleware middleware, final boolean blocking) {
     middlewares.add(middleware);
+    hasBlockingMiddleware |= blocking || middleware.blocking();
     chain = null;
   }
 
@@ -86,8 +109,69 @@ public final class Router {
    * @return {@code true} if the matched handler reads the body
    */
   public boolean readsBody(final String method, final String path) {
-    final Route route = exact.get(Request.normalizeMethod(method) + " " + Paths.normalize(stripQuery(path)));
-    return route != null && route.readsBody();
+    final String normalizedMethod = Request.normalizeMethod(method);
+    final String normalizedPath = Paths.normalize(stripQuery(path));
+    final Map<String, Route> exactRoutes = exactByMethod.get(normalizedMethod);
+    if (exactRoutes != null) {
+      final Route route = exactRoutes.get(normalizedPath);
+      if (route != null) {
+        return route.readsBody();
+      }
+    }
+    if (!hasVariableBodyRoutes) {
+      return false;
+    }
+    return matchingVariableRoute(normalizedMethod, normalizedPath, true) != null;
+  }
+
+  /**
+   * Reports whether the request must be dispatched away from the web server's
+   * IO thread because its route reads a body, is marked blocking, or a
+   * blocking middleware is installed.
+   *
+   * @param method the HTTP method
+   * @param path the request path, optionally including a query string
+   * @return {@code true} if the request requires offloading
+   */
+  public boolean requiresOffload(final String method, final String path) {
+    if (hasBlockingMiddleware) {
+      return true;
+    }
+
+    final String normalizedMethod = Request.normalizeMethod(method);
+    final String normalizedPath = Paths.normalize(stripQuery(path));
+    final Map<String, Route> exactRoutes = exactByMethod.get(normalizedMethod);
+    if (exactRoutes != null) {
+      final Route route = exactRoutes.get(normalizedPath);
+      if (route != null) {
+        return route.readsBody() || route.blocking();
+      }
+    }
+    if (!hasVariableBodyRoutes && !hasVariableBlockingRoutes) {
+      return false;
+    }
+    return matchingVariableRoute(normalizedMethod, normalizedPath, false) != null;
+  }
+
+  private Route matchingVariableRoute(
+      final String method,
+      final String path,
+      final boolean bodyOnly) {
+    final List<Route> routes = variableByMethod.get(method);
+    if (routes == null || routes.isEmpty()) {
+      return null;
+    }
+    final String[] segments = Request.split(path);
+    for (final Route route : routes) {
+      if ((bodyOnly && !route.readsBody())
+          || (!bodyOnly && !route.readsBody() && !route.blocking())) {
+        continue;
+      }
+      if (route.matches(segments)) {
+        return route;
+      }
+    }
+    return null;
   }
 
   /**
@@ -99,26 +183,24 @@ public final class Router {
    */
   public Response<?> dispatch(final Request request) throws Exception {
     final String method = Request.normalizeMethod(request.method());
-    final String path = Paths.normalize(stripQuery(request.path()));
-    final Route exactRoute = exact.get(method + " " + path);
+    final String rawPath = stripQuery(request.path());
+    final String path = Paths.normalize(rawPath);
+    final Map<String, Route> exactRoutes = exactByMethod.get(method);
+    final Route exactRoute = exactRoutes == null ? null : exactRoutes.get(path);
 
     if (exactRoute != null) {
       return invoke(request, exactRoute);
     }
 
-    final List<Route> routes = byMethod.get(method);
+    final List<Route> routes = variableByMethod.get(method);
 
-    if (routes == null) {
+    if (routes == null || routes.isEmpty()) {
       return Response.notFound().build();
     }
 
     final String[] segments = request.segments() != null ? request.segments() : Request.split(path);
 
     for (final Route route : routes) {
-      if (route.exact()) {
-        continue;
-      }
-
       final Map<String, String> variables = route.match(segments);
 
       if (variables == null) {

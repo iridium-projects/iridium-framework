@@ -2,6 +2,8 @@
 lombok = "1.18.48"
 avaje-jsonb = "3.16"
 slf4j = "2.0.20"
+log4j = "2.24.3"
+disruptor = "4.0.0"
 snakeyaml = "2.3"
 forgery-jodist = "27.0.0"
 iridium-web-undertow = "27.0.0"
@@ -19,6 +21,10 @@ lombok = { module = "org.projectlombok:lombok", version.ref = "lombok" }
 avaje-jsonb = { module = "io.avaje:avaje-jsonb", version.ref = "avaje-jsonb" }
 avaje-jsonb-generator = { module = "io.avaje:avaje-jsonb-generator", version.ref = "avaje-jsonb" }
 slf4j-api = { module = "org.slf4j:slf4j-api", version.ref = "slf4j" }
+log4j-api = { module = "org.apache.logging.log4j:log4j-api", version.ref = "log4j" }
+log4j-core = { module = "org.apache.logging.log4j:log4j-core", version.ref = "log4j" }
+log4j-slf4j2-impl = { module = "org.apache.logging.log4j:log4j-slf4j2-impl", version.ref = "log4j" }
+disruptor = { module = "com.lmax:disruptor", version.ref = "disruptor" }
 snakeyaml = { module = "org.yaml:snakeyaml", version.ref = "snakeyaml" }
 forgery-jodist = { module = "cc.asylum:forgery-jodist", version.ref = "forgery-jodist" }
 iridium-web-undertow = { module = "cc.asylum:iridium-web-undertow", version.ref = "iridium-web-undertow" }

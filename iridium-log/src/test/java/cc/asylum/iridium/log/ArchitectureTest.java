@@ -11,12 +11,8 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 final class ArchitectureTest {
 
   @ArchTest
-  static final ArchRule logDoesNotDependOnOtherModules = noClasses()
+  static final ArchRule logDoesNotDependOnWeb = noClasses()
       .that().resideInAPackage("cc.asylum.iridium.log..")
-      .should().dependOnClassesThat().resideInAnyPackage(
-          "cc.asylum.iridium.core..",
-          "cc.asylum.iridium.web..",
-          "cc.asylum.iridium.config..",
-          "cc.asylum.iridium.codegen..")
-      .because("iridium-log is a leaf module");
+      .should().dependOnClassesThat().resideInAPackage("cc.asylum.iridium.web..")
+      .because("iridium-log must not depend on iridium-web");
 }

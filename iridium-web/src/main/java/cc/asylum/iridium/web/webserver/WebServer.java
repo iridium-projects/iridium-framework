@@ -71,7 +71,7 @@ public interface WebServer {
    * @throws IllegalStateException if no implementation is available
    */
   static WebServer load() {
-    return Loaded.SERVER;
+    return BeanPool.instance().find(WebServer.class).orElseGet(Loaded::server);
   }
 
   /**
@@ -82,6 +82,10 @@ public interface WebServer {
         .orElseThrow(() -> new IllegalStateException("No WebServer implementation on classpath"));
 
     private Loaded() {
+    }
+
+    private static WebServer server() {
+      return SERVER;
     }
   }
 }

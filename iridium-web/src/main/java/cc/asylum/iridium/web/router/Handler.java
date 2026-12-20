@@ -26,4 +26,15 @@ public interface Handler {
   default boolean readsBody() {
     return false;
   }
+
+  /**
+   * Indicates whether the handler may block and should be dispatched away from
+   * the web server's IO thread.
+   *
+   * @return {@code true} if the handler must be offloaded, {@code false} by
+   *     default
+   */
+  default boolean blocking() {
+    return false;
+  }
 }

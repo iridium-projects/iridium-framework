@@ -128,6 +128,60 @@ final class RouterTest {
   }
 
   @Test
+  void blockingMetadataAndBlockingMiddlewareRequireOffload() {
+    final Router router = new Router();
+    router.register("GET", "/fast", request -> Response.ok("fast"));
+    router.register("GET", "/slow", new Handler() {
+      @Override
+      public Response<?> handle(final Request request) {
+        return Response.ok("slow");
+      }
+
+      @Override
+      public boolean blocking() {
+        return true;
+      }
+    });
+    router.register("GET", "/items/{id}", new Handler() {
+      @Override
+      public Response<?> handle(final Request request) {
+        return Response.ok(request.pathVariable("id"));
+      }
+
+      @Override
+      public boolean blocking() {
+        return true;
+      }
+    });
+    router.register("POST", "/things/{id}", new Handler() {
+      @Override
+      public Response<?> handle(final Request request) {
+        return Response.ok("thing");
+      }
+
+      @Override
+      public boolean readsBody() {
+        return true;
+      }
+    });
+
+    assertFalse(router.requiresOffload("GET", "/fast"));
+    assertTrue(router.requiresOffload("GET", "/slow"));
+    assertTrue(router.requiresOffload("GET", "/items/42"));
+    assertFalse(router.requiresOffload("GET", "/missing"));
+    assertTrue(router.requiresOffload("POST", "/things/9"));
+    assertTrue(router.readsBody("POST", "/things/9"));
+
+    router.use((request, next) -> next.proceed());
+    assertFalse(router.requiresOffload("GET", "/fast"));
+
+    final Router blocking = new Router();
+    blocking.register("GET", "/fast", request -> Response.ok("fast"));
+    blocking.use((request, next) -> next.proceed(), true);
+    assertTrue(blocking.requiresOffload("GET", "/fast"));
+  }
+
+  @Test
   void middlewareRunsInPriorityOrderAndCanShortCircuit() throws Exception {
     final Router router = new Router();
     final List<String> order = new ArrayList<>();

@@ -14,12 +14,43 @@ import java.util.function.Supplier;
  */
 public final class Request {
 
+  /**
+   * Lazy header provider used by server adapters to avoid copying all request
+   * headers when only one header is inspected.
+   */
+  public interface HeaderSource {
+
+    /**
+     * Returns the first value of a header using a case-insensitive lookup.
+     *
+     * @param name the header name
+     * @return the first value, or {@code null} when absent
+     */
+    String first(String name);
+
+    /**
+     * Returns all values of a header using a case-insensitive lookup.
+     *
+     * @param name the header name
+     * @return the values, or an empty list when absent
+     */
+    List<String> values(String name);
+
+    /**
+     * Returns a materialized snapshot of all headers.
+     *
+     * @return all request headers
+     */
+    Map<String, List<String>> snapshot();
+  }
+
   private final String method;
   private final String path;
   private final String[] segments;
 
   private final Map<String, List<String>> headerMap;
   private final Map<String, List<String>> headers;
+  private final HeaderSource headerSource;
 
   private final Map<String, ? extends Collection<String>> queryParameters;
   private final Map<String, String> pathVariables;
@@ -50,6 +81,7 @@ public final class Request {
         null,
         null,
         headers,
+        null,
         queryParameters,
         pathVariables,
         body,
@@ -79,6 +111,38 @@ public final class Request {
         segments,
         headerMap,
         null,
+        null,
+        queryParameters,
+        Map.of(),
+        null,
+        input);
+  }
+
+  /**
+   * Creates a request backed by a lazy header provider.
+   *
+   * @param method the HTTP method
+   * @param path the request path
+   * @param segments the pre-split path segments, or {@code null}
+   * @param headerSource the lazy header provider
+   * @param queryParameters the query parameters
+   * @param input supplier of the request body stream
+   * @return the created request
+   */
+  public static Request withHeaderSource(
+      final String method,
+      final String path,
+      final String[] segments,
+      final HeaderSource headerSource,
+      final Map<String, ? extends Collection<String>> queryParameters,
+      final Supplier<InputStream> input) {
+    return new Request(
+        method,
+        path,
+        segments,
+        null,
+        null,
+        headerSource,
         queryParameters,
         Map.of(),
         null,
@@ -91,6 +155,7 @@ public final class Request {
       final String[] segments,
       final Map<String, List<String>> headerMap,
       final Map<String, List<String>> headers,
+      final HeaderSource headerSource,
       final Map<String, ? extends Collection<String>> queryParameters,
       final Map<String, String> pathVariables,
       final byte[] body,
@@ -100,6 +165,7 @@ public final class Request {
     this.segments = segments;
     this.headerMap = headerMap;
     this.headers = headers;
+    this.headerSource = headerSource;
     this.queryParameters = queryParameters;
     this.pathVariables = pathVariables;
     this.body = body;
@@ -131,14 +197,20 @@ public final class Request {
    * @return the header map supplied to the server, possibly {@code null}
    */
   public Map<String, List<String>> headerMap() {
-    return headerMap;
+    if (headerMap != null) {
+      return headerMap;
+    }
+    return headerSource == null ? null : headerSource.snapshot();
   }
 
   /**
    * @return the headers, possibly {@code null}
    */
   public Map<String, List<String>> headers() {
-    return headers;
+    if (headers != null) {
+      return headers;
+    }
+    return headerSource == null ? null : headerSource.snapshot();
   }
 
   /**
@@ -178,6 +250,9 @@ public final class Request {
    * @return the first value, or {@code null} when absent
    */
   public String header(final String name) {
+    if (headerSource != null) {
+      return name == null ? null : headerSource.first(name);
+    }
     return Lists.first(headers(name));
   }
 
@@ -190,6 +265,9 @@ public final class Request {
   public List<String> headers(final String name) {
     if (name == null) {
       return List.of();
+    }
+    if (headerSource != null) {
+      return headerSource.values(name);
     }
 
     final Map<String, List<String>> source = headerMap != null ? headerMap : headers;
@@ -250,6 +328,7 @@ public final class Request {
         segments,
         headerMap,
         headers,
+        headerSource,
         queryParameters,
         variables,
         body,
@@ -269,6 +348,7 @@ public final class Request {
         segments,
         headerMap,
         headers,
+        headerSource,
         queryParameters,
         pathVariables,
         bytes,
@@ -292,8 +372,15 @@ public final class Request {
    * @return the upper-cased method, or an empty string when {@code null}
    */
   public static String normalizeMethod(final String method) {
-    return method == null
-        ? ""
-        : method.toUpperCase(Locale.ROOT);
+    if (method == null) {
+      return "";
+    }
+    for (int i = 0; i < method.length(); i++) {
+      final char c = method.charAt(i);
+      if (c >= 'a' && c <= 'z') {
+        return method.toUpperCase(Locale.ROOT);
+      }
+    }
+    return method;
   }
 }

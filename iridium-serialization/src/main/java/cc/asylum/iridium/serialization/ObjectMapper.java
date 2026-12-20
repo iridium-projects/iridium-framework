@@ -2,8 +2,6 @@ package cc.asylum.iridium.serialization;
 
 import cc.asylum.iridium.core.result.Result;
 
-import java.nio.charset.StandardCharsets;
-
 /**
  * Serializes and deserializes values in a specific {@link Serializable.Format}.
  * Implementations are contributed as components such as {@link
@@ -125,6 +123,6 @@ public interface ObjectMapper {
    * @return the deserialized value, or an error
    */
   default <T> Result<T, Exception> deserialize(final byte[] content, final Class<T> type) {
-    return this.deserialize(new String(content, StandardCharsets.UTF_8), type);
+    return this.deserializeBytes(content, type);
   }
 }

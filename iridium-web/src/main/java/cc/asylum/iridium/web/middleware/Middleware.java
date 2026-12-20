@@ -29,6 +29,16 @@ public interface Middleware {
   }
 
   /**
+   * Indicates whether this middleware may block and every request must be
+   * dispatched away from the web server's IO thread.
+   *
+   * @return {@code true} if the middleware is blocking, {@code false} by default
+   */
+  default boolean blocking() {
+    return false;
+  }
+
+  /**
    * Continuation that invokes the next middleware or terminal handler.
    */
   interface Next {
