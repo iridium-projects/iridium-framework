@@ -1,5 +1,7 @@
 package cc.asylum.iridium.web.response;
 
+import cc.asylum.iridium.web.view.View;
+
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -97,6 +99,26 @@ public final class Response<T> {
    */
   public static <T> Response<T> ok(final T body, final ResponseType responseType) {
     return new Response<>(200, EMPTY, responseType, body);
+  }
+
+  /**
+   * Creates a {@code 200 OK} HTML response for the named view.
+   *
+   * @param name the view name
+   * @return the view response
+   */
+  public static Response<View> view(final String name) {
+    return ok(View.of(name));
+  }
+
+  /**
+   * Creates a {@code 200 OK} HTML response with raw HTML content.
+   *
+   * @param html the HTML content
+   * @return the HTML response
+   */
+  public static Response<String> html(final String html) {
+    return ok(html, ResponseType.HTML);
   }
 
   /**

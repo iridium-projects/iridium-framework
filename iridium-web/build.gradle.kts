@@ -14,7 +14,9 @@ dependencies() {
     api(project(":iridium-event"))
     api(project(":iridium-validation"))
     api(project(":iridium-serialization"))
+    implementation(libs.classgraph)
     compileOnly(project(":iridium-codegen"))
     testImplementation(project(":iridium-codegen"))
+    annotationProcessor(project(":iridium-core"))
     annotationProcessor(project(":iridium-codegen"))
 }

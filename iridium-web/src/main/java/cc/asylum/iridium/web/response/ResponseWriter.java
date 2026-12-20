@@ -4,15 +4,37 @@ import cc.asylum.iridium.core.annotation.Internal;
 import cc.asylum.iridium.core.result.Result;
 import cc.asylum.iridium.core.util.Strings;
 import cc.asylum.iridium.serialization.Serializers;
+import cc.asylum.iridium.web.view.View;
+import cc.asylum.iridium.web.view.Views;
 
 import java.io.OutputStream;
 import java.util.Map.Entry;
+import java.util.Objects;
 
 /**
  * Serializes response bodies according to their {@link ResponseType}.
  */
 @Internal
 public final class ResponseWriter {
+
+  private final Views views;
+
+  /**
+   * Creates a response writer that resolves {@link View} bodies through
+   * {@link Views#current()}.
+   */
+  public ResponseWriter() {
+    this.views = null;
+  }
+
+  /**
+   * Creates a response writer backed by the given {@link Views} registry.
+   *
+   * @param views the view registry used to resolve {@link View} bodies
+   */
+  public ResponseWriter(final Views views) {
+    this.views = Objects.requireNonNull(views, "views");
+  }
 
   /**
    * Serializes the response body to bytes.
@@ -30,6 +52,7 @@ public final class ResponseWriter {
       return switch (response.responseType()) {
         case BYTES -> Result.ok(bytes(body));
         case TEXT -> Result.ok(text(body));
+        case HTML -> Result.ok(html(body));
         case JSON -> Serializers.json().serializeBytes(body);
         case XML -> Serializers.xml().serializeBytes(body);
       };
@@ -96,6 +119,16 @@ public final class ResponseWriter {
       case final byte[] raw -> raw;
       default -> throw new IllegalArgumentException(
           "TEXT response body must be CharSequence or byte[], got " + body.getClass().getName());
+    };
+  }
+
+  private byte[] html(final Object body) {
+    return switch (body) {
+      case final View view -> (views != null ? views : Views.current()).loadBytes(view);
+      case final CharSequence value -> Strings.utf8(value.toString());
+      case final byte[] raw -> raw;
+      default -> throw new IllegalArgumentException(
+          "HTML response body must be View, CharSequence or byte[], got " + body.getClass().getName());
     };
   }
 

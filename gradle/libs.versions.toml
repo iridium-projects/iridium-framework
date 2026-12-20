@@ -13,6 +13,7 @@ iridium-hot-reloading = "27.0.0"
 shadow = "9.4.0"
 foojay = "1.0.0"
 archunit = "1.5.1"
+classgraph = "4.8.201"
 jctools = "4.0.7"
 jmh = "1.37"
 
@@ -33,6 +34,7 @@ iridium-openapi = { module = "cc.asylum:iridium-openapi", version.ref = "iridium
 iridium-hot-reloading = { module = "cc.asylum:iridium-hot-reloading", version.ref = "iridium-hot-reloading" }
 shadow = { module = "com.gradleup.shadow:shadow-gradle-plugin", version.ref = "shadow" }
 archunit-junit5 = { module = "com.tngtech.archunit:archunit-junit5", version.ref = "archunit" }
+classgraph = { module = "io.github.classgraph:classgraph", version.ref = "classgraph" }
 jctools = { module = "org.jctools:jctools-core", version.ref = "jctools"}
 jmh-core = { module = "org.openjdk.jmh:jmh-core", version.ref = "jmh" }
 jmh-generator = { module = "org.openjdk.jmh:jmh-generator-annprocess", version.ref = "jmh" }

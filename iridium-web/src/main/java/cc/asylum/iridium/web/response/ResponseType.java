@@ -1,5 +1,7 @@
 package cc.asylum.iridium.web.response;
 
+import cc.asylum.iridium.web.view.View;
+
 /**
  * Content types supported for response bodies.
  */
@@ -9,6 +11,8 @@ public enum ResponseType {
   BYTES("application/octet-stream"),
   /** Plain UTF-8 text. */
   TEXT("text/plain; charset=utf-8"),
+  /** HTML document. */
+  HTML("text/html; charset=utf-8"),
   /** XML-serialized data. */
   XML("application/xml"),
   /** JSON-serialized data. */
@@ -29,7 +33,8 @@ public enum ResponseType {
 
   /**
    * Selects a response type for a body: byte arrays are {@link #BYTES},
-   * character sequences are {@link #TEXT} and anything else is {@link #JSON}.
+   * {@link View} references are {@link #HTML}, character sequences are
+   * {@link #TEXT} and anything else is {@link #JSON}.
    *
    * @param body the response body, possibly {@code null}
    * @return the matching response type
@@ -38,6 +43,7 @@ public enum ResponseType {
     return switch (body) {
       case null -> BYTES;
       case final byte[] _ -> BYTES;
+      case final View _ -> HTML;
       case final CharSequence _ -> TEXT;
       default -> JSON;
     };

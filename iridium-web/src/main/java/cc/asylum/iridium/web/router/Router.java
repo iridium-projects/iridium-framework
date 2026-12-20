@@ -258,13 +258,32 @@ public final class Router {
   }
 
   /**
-   * Creates a router populated by every {@link WebRegistrar} found on the
-   * classpath.
+   * Removes all registered routes and middleware from this router.
+   */
+  public void clear() {
+    routes.clear();
+    byMethod.clear();
+    exact.clear();
+    exactByMethod.clear();
+    variableByMethod.clear();
+    middlewares.clear();
+    chain = null;
+    hasVariableBodyRoutes = false;
+    hasVariableBlockingRoutes = false;
+    hasBlockingMiddleware = false;
+  }
+
+  /**
+   * Creates or reloads a router populated by every {@link WebRegistrar} found on
+   * the classpath. When a {@link Router} bean exists in {@link BeanPool}, it is
+   * cleared and repopulated in place so beans injecting the router observe the
+   * active routes.
    *
    * @return the populated router
    */
   public static Router load() {
-    final Router router = new Router();
+    final Router router = BeanPool.instance().find(Router.class).orElseGet(Router::new);
+    router.clear();
 
     for (final WebRegistrar registrar : ServiceLoader.load(WebRegistrar.class)) {
       registrar.register(router);
