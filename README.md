@@ -75,47 +75,54 @@ tasks.named('run') {
 
 ## Benchmarks
 
-Same app, four frameworks: a crypto exchange API with 70 services, constructor injection, config binding, bean validation, and JSON. Endpoints: `GET /api/health`, `GET /api/quotes/{symbol}`, `GET /api/books/{symbol}`, `POST /api/orders`.
+Same app, four frameworks: a task-manager service (`demo-tasks`) with constructor injection, config binding, request middleware, bean validation, HTML escaping, JSON and XML serialization, asynchronous audit events, and a health endpoint. All four implementations pass the same 16-check API parity suite before timing.
 
-Measured on Java 25, `-Xms64m -Xmx256m`, Linux, 12 cores. Startup is the median of 5 cold starts until the first `200` from `/api/health`. Latency is single-connection. Throughput is keep-alive `GET /api/quotes/BTC-USD` for 4 seconds per concurrency level. Not a lab bench: the machine was under other load.
+Measured on Java 25 (`openjdk 25.0.5.1`), `-Xms256m -Xmx512m -XX:+UseG1GC`, Linux (Intel i5-11400, 12 logical CPUs), with server pinned to CPUs `0–3` and `oha 1.14.0` pinned to CPUs `4–7`. Startup is the median of 5 cold starts until the first `200` from `GET /api/tasks`. Load numbers are medians across 3 rounds (2s warmup + 2s timed per concurrency level at `1`, `16`, and `64` connections).
 
-| | startup | RSS | quote p99 | order p99 | peak req/s |
-|---|---:|---:|---:|---:|---:|
-| Iridium | 663 ms | 154 MB | 2.4 ms | 3.1 ms | 35.6k |
-| Quarkus 3.27 | 1369 ms | 214 MB | 5.9 ms | 4.1 ms | 34.7k |
-| Spring Boot 3.5 | 2860 ms | 283 MB | 4.0 ms | 4.1 ms | 16.6k |
-| Micronaut 4.9 | 1268 ms | 272 MB | 4.9 ms | 4.1 ms | 37.2k |
+### Startup, memory, and artifact size
 
-Peak is the best of 32 / 128 / 512 / 1024 concurrent connections.
+| | startup (median) | RSS ready | peak RSS | artifact |
+|---|---:|---:|---:|---:|
+| Iridium | 647 ms | 127.2 MiB | 320.7 MiB | 15.6 MiB |
+| Micronaut 5.2 | 1042 ms | 193.2 MiB | 351.1 MiB | 13.8 MiB |
+| Quarkus 4.0 | 1269 ms | 187.6 MiB | 372.3 MiB | 22.2 MiB |
+| Spring Boot 4.1 | 3312 ms | 361.4 MiB | 435.4 MiB | 24.4 MiB |
 
-![Startup](img/bench/startup.png)
+### Peak throughput (req/s)
 
-![RSS](img/bench/rss.png)
+Peak median throughput across `1`, `16`, and `64` concurrent connections (100% valid responses across all runs):
 
-![Quote latency](img/bench/quote-latency.png)
+| | `GET /api/tasks` | `GET /api/tasks/1` | `GET /api/tasks/xml` | `PUT /api/tasks` |
+|---|---:|---:|---:|---:|
+| Iridium | 234.6k | 247.8k | 136.4k | 83.1k |
+| Micronaut 5.2 | 184.9k | 187.2k | 157.5k | 69.7k |
+| Quarkus 4.0 | 120.5k | 131.7k | 113.1k | 47.2k |
+| Spring Boot 4.1 | 65.9k | 45.6k | 30.4k | 27.4k |
 
-![Order latency](img/bench/order-latency.png)
+![Overview](img/bench/overview.png)
 
-![Throughput](img/bench/throughput-keepalive.png)
+![Startup time](img/bench/startup_time.png)
 
-![Latency vs concurrency](img/bench/latency-vs-concurrency.png)
+![Memory RSS](img/bench/memory_rss.png)
+
+![Artifact size](img/bench/artifact_size.png)
+
+![GET /api/tasks](img/bench/scenario_list_tasks.png)
+
+![GET /api/tasks/1](img/bench/scenario_get_task.png)
+
+![GET /api/tasks/xml](img/bench/scenario_list_tasks_xml.png)
+
+![PUT /api/tasks](img/bench/scenario_update_task.png)
 
 ### Setup
 
-Iridium on Undertow + Avaje Jsonb. The other three on their default Netty/Tomcat stacks with Jackson.
+Each framework uses its default idiomatic stack: Iridium on Undertow + Avaje Jsonb + Jackson XML; Micronaut on Netty + Micronaut Serde; Quarkus on Vert.x / RESTEasy Reactive + Jackson; Spring Boot on Tomcat + Jackson. All apps run with `-Xms256m -Xmx512m -XX:+UseG1GC` and logging set to `ERROR`.
 
-```bash
-java -XX:+UseParallelGC -Xms64m -Xmx256m -jar iridium-demo-exchange.jar          # :18081
-java -XX:+UseParallelGC -Xms64m -Xmx256m -jar quarkus-app/quarkus-run.jar        # :18082
-java -XX:+UseParallelGC -Xms64m -Xmx256m -jar spring-demo-exchange.jar           # :18083
-java -XX:+UseParallelGC -Xms64m -Xmx256m -jar micronaut-demo-exchange-all.jar    # :18084
-```
-
-Startup: process start to the first successful `GET /api/health`, five runs, median. RSS from `/proc/<pid>/status` after that response.
-
-Load: keep-alive `GET /api/quotes/BTC-USD?venue=bench`, 4 seconds, concurrency 32, 128, 512, and 1024. Single-connection p99 is a separate serial pass over quote, book, and order. The urllib pass without keep-alive saturates the client near 3k req/s and is not the peak column.
-
-Versions: Quarkus 3.27.0, Spring Boot 3.5.6, Micronaut 4.9.4. Iridium is this repository.
+- **Startup:** process launch to first `HTTP 200` on `GET /api/tasks`, 5 cold starts in alternating order, median.
+- **Memory:** `VmRSS` from `/proc/<pid>/status` right after startup and peak `VmRSS` observed during load.
+- **Load:** `oha` closed-loop (`-z 2s -w -r 0`) at concurrency `1`, `16`, and `64` after a 2s discarded warmup on a fresh JVM per app/scenario.
+- **Versions:** Iridium `27.0.0`, Micronaut `5.2.10`, Quarkus `4.0.2`, Spring Boot `4.1.1`.
 
 ## Requirements
 
