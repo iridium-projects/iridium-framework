@@ -82,16 +82,23 @@ public final class Iridium implements AutoCloseable {
   /**
    * Reinitializes the bean pool, re-registers this instance, and notifies
    * active (or discovered) {@link ApplicationLifecycle} participants in
-   * ascending priority order.
+   * ascending priority order. Restores the previous bean pool state if
+   * reloading fails.
    */
   public void reload() {
-    this.initializeBeans();
+    final BeanPool.Snapshot previous = BeanPool.instance().snapshot();
+    try {
+      this.initializeBeans();
 
-    final List<ApplicationLifecycle> targets = this.started.isEmpty()
-      ? this.discoverLifecycles()
-      : this.started;
+      final List<ApplicationLifecycle> targets = this.started.isEmpty()
+        ? this.discoverLifecycles()
+        : this.started;
 
-    targets.forEach(ApplicationLifecycle::reload);
+      targets.forEach(ApplicationLifecycle::reload);
+    } catch (final RuntimeException | Error failure) {
+      BeanPool.instance().restore(previous);
+      throw failure;
+    }
   }
 
   /**

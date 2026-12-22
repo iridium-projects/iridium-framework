@@ -24,8 +24,12 @@ public final class ValidationLifecycle implements ApplicationLifecycle {
   }
 
   @Override
-  public void reload() {
-    Validation.reset();
+  public void start() {
     Validation.initialize();
+  }
+
+  @Override
+  public void reload() {
+    Validation.reload();
   }
 }

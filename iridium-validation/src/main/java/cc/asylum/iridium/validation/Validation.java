@@ -13,7 +13,7 @@ import java.util.ServiceLoader;
  */
 public final class Validation {
 
-  private static final ValidatorRegistry REGISTRY = new ValidatorRegistry();
+  private static volatile ValidatorRegistry registry = new ValidatorRegistry();
   private static volatile boolean initialized = false;
 
   private Validation() {
@@ -25,7 +25,7 @@ public final class Validation {
    */
   public static void reset() {
     synchronized (Validation.class) {
-      REGISTRY.clear();
+      registry = new ValidatorRegistry();
       initialized = false;
     }
   }
@@ -44,13 +44,30 @@ public final class Validation {
         return;
       }
 
-      REGISTRY.clear();
-      for (final ValidationRegistrar registrar : ServiceLoader.load(ValidationRegistrar.class)) {
-        registrar.register(REGISTRY);
-      }
-
+      registry = loadRegistry();
       initialized = true;
     }
+  }
+
+  /**
+   * Reloads validators from discovered {@link ValidationRegistrar} services
+   * into a fresh registry and swaps it in atomically, keeping existing
+   * validators active if loading fails.
+   */
+  public static void reload() {
+    synchronized (Validation.class) {
+      final ValidatorRegistry next = loadRegistry();
+      registry = next;
+      initialized = true;
+    }
+  }
+
+  private static ValidatorRegistry loadRegistry() {
+    final ValidatorRegistry next = new ValidatorRegistry();
+    for (final ValidationRegistrar registrar : ServiceLoader.load(ValidationRegistrar.class)) {
+      registrar.register(next);
+    }
+    return next;
   }
 
   /**
@@ -69,7 +86,7 @@ public final class Validation {
       return Result.err(List.of(new ConstraintViolation("", "must not be null", null)));
     }
 
-    final Validator<T> validator = REGISTRY.get((Class<T>) value.getClass());
+    final Validator<T> validator = registry.get((Class<T>) value.getClass());
     if (validator == null) {
       return Result.ok(value);
     }
@@ -93,7 +110,7 @@ public final class Validation {
       return null;
     }
 
-    final Validator<T> validator = REGISTRY.get((Class<T>) value.getClass());
+    final Validator<T> validator = registry.get((Class<T>) value.getClass());
 
     if (validator instanceof final Escaper<?> escaper) {
       final Escaper<T> typed = (Escaper<T>) escaper;

@@ -90,6 +90,14 @@ final class ValidationTest {
   }
 
   @Test
+  void reloadRefreshesValidatorsAtomically() {
+    Validation.initialize();
+    Validation.reload();
+    assertEquals("escaped", Validation.escape(new Marked("raw")).value());
+    assertEquals("ok", Validation.validate(new Marked("ok")).unwrap().value());
+  }
+
+  @Test
   void registrarRegistersTheValidator() {
     final ValidatorRegistry registry = new ValidatorRegistry();
     new SampleValidationRegistrar().register(registry);

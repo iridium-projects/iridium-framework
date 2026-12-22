@@ -1,6 +1,7 @@
 package cc.asylum.iridium.core.bean;
 
 import cc.asylum.iridium.core.annotation.Internal;
+import cc.asylum.iridium.core.component.Component;
 
 import java.util.*;
 import java.util.function.Supplier;
@@ -15,6 +16,7 @@ import java.util.function.Supplier;
  * dependencies are detected and reported.
  */
 @Internal
+@Component
 public final class BeanPool {
   private static final BeanPool INSTANCE = new BeanPool();
   private static final Object AMBIGUOUS = new Object();
@@ -193,18 +195,50 @@ public final class BeanPool {
   }
 
   /**
+   * Captures a snapshot of the registered beans, factories, and ready hooks so
+   * the pool can be rolled back if a subsequent reload fails.
+   *
+   * @return a point-in-time snapshot of this pool
+   */
+  public Snapshot snapshot() {
+    return new Snapshot(new LinkedHashMap<>(entries), new ArrayList<>(readyHooks));
+  }
+
+  /**
+   * Restores this pool's entries and ready hooks from a previously captured
+   * {@link Snapshot}, clearing any cached type lookups and in-flight state.
+   *
+   * @param snapshot the snapshot to restore
+   */
+  public void restore(final Snapshot snapshot) {
+    Objects.requireNonNull(snapshot, "snapshot");
+    entries.clear();
+    byType.clear();
+    creating.clear();
+    readyHooks.clear();
+    entries.putAll(snapshot.entries);
+    readyHooks.addAll(snapshot.readyHooks);
+  }
+
+  /**
    * Clears the pool, loads all {@link BeanRegistrar} services discovered via
    * {@link ServiceLoader}, instantiates all lazy factories and runs all ready
-   * hooks.
+   * hooks. If initialization fails, the previous pool state is restored.
    */
   public static void initialize() {
-    INSTANCE.clear();
+    final Snapshot previous = INSTANCE.snapshot();
+    try {
+      INSTANCE.clear();
 
-    for (final BeanRegistrar registrar : ServiceLoader.load(BeanRegistrar.class)) {
-      registrar.register(INSTANCE);
+      for (final BeanRegistrar registrar : ServiceLoader.load(BeanRegistrar.class)) {
+        registrar.register(INSTANCE);
+      }
+
+      INSTANCE.ready();
+    } catch (final RuntimeException | Error failure) {
+      INSTANCE.restore(previous);
+      throw failure;
     }
-
-    INSTANCE.ready();
   }
 
   /**
@@ -268,6 +302,19 @@ public final class BeanPool {
     }
     return new IllegalStateException("Expected a single bean of type '"
       + type.getName() + "' but found " + count + " beans");
+  }
+
+  /**
+   * Opaque snapshot of a {@link BeanPool}'s entries and ready hooks.
+   */
+  public static final class Snapshot {
+    private final Map<String, Object> entries;
+    private final List<Runnable> readyHooks;
+
+    private Snapshot(final Map<String, Object> entries, final List<Runnable> readyHooks) {
+      this.entries = entries;
+      this.readyHooks = readyHooks;
+    }
   }
 
   private record Factory<T>(Class<T> type, Supplier<? extends T> supplier) {

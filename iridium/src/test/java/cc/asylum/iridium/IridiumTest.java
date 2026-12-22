@@ -153,6 +153,25 @@ final class IridiumTest {
     assertEquals(List.of("start", "reload"), order);
   }
 
+  @Test
+  void reloadRestoresBeanPoolWhenLifecycleReloadFails() {
+    final IllegalStateException boom = new IllegalStateException("reload failed");
+    final BeanPool realPool = BeanPool.instance();
+    realPool.put("existing", "value");
+
+    final Iridium app = this.track(new Iridium());
+    this.withMockedRuntime(realPool, () -> {
+      realPool.put("failing", new FailingReloadLifecycle(boom));
+      app.start();
+      realPool.put("existing", "value");
+
+      final IllegalStateException thrown = assertThrows(IllegalStateException.class, app::reload);
+      assertSame(boom, thrown);
+      assertEquals("value", realPool.get("existing"));
+      assertSame(app, realPool.find(Iridium.class).orElseThrow());
+    });
+  }
+
   private void withMockedRuntime(final BeanPool realPool, final Runnable action) {
     try (MockedStatic<Banner> banner = mockStatic(Banner.class);
          MockedStatic<BeanPool> pool = mockStatic(BeanPool.class)) {
@@ -232,6 +251,15 @@ final class IridiumTest {
     public void reload() {
       this.reloaded.set(true);
       this.order.add("reload");
+    }
+  }
+
+  private record FailingReloadLifecycle(RuntimeException failure) implements ApplicationLifecycle {
+
+    @Override
+    public void reload() {
+      BeanPool.instance().clear();
+      throw this.failure;
     }
   }
 }

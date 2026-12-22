@@ -126,4 +126,26 @@ final class BeanPoolTest {
     pool.ready();
     assertEquals("init:ready:hi", log.toString());
   }
+
+  @Test
+  void snapshotAndRestorePreserveEntriesAndReadyHooks() {
+    final BeanPool pool = BeanPool.instance();
+    final StringBuilder log = new StringBuilder();
+    pool.put("alpha", "one");
+    pool.onReady(() -> log.append("hook"));
+
+    final BeanPool.Snapshot snapshot = pool.snapshot();
+
+    pool.clear();
+    pool.put("beta", "two");
+    assertNull(pool.get("alpha"));
+    assertEquals("two", pool.get("beta"));
+
+    pool.restore(snapshot);
+    assertEquals("one", pool.get("alpha"));
+    assertEquals("one", pool.get(String.class));
+    assertNull(pool.get("beta"));
+    pool.ready();
+    assertEquals("hook", log.toString());
+  }
 }
