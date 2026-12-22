@@ -1,10 +1,8 @@
 package cc.asylum.iridium.web.webserver;
 
 import cc.asylum.iridium.core.bean.BeanPool;
-import cc.asylum.iridium.event.EventBus;
-import cc.asylum.iridium.event.ShutdownEvent;
-import cc.asylum.iridium.validation.Validation;
 
+import java.util.Optional;
 import java.util.ServiceLoader;
 
 /**
@@ -21,14 +19,9 @@ public interface WebServer {
   void start(final int port, final String host);
 
   /**
-   * Stops the server, publishing a synchronous {@link ShutdownEvent} and
-   * draining the {@link EventBus} when present.
+   * Stops the server and releases its listening resources.
    */
   default void stop() {
-    BeanPool.instance().find(EventBus.class).ifPresent(bus -> {
-      bus.publishSync(new ShutdownEvent());
-      bus.stop();
-    });
   }
 
   /**
@@ -54,13 +47,14 @@ public interface WebServer {
       final byte[] body);
 
   /**
-   * Reinitializes the bean pool and validation, then reloads the routes.
+   * Finds the active {@link WebServer} bean in {@link BeanPool} or the first
+   * implementation discovered via {@link ServiceLoader}.
+   *
+   * @return the discovered server, or empty when none is available
    */
-  static void reload() {
-    BeanPool.initialize();
-    Validation.reset();
-    Validation.initialize();
-    load().registerRoutes();
+  static Optional<WebServer> find() {
+    final Optional<WebServer> bean = BeanPool.instance().find(WebServer.class);
+    return bean.isPresent() ? bean : Loaded.SERVER;
   }
 
   /**
@@ -71,21 +65,16 @@ public interface WebServer {
    * @throws IllegalStateException if no implementation is available
    */
   static WebServer load() {
-    return BeanPool.instance().find(WebServer.class).orElseGet(Loaded::server);
+    return find().orElseThrow(() -> new IllegalStateException("No WebServer implementation on classpath"));
   }
 
   /**
    * Holder for the lazily loaded server implementation.
    */
   final class Loaded {
-    private static final WebServer SERVER = ServiceLoader.load(WebServer.class).findFirst()
-        .orElseThrow(() -> new IllegalStateException("No WebServer implementation on classpath"));
+    private static final Optional<WebServer> SERVER = ServiceLoader.load(WebServer.class).findFirst();
 
     private Loaded() {
-    }
-
-    private static WebServer server() {
-      return SERVER;
     }
   }
 }

@@ -11,7 +11,6 @@ repositories {
 
 dependencies() {
     api(project(":iridium-core"))
-    api(project(":iridium-event"))
     api(project(":iridium-validation"))
     api(project(":iridium-serialization"))
     implementation(libs.classgraph)

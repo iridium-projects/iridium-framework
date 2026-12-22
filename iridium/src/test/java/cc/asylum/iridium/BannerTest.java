@@ -1,4 +1,4 @@
-package cc.asylum.iridium.web;
+package cc.asylum.iridium;
 
 import org.junit.jupiter.api.Test;
 
