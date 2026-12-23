@@ -15,7 +15,9 @@ import cc.asylum.iridium.codegen.code.Names;
 import cc.asylum.iridium.codegen.code.Types;
 import cc.asylum.iridium.core.annotation.Internal;
 import cc.asylum.iridium.core.bean.BeanPool;
-import cc.asylum.iridium.core.util.Paths;
+import cc.asylum.iridium.core.util.PathUtils;
+import cc.asylum.iridium.core.util.ServiceUtils;
+import cc.asylum.iridium.core.util.StringUtils;
 import cc.asylum.iridium.validation.Valid;
 import cc.asylum.iridium.validation.Validation;
 import cc.asylum.iridium.web.controller.Blocking;
@@ -47,7 +49,6 @@ import javax.lang.model.util.Elements;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.ServiceLoader;
 
 /**
  * Emits handler classes and registration code for {@link RestController}
@@ -68,10 +69,10 @@ public final class RouteWriter {
    * @param processing the annotation-processing context
    */
   public RouteWriter(final Processing processing) {
-    final List<ParameterBinder> binders = ServiceLoader.load(
+    final List<ParameterBinder> binders = ServiceUtils.loadAll(
         ParameterBinderFactory.class,
         ParameterBinderFactory.class.getClassLoader()).stream()
-      .map(provider -> provider.get().create(
+      .map(factory -> factory.create(
         processing.types(), processing.elements(), processing.messager(), new WebRequestValues()))
       .toList();
 
@@ -129,7 +130,7 @@ public final class RouteWriter {
    * @return the resolved route path
    */
   public static String resolvePath(final String prefix, final String path) {
-    return Paths.join(prefix, path);
+    return PathUtils.join(prefix, path);
   }
 
   /**
@@ -195,7 +196,7 @@ public final class RouteWriter {
 
     final boolean bodyReader = readsBody;
     final boolean handlerBlocking = isBlocking(controller) || isBlocking(method);
-    final String name = controller.getSimpleName() + capitalize(method.getSimpleName().toString()) + "Handler";
+    final String name = controller.getSimpleName() + StringUtils.capitalize(method.getSimpleName().toString()) + "Handler";
     nested.nest(name, type -> {
       type.implements_(Handler.class);
 
@@ -316,12 +317,5 @@ public final class RouteWriter {
     }
 
     return result;
-  }
-
-  private static String capitalize(final String value) {
-    if (value.isEmpty()) {
-      return value;
-    }
-    return Character.toUpperCase(value.charAt(0)) + value.substring(1);
   }
 }

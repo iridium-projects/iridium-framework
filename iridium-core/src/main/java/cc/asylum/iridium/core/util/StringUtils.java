@@ -11,9 +11,9 @@ import java.util.Locale;
  * General-purpose string helpers.
  */
 @Internal
-public final class Strings {
+public final class StringUtils {
 
-  private Strings() {
+  private StringUtils() {
   }
 
   /**
@@ -94,6 +94,8 @@ public final class Strings {
   /**
    * Splits a delimited value into trimmed, non-empty parts.
    *
+   * <p>The separator is matched literally (not as a regular expression).
+   *
    * @param value the value to split, may be {@code null}
    * @param separator the delimiter character
    * @return an immutable list of non-empty trimmed parts
@@ -103,13 +105,20 @@ public final class Strings {
       return List.of();
     }
     final List<String> parts = new ArrayList<>();
-    for (final String part : value.split(String.valueOf(separator), -1)) {
-      final String trimmed = part.trim();
+    int start = 0;
+    while (true) {
+      final int index = value.indexOf(separator, start);
+      final String slice = index < 0 ? value.substring(start) : value.substring(start, index);
+      final String trimmed = slice.trim();
       if (!trimmed.isEmpty()) {
         parts.add(trimmed);
       }
+      if (index < 0) {
+        break;
+      }
+      start = index + 1;
     }
-    return parts;
+    return List.copyOf(parts);
   }
 
   /**
@@ -126,6 +135,72 @@ public final class Strings {
     final int dot = qualified.lastIndexOf('.');
 
     return dot < 0 ? qualified : qualified.substring(dot + 1);
+  }
+
+  /**
+   * Returns the package name of a dot-qualified name.
+   *
+   * @param qualified the qualified name, may be {@code null}
+   * @return the part before the last dot, or an empty string when absent, null, or empty
+   */
+  public static String packageName(final String qualified) {
+    if (qualified == null || qualified.isEmpty()) {
+      return "";
+    }
+
+    final int dot = qualified.lastIndexOf('.');
+
+    return dot < 0 ? "" : qualified.substring(0, dot);
+  }
+
+  /**
+   * Removes a trailing suffix from a string when present.
+   *
+   * @param value the value to inspect, may be {@code null}
+   * @param suffix the suffix to remove, may be {@code null}
+   * @return the value without the suffix, or the input when null, empty suffix, or not matching
+   */
+  public static String stripSuffix(final String value, final String suffix) {
+    if (value == null || suffix == null || suffix.isEmpty() || !value.endsWith(suffix)) {
+      return value;
+    }
+    return value.substring(0, value.length() - suffix.length());
+  }
+
+  /**
+   * Removes a leading prefix from a string when present.
+   *
+   * @param value the value to inspect, may be {@code null}
+   * @param prefix the prefix to remove, may be {@code null}
+   * @return the value without the prefix, or the input when null, empty prefix, or not matching
+   */
+  public static String stripPrefix(final String value, final String prefix) {
+    if (value == null || prefix == null || prefix.isEmpty() || !value.startsWith(prefix)) {
+      return value;
+    }
+    return value.substring(prefix.length());
+  }
+
+  /**
+   * Converts ASCII lowercase characters to uppercase using {@link Locale#ROOT}.
+   *
+   * <p>Returns the input unchanged without allocating when no ASCII lowercase
+   * character is present.
+   *
+   * @param value the value to normalize, may be {@code null}
+   * @return the uppercased value, or an empty string when {@code null}
+   */
+  public static String toUpperAscii(final String value) {
+    if (value == null) {
+      return "";
+    }
+    for (int i = 0; i < value.length(); i++) {
+      final char c = value.charAt(i);
+      if (c >= 'a' && c <= 'z') {
+        return value.toUpperCase(Locale.ROOT);
+      }
+    }
+    return value;
   }
 
   /**

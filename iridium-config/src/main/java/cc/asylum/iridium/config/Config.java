@@ -2,7 +2,8 @@ package cc.asylum.iridium.config;
 
 import cc.asylum.iridium.config.source.Sources;
 import cc.asylum.iridium.core.result.Result;
-import cc.asylum.iridium.core.util.Strings;
+import cc.asylum.iridium.core.util.ClassLoaderUtils;
+import cc.asylum.iridium.core.util.StringUtils;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -249,7 +250,7 @@ public final class Config {
    * @return the parsed value, or an error when the value is blank
    */
   public static Result<Boolean, ConfigError> parseBool(final String value) {
-    if (value == null || value.isEmpty() || value.isBlank()) {
+    if (StringUtils.blank(value)) {
       return Result.err(ConfigError.of("Invalid boolean. Value can't be blank or null"));
     }
 
@@ -461,7 +462,7 @@ public final class Config {
     }
 
     final List<Result<T, ConfigError>> items = new ArrayList<>();
-    for (final String trimmed : Strings.split(raw, ',')) {
+    for (final String trimmed : StringUtils.split(raw, ',')) {
       items.add(convert.apply(trimmed).mapErr(error -> ConfigError.invalid(key, trimmed)));
     }
     return sequence(items);
@@ -528,8 +529,7 @@ public final class Config {
   }
 
   private static ClassLoader loader() {
-    final ClassLoader context = Thread.currentThread().getContextClassLoader();
-    return context == null ? Config.class.getClassLoader() : context;
+    return ClassLoaderUtils.current(Config.class);
   }
 
   private static Map<String, String> systemProperties() {

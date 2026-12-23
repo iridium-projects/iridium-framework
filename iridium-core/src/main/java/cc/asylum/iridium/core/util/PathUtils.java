@@ -2,13 +2,15 @@ package cc.asylum.iridium.core.util;
 
 import cc.asylum.iridium.core.annotation.Internal;
 
+import java.nio.file.Path;
+
 /**
- * Helpers for normalizing and inspecting URL-style paths.
+ * Helpers for normalizing and inspecting URL-style and filesystem paths.
  */
 @Internal
-public final class Paths {
+public final class PathUtils {
 
-  private Paths() {
+  private PathUtils() {
   }
 
   /**
@@ -22,8 +24,8 @@ public final class Paths {
    * @return the joined path
    */
   public static String join(final String prefix, final String path) {
-    final String head = Strings.trim(prefix, '/');
-    final String tail = Strings.trim(path, '/');
+    final String head = StringUtils.trim(prefix, '/');
+    final String tail = StringUtils.trim(path, '/');
     if (head.isEmpty()) {
       return tail.isEmpty() ? "/" : "/" + tail;
     }
@@ -95,5 +97,29 @@ public final class Paths {
       normalized = normalized.substring(0, normalized.length() - 1);
     }
     return normalized;
+  }
+
+  /**
+   * Removes any query string starting at the first {@code '?'}.
+   *
+   * @param path the path to inspect, may be {@code null}
+   * @return the path without query string, or {@code "/"} when {@code null}
+   */
+  public static String stripQuery(final String path) {
+    if (path == null) {
+      return "/";
+    }
+    final int query = path.indexOf('?');
+    return query < 0 ? path : path.substring(0, query);
+  }
+
+  /**
+   * Converts a {@link Path} to a string using forward-slash separators.
+   *
+   * @param path the path to convert, may be {@code null}
+   * @return the slash-normalized path string, or {@code null} when {@code null}
+   */
+  public static String toUnixPath(final Path path) {
+    return path == null ? null : path.toString().replace('\\', '/');
   }
 }

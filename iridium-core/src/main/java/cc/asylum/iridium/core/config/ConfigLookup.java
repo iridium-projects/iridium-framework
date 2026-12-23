@@ -2,7 +2,7 @@ package cc.asylum.iridium.core.config;
 
 import cc.asylum.iridium.core.annotation.Internal;
 
-import java.util.ServiceLoader;
+import cc.asylum.iridium.core.util.ServiceUtils;
 
 /**
  * Minimal configuration lookup SPI for framework modules that do not depend on
@@ -49,8 +49,7 @@ public interface ConfigLookup {
    * @return the resolved string value
    */
   static String readString(final String key, final String fallback) {
-    return ServiceLoader.load(ConfigLookup.class)
-        .findFirst()
+    return ServiceUtils.findFirst(ConfigLookup.class)
         .map(lookup -> lookup.string(key, fallback))
         .orElse(fallback);
   }
@@ -64,8 +63,7 @@ public interface ConfigLookup {
    * @return the resolved integer value
    */
   static int readInt(final String key, final int fallback) {
-    return ServiceLoader.load(ConfigLookup.class)
-        .findFirst()
+    return ServiceUtils.findFirst(ConfigLookup.class)
         .map(lookup -> lookup.integer(key, fallback))
         .orElse(fallback);
   }
@@ -79,8 +77,7 @@ public interface ConfigLookup {
    * @return the resolved boolean value
    */
   static boolean readBool(final String key, final boolean fallback) {
-    return ServiceLoader.load(ConfigLookup.class)
-        .findFirst()
+    return ServiceUtils.findFirst(ConfigLookup.class)
         .map(lookup -> lookup.bool(key, fallback))
         .orElse(fallback);
   }

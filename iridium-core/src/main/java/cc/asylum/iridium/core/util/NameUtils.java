@@ -6,9 +6,9 @@ import cc.asylum.iridium.core.annotation.Internal;
  * Helpers for converting resource and class names.
  */
 @Internal
-public final class Names {
+public final class NameUtils {
 
-  private Names() {
+  private NameUtils() {
   }
 
   /**
@@ -24,9 +24,6 @@ public final class Names {
     if (relative == null) {
       return null;
     }
-    final String stripped = relative.endsWith(".class")
-        ? relative.substring(0, relative.length() - ".class".length())
-        : relative;
-    return stripped.replace('/', '.').replace('\\', '.');
+    return StringUtils.stripSuffix(relative, ".class").replace('/', '.').replace('\\', '.');
   }
 }

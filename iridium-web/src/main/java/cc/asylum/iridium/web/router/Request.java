@@ -1,7 +1,8 @@
 package cc.asylum.iridium.web.router;
 
-import cc.asylum.iridium.core.util.Lists;
-import cc.asylum.iridium.core.util.Paths;
+import cc.asylum.iridium.core.util.ListUtils;
+import cc.asylum.iridium.core.util.PathUtils;
+import cc.asylum.iridium.core.util.StringUtils;
 
 import java.io.InputStream;
 import java.util.*;
@@ -253,7 +254,7 @@ public final class Request {
     if (headerSource != null) {
       return name == null ? null : headerSource.first(name);
     }
-    return Lists.first(headers(name));
+    return ListUtils.first(headers(name));
   }
 
   /**
@@ -302,7 +303,7 @@ public final class Request {
       return null;
     }
 
-    return Lists.first(queryParameters.get(name));
+    return ListUtils.first(queryParameters.get(name));
   }
 
   /**
@@ -362,7 +363,7 @@ public final class Request {
    * @return the path segments
    */
   public static String[] split(final String path) {
-    return Paths.segments(path);
+    return PathUtils.segments(path);
   }
 
   /**
@@ -372,15 +373,6 @@ public final class Request {
    * @return the upper-cased method, or an empty string when {@code null}
    */
   public static String normalizeMethod(final String method) {
-    if (method == null) {
-      return "";
-    }
-    for (int i = 0; i < method.length(); i++) {
-      final char c = method.charAt(i);
-      if (c >= 'a' && c <= 'z') {
-        return method.toUpperCase(Locale.ROOT);
-      }
-    }
-    return method;
+    return StringUtils.toUpperAscii(method);
   }
 }

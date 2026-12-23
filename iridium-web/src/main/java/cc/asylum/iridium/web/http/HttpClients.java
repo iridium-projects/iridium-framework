@@ -2,7 +2,7 @@ package cc.asylum.iridium.web.http;
 
 import cc.asylum.iridium.core.annotation.Internal;
 import cc.asylum.iridium.core.result.Result;
-import cc.asylum.iridium.core.util.Strings;
+import cc.asylum.iridium.core.util.StringUtils;
 import cc.asylum.iridium.serialization.Serializers;
 import cc.asylum.iridium.web.webserver.WebServer;
 
@@ -75,7 +75,7 @@ public final class HttpClients {
    * @return the decoded text
    */
   public static String text(final byte[] body) {
-    return Strings.utf8(body);
+    return StringUtils.utf8(body);
   }
 
   /**
@@ -101,7 +101,7 @@ public final class HttpClients {
    * @return the resolved content type, or {@code null} when there is no body
    */
   public static String contentTypeOf(final String declared, final Object body) {
-    if (!Strings.blank(declared)) {
+    if (!StringUtils.blank(declared)) {
       return declared;
     }
 

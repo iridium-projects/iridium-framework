@@ -1,7 +1,8 @@
 package cc.asylum.iridium.ws;
 
 import cc.asylum.iridium.core.result.Result;
-import cc.asylum.iridium.core.util.Paths;
+import cc.asylum.iridium.core.util.PathUtils;
+import cc.asylum.iridium.core.util.StringUtils;
 import cc.asylum.iridium.session.WebSocketSession;
 import cc.asylum.iridium.validation.ConstraintViolation;
 import cc.asylum.iridium.validation.Validation;
@@ -30,7 +31,7 @@ public final class WebSocketRouter implements WebSocketHandler {
    * @return the existing or newly created endpoint
    */
   public WebSocketEndpoint endpoint(final String path) {
-    final String normalized = Paths.normalize(path);
+    final String normalized = PathUtils.normalize(path);
     return endpoints.computeIfAbsent(normalized, WebSocketEndpoint::new);
   }
 
@@ -51,13 +52,13 @@ public final class WebSocketRouter implements WebSocketHandler {
    */
   @Override
   public void onOpen(final WebSocketSession session) {
-    final WebSocketEndpoint endpoint = endpoints.get(Paths.normalize(session.path()));
+    final WebSocketEndpoint endpoint = endpoints.get(PathUtils.normalize(session.path()));
     if (endpoint == null) {
       close(session, WebSocketSession.POLICY_VIOLATION, "No WebSocket endpoint for " + session.path());
       return;
     }
 
-    if (session.protocol() != null && !session.protocol().isBlank()) {
+    if (!StringUtils.blank(session.protocol())) {
       try {
         session.codec(WebSocketCodecs.select(session.protocol()));
       } catch (final RuntimeException unknown) {
@@ -184,7 +185,7 @@ public final class WebSocketRouter implements WebSocketHandler {
    * @param message the message to broadcast
    */
   public void broadcast(final String endpoint, final Object message) {
-    final String target = endpoint == null || endpoint.isBlank() ? null : Paths.normalize(endpoint);
+    final String target = StringUtils.blank(endpoint) ? null : PathUtils.normalize(endpoint);
 
     for (final Map.Entry<WebSocketSession, WebSocketEndpoint> entry : active.entrySet()) {
       if (target != null && !target.equals(entry.getValue().path())) {

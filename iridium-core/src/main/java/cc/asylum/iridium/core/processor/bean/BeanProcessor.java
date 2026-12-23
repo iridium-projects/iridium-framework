@@ -14,6 +14,8 @@ import cc.asylum.iridium.codegen.model.Mirrors;
 import cc.asylum.iridium.codegen.write.Registrar;
 import cc.asylum.iridium.core.bean.BeanPool;
 import cc.asylum.iridium.core.bean.BeanRegistrar;
+import cc.asylum.iridium.core.util.ListUtils;
+import cc.asylum.iridium.core.util.ServiceUtils;
 
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
@@ -145,18 +147,11 @@ public final class BeanProcessor extends Processor {
   }
 
   private static List<BeanGenerationListener> listeners() {
-    return ServiceLoader.load(BeanGenerationListener.class, BeanGenerationListener.class.getClassLoader())
-        .stream()
-        .map(ServiceLoader.Provider::get)
-        .toList();
+    return ServiceUtils.loadAll(BeanGenerationListener.class, BeanGenerationListener.class.getClassLoader());
   }
 
   private static List<BeanContributor> contributors() {
-    final List<BeanContributor> loaded = ServiceLoader.load(BeanContributor.class, BeanContributor.class.getClassLoader())
-        .stream()
-        .map(ServiceLoader.Provider::get)
-        .toList();
-    return sort(loaded);
+    return sort(ServiceUtils.loadAll(BeanContributor.class, BeanContributor.class.getClassLoader()));
   }
 
   private static boolean beforeComponents(final BeanContributor contributor) {
@@ -203,25 +198,6 @@ public final class BeanProcessor extends Processor {
       }
     }
 
-    final List<BeanContributor> ordered = new ArrayList<>();
-    final Set<BeanContributor> placed = Collections.newSetFromMap(new IdentityHashMap<>());
-    while (placed.size() < contributors.size()) {
-      boolean progressed = false;
-      for (final BeanContributor contributor : contributors) {
-        if (placed.contains(contributor) || !placed.containsAll(deps.get(contributor))) {
-          continue;
-        }
-
-        ordered.add(contributor);
-        placed.add(contributor);
-        progressed = true;
-      }
-
-      if (!progressed) {
-        contributors.stream().filter(contributor -> !placed.contains(contributor)).forEach(ordered::add);
-        break;
-      }
-    }
-    return ordered;
+    return ListUtils.topologicalSort(contributors, deps);
   }
 }

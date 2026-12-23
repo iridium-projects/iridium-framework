@@ -1,6 +1,8 @@
 package cc.asylum.iridium.data.migration.source;
 
 import cc.asylum.iridium.core.result.Result;
+import cc.asylum.iridium.core.util.ClassLoaderUtils;
+import cc.asylum.iridium.core.util.StringUtils;
 import cc.asylum.iridium.data.migration.Migration;
 import cc.asylum.iridium.data.migration.MigrationException;
 import cc.asylum.iridium.data.migration.format.MigrationFormat;
@@ -79,11 +81,7 @@ public interface MigrationSource {
    * @return a classpath migration source
    */
   static MigrationSource classpath(final @NonNull String location) {
-    final ClassLoader contextLoader = Thread.currentThread().getContextClassLoader();
-    final ClassLoader loader = contextLoader != null
-        ? contextLoader
-        : MigrationSource.class.getClassLoader();
-    return classpath(location, loader);
+    return classpath(location, ClassLoaderUtils.current(MigrationSource.class));
   }
 
   /**
@@ -182,13 +180,7 @@ public interface MigrationSource {
   }
 
   private static String normalizeClasspathLocation(final String location) {
-    String trimmed = location.strip();
-    while (trimmed.startsWith("/")) {
-      trimmed = trimmed.substring(1);
-    }
-    while (trimmed.endsWith("/")) {
-      trimmed = trimmed.substring(0, trimmed.length() - 1);
-    }
+    final String trimmed = StringUtils.trim(location.strip(), '/');
     if (trimmed.isEmpty()) {
       throw new IllegalArgumentException("location must not be blank");
     }

@@ -2,7 +2,7 @@ package cc.asylum.iridium.web.router;
 
 import cc.asylum.iridium.core.annotation.Internal;
 import cc.asylum.iridium.core.bean.BeanPool;
-import cc.asylum.iridium.core.util.Paths;
+import cc.asylum.iridium.core.util.PathUtils;
 import cc.asylum.iridium.core.component.Component;
 import cc.asylum.iridium.web.webserver.WebRegistrar;
 import lombok.Getter;
@@ -52,7 +52,7 @@ public final class Router {
    * @param handler the handler invoked on a match
    */
   public void register(final String method, final String path, final Handler handler) {
-    final Route route = new Route(method, Paths.normalize(path), handler);
+    final Route route = new Route(method, PathUtils.normalize(path), handler);
 
     routes.add(route);
 
@@ -71,12 +71,7 @@ public final class Router {
   }
 
   private static String stripQuery(final String path) {
-    if (path == null) {
-      return "/";
-    }
-
-    final int query = path.indexOf('?');
-    return query < 0 ? path : path.substring(0, query);
+    return PathUtils.stripQuery(path);
   }
 
   /**
@@ -110,7 +105,7 @@ public final class Router {
    */
   public boolean readsBody(final String method, final String path) {
     final String normalizedMethod = Request.normalizeMethod(method);
-    final String normalizedPath = Paths.normalize(stripQuery(path));
+    final String normalizedPath = PathUtils.normalize(stripQuery(path));
     final Map<String, Route> exactRoutes = exactByMethod.get(normalizedMethod);
     if (exactRoutes != null) {
       final Route route = exactRoutes.get(normalizedPath);
@@ -139,7 +134,7 @@ public final class Router {
     }
 
     final String normalizedMethod = Request.normalizeMethod(method);
-    final String normalizedPath = Paths.normalize(stripQuery(path));
+    final String normalizedPath = PathUtils.normalize(stripQuery(path));
     final Map<String, Route> exactRoutes = exactByMethod.get(normalizedMethod);
     if (exactRoutes != null) {
       final Route route = exactRoutes.get(normalizedPath);
@@ -184,7 +179,7 @@ public final class Router {
   public Response<?> dispatch(final Request request) throws Exception {
     final String method = Request.normalizeMethod(request.method());
     final String rawPath = stripQuery(request.path());
-    final String path = Paths.normalize(rawPath);
+    final String path = PathUtils.normalize(rawPath);
     final Map<String, Route> exactRoutes = exactByMethod.get(method);
     final Route exactRoute = exactRoutes == null ? null : exactRoutes.get(path);
 

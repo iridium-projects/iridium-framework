@@ -1,9 +1,8 @@
 package cc.asylum.iridium.serialization;
 
+import cc.asylum.iridium.core.util.ServiceUtils;
 import cc.asylum.iridium.serialization.json.JsonMapper;
 import cc.asylum.iridium.serialization.xml.XMLMapper;
-
-import java.util.ServiceLoader;
 
 /**
  * Entry point for obtaining the available {@link ObjectMapper} implementations.
@@ -43,11 +42,10 @@ public final class Serializers {
   }
 
   private static <T> T load(final Class<T> type) {
-    return ServiceLoader.load(type)
-      .findFirst()
-      .orElseThrow(() -> new IllegalStateException(
-        "No " + type.getSimpleName()
-          + " implementation on classpath; add the matching iridium format component"
-      ));
+    return ServiceUtils.loadRequired(
+      type,
+      "No " + type.getSimpleName()
+        + " implementation on classpath; add the matching iridium format component"
+    );
   }
 }

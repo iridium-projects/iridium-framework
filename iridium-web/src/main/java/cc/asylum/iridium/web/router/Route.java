@@ -3,7 +3,7 @@ package cc.asylum.iridium.web.router;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-import cc.asylum.iridium.core.util.Paths;
+import cc.asylum.iridium.core.util.PathUtils;
 
 /**
  * A registered mapping between an HTTP method and path pattern and its
@@ -42,7 +42,7 @@ public final class Route {
 
     int count = 0;
     for (int i = 0; i < segments.length; i++) {
-      final String variable = Paths.variable(segments[i]);
+      final String variable = PathUtils.variable(segments[i]);
 
       if (variable == null) {
         continue;

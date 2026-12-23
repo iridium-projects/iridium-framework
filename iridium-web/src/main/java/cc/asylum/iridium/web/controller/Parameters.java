@@ -1,7 +1,7 @@
 package cc.asylum.iridium.web.controller;
 
 import cc.asylum.iridium.core.annotation.Internal;
-import cc.asylum.iridium.core.util.Strings;
+import cc.asylum.iridium.core.util.StringUtils;
 import cc.asylum.iridium.web.router.Request;
 
 import java.util.List;
@@ -160,7 +160,7 @@ public final class Parameters {
    * @return the decoded text, or {@code null} when {@code bytes} is null
    */
   public static String text(final byte[] bytes) {
-    return Strings.utf8(bytes);
+    return StringUtils.utf8(bytes);
   }
 
   /**

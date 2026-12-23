@@ -12,7 +12,7 @@ import cc.asylum.iridium.core.annotation.Internal;
 import cc.asylum.iridium.core.html.Html;
 import cc.asylum.iridium.validation.processor.check.*;
 import cc.asylum.iridium.core.result.Result;
-import cc.asylum.iridium.core.util.Strings;
+import cc.asylum.iridium.core.util.StringUtils;
 import cc.asylum.iridium.validation.ConstraintViolation;
 import cc.asylum.iridium.validation.Escaper;
 import cc.asylum.iridium.validation.Validator;
@@ -85,7 +85,7 @@ public final class ValidatorWriter {
       return Violations.VALUE.invoke(name);
     }
 
-    final String cap = Strings.capitalize(name);
+    final String cap = StringUtils.capitalize(name);
     if (hasGetter(owner, "get" + cap)) {
       return Violations.VALUE.invoke("get" + cap);
     }

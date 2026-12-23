@@ -1,6 +1,7 @@
 package cc.asylum.iridium.ws;
 
-import cc.asylum.iridium.core.util.Paths;
+import cc.asylum.iridium.core.util.PathUtils;
+import cc.asylum.iridium.core.util.StringUtils;
 import cc.asylum.iridium.ws.handler.*;
 
 import java.util.LinkedHashMap;
@@ -23,7 +24,7 @@ public final class WebSocketEndpoint {
   private WebSocketErrorHandler error;
 
   WebSocketEndpoint(final String path) {
-    this.path = Paths.normalize(path);
+    this.path = PathUtils.normalize(path);
   }
 
   /**
@@ -193,7 +194,7 @@ public final class WebSocketEndpoint {
   ) {
     messages.put(MessageNames.of(type), new WebSocketMessageRoute(
         type,
-        sendTo == null || sendTo.isBlank() ? null : sendTo,
+        StringUtils.firstNonBlank(sendTo),
         handler));
 
     return this;

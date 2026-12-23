@@ -5,6 +5,7 @@ import cc.asylum.iridium.codegen.Processor;
 import cc.asylum.iridium.codegen.ServiceProvider;
 import cc.asylum.iridium.codegen.model.Diagnostics;
 import cc.asylum.iridium.codegen.model.Elements;
+import cc.asylum.iridium.core.util.ServiceUtils;
 import cc.asylum.iridium.serialization.Serializable;
 import cc.asylum.iridium.serialization.codegen.SerializationContributor;
 import cc.asylum.iridium.serialization.codegen.SerializationTargetModel;
@@ -14,7 +15,6 @@ import javax.lang.model.element.TypeElement;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.ServiceLoader;
 import java.util.Set;
 
 /**
@@ -136,10 +136,7 @@ public final class SerializationProcessor extends Processor {
 
   private List<SerializationContributor> contributors() {
     if (contributors == null) {
-      contributors = ServiceLoader.load(SerializationContributor.class, SerializationContributor.class.getClassLoader())
-          .stream()
-          .map(ServiceLoader.Provider::get)
-          .toList();
+      contributors = ServiceUtils.loadAll(SerializationContributor.class, SerializationContributor.class.getClassLoader());
     }
 
     return contributors;

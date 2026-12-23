@@ -1,6 +1,7 @@
 package cc.asylum.iridium.core.processor.bean;
 
 import cc.asylum.iridium.codegen.model.Elements;
+import cc.asylum.iridium.core.util.ListUtils;
 
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
@@ -30,27 +31,7 @@ final class BeanOrder {
       deps.put(component, dependencies(component, components));
     }
 
-    final List<TypeElement> ordered = new ArrayList<>();
-    final Set<TypeElement> placed = Collections.newSetFromMap(new IdentityHashMap<>());
-    while (placed.size() < components.size()) {
-      boolean progressed = false;
-      for (final TypeElement component : components) {
-        if (placed.contains(component) || !placed.containsAll(deps.get(component))) {
-          continue;
-        }
-
-        ordered.add(component);
-        placed.add(component);
-        progressed = true;
-      }
-
-      if (!progressed) {
-        components.stream().filter(component -> !placed.contains(component)).forEach(ordered::add);
-        break;
-      }
-
-    }
-    return ordered;
+    return ListUtils.topologicalSort(components, deps);
   }
 
   private static Set<TypeElement> dependencies(final TypeElement component, final Set<TypeElement> components) {

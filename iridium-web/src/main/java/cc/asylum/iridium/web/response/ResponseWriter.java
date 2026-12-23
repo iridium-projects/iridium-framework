@@ -2,7 +2,7 @@ package cc.asylum.iridium.web.response;
 
 import cc.asylum.iridium.core.annotation.Internal;
 import cc.asylum.iridium.core.result.Result;
-import cc.asylum.iridium.core.util.Strings;
+import cc.asylum.iridium.core.util.StringUtils;
 import cc.asylum.iridium.serialization.Serializers;
 import cc.asylum.iridium.web.view.View;
 import cc.asylum.iridium.web.view.Views;
@@ -107,7 +107,7 @@ public final class ResponseWriter {
   private static byte[] bytes(final Object body) {
     return switch (body) {
       case final byte[] raw -> raw;
-      case final CharSequence value -> Strings.utf8(value.toString());
+      case final CharSequence value -> StringUtils.utf8(value.toString());
       default -> throw new IllegalArgumentException(
           "BYTES response body must be byte[] or CharSequence, got " + body.getClass().getName());
     };
@@ -115,7 +115,7 @@ public final class ResponseWriter {
 
   private static byte[] text(final Object body) {
     return switch (body) {
-      case final CharSequence value -> Strings.utf8(value.toString());
+      case final CharSequence value -> StringUtils.utf8(value.toString());
       case final byte[] raw -> raw;
       default -> throw new IllegalArgumentException(
           "TEXT response body must be CharSequence or byte[], got " + body.getClass().getName());
@@ -125,7 +125,7 @@ public final class ResponseWriter {
   private byte[] html(final Object body) {
     return switch (body) {
       case final View view -> (views != null ? views : Views.current()).loadBytes(view);
-      case final CharSequence value -> Strings.utf8(value.toString());
+      case final CharSequence value -> StringUtils.utf8(value.toString());
       case final byte[] raw -> raw;
       default -> throw new IllegalArgumentException(
           "HTML response body must be View, CharSequence or byte[], got " + body.getClass().getName());

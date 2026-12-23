@@ -1,7 +1,7 @@
 package cc.asylum.iridium.web.view;
 
 import cc.asylum.iridium.core.annotation.Internal;
-import cc.asylum.iridium.core.util.Strings;
+import cc.asylum.iridium.core.util.StringUtils;
 
 import java.util.Optional;
 
@@ -19,11 +19,11 @@ final class ViewPaths {
   }
 
   static String normalize(final String raw) {
-    if (Strings.blank(raw) || raw.contains("\\")) {
+    if (StringUtils.blank(raw) || raw.contains("\\")) {
       throw new IllegalArgumentException("Invalid view name: " + raw);
     }
 
-    final String stripped = Strings.trim(raw.trim(), '/');
+    final String stripped = StringUtils.trim(raw.trim(), '/');
     if (stripped.isEmpty()) {
       throw new IllegalArgumentException("Invalid view name: " + raw);
     }

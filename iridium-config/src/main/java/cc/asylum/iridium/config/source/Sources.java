@@ -4,7 +4,7 @@ import cc.asylum.iridium.config.ConfigError;
 
 import cc.asylum.iridium.core.result.Result;
 import cc.asylum.iridium.core.result.Unit;
-import cc.asylum.iridium.core.util.Strings;
+import cc.asylum.iridium.core.util.StringUtils;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -287,7 +287,7 @@ public final class Sources {
       final SourceLayer arguments,
       final SourceLayer system,
       final Map<String, String> environment) {
-    final String raw = Strings.firstNonBlank(
+    final String raw = StringUtils.firstNonBlank(
         arguments.get("iridium.profiles"),
         system.get("iridium.profiles"),
         environment.get("IRIDIUM_PROFILES"));
@@ -296,7 +296,7 @@ public final class Sources {
     }
 
     final List<String> names = new ArrayList<>();
-    for (final String name : Strings.split(raw, ',')) {
+    for (final String name : StringUtils.split(raw, ',')) {
       if (!PROFILE.matcher(name).matches()) {
         return Result.err(ConfigError.of("Invalid configuration profile '" + name + "'"));
       }

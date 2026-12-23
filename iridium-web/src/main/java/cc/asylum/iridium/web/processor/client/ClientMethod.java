@@ -10,6 +10,7 @@ import cc.asylum.iridium.codegen.model.Diagnostics;
 import cc.asylum.iridium.codegen.model.Mirrors;
 import cc.asylum.iridium.codegen.model.TypeMirrors;
 import cc.asylum.iridium.core.annotation.Internal;
+import cc.asylum.iridium.core.util.StringUtils;
 import cc.asylum.iridium.web.controller.parameter.BindingSource;
 import cc.asylum.iridium.web.controller.parameter.RequestBinding;
 import cc.asylum.iridium.web.http.RequestMethod;
@@ -176,9 +177,7 @@ public final class ClientMethod {
       return RequestMethod.GET.name();
     }
 
-    final String text = value.toString();
-    final int dot = text.lastIndexOf('.');
-    return dot < 0 ? text : text.substring(dot + 1);
+    return StringUtils.simpleName(value.toString());
   }
 
   private String contentType(final AnnotationMirror mapping) {

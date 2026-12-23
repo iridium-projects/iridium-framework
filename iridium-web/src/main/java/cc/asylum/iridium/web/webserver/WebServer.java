@@ -1,9 +1,9 @@
 package cc.asylum.iridium.web.webserver;
 
 import cc.asylum.iridium.core.bean.BeanPool;
+import cc.asylum.iridium.core.util.ServiceUtils;
 
 import java.util.Optional;
-import java.util.ServiceLoader;
 
 /**
  * Service-provider interface implemented by concrete HTTP servers.
@@ -72,7 +72,7 @@ public interface WebServer {
    * Holder for the lazily loaded server implementation.
    */
   final class Loaded {
-    private static final Optional<WebServer> SERVER = ServiceLoader.load(WebServer.class).findFirst();
+    private static final Optional<WebServer> SERVER = ServiceUtils.findFirst(WebServer.class);
 
     private Loaded() {
     }

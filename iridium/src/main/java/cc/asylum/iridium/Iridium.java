@@ -3,6 +3,7 @@ package cc.asylum.iridium;
 import cc.asylum.iridium.core.bean.BeanPool;
 import cc.asylum.iridium.core.config.ConfigInitializer;
 import cc.asylum.iridium.core.lifecycle.ApplicationLifecycle;
+import cc.asylum.iridium.core.util.ServiceUtils;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.ArrayList;
@@ -124,8 +125,7 @@ public final class Iridium implements AutoCloseable {
       beanTypes.add(lifecycle.getClass());
     }
 
-    ServiceLoader.load(ApplicationLifecycle.class).stream()
-      .map(ServiceLoader.Provider::get)
+    ServiceUtils.loadAll(ApplicationLifecycle.class).stream()
       .filter(lifecycle -> !beanTypes.contains(lifecycle.getClass()))
       .forEach(lifecycles::add);
 
