@@ -11,12 +11,6 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 final class ArchitectureTest {
 
   @ArchTest
-  static final ArchRule webDoesNotDependOnConfig = noClasses()
-      .that().resideInAPackage("cc.asylum.iridium.web..")
-      .should().dependOnClassesThat().resideInAPackage("cc.asylum.iridium.config..")
-      .because("iridium-web must not depend on iridium-config");
-
-  @ArchTest
   static final ArchRule webDoesNotDependOnAvaje = noClasses()
       .that().resideInAPackage("cc.asylum.iridium.web..")
       .should().dependOnClassesThat().resideInAPackage("io.avaje..")

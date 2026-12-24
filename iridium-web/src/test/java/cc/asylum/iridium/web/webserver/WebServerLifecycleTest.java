@@ -1,6 +1,6 @@
 package cc.asylum.iridium.web.webserver;
 
-import cc.asylum.iridium.core.config.ConfigLookup;
+import cc.asylum.iridium.web.config.WebServerConfig;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 
@@ -21,13 +21,11 @@ final class WebServerLifecycleTest {
   @Test
   void startsReloadsAndStopsDiscoveredServer() {
     final WebServer server = mock(WebServer.class);
-    final WebServerLifecycle lifecycle = new WebServerLifecycle();
+    final WebServerConfig config = new WebServerConfig("127.0.0.1", 9090, false);
+    final WebServerLifecycle lifecycle = new WebServerLifecycle(config);
 
-    try (MockedStatic<WebServer> servers = mockStatic(WebServer.class);
-         MockedStatic<ConfigLookup> config = mockStatic(ConfigLookup.class)) {
+    try (MockedStatic<WebServer> servers = mockStatic(WebServer.class)) {
       servers.when(WebServer::find).thenReturn(Optional.of(server));
-      config.when(() -> ConfigLookup.readString("iridium.server.host", "0.0.0.0")).thenReturn("127.0.0.1");
-      config.when(() -> ConfigLookup.readInt("iridium.server.port", 8080)).thenReturn(9090);
 
       lifecycle.start();
       assertTrue(lifecycle.keepAlive());
@@ -45,7 +43,7 @@ final class WebServerLifecycleTest {
 
   @Test
   void skipsWhenNoServerIsAvailable() {
-    final WebServerLifecycle lifecycle = new WebServerLifecycle();
+    final WebServerLifecycle lifecycle = new WebServerLifecycle(WebServerConfig.defaults());
 
     try (MockedStatic<WebServer> servers = mockStatic(WebServer.class)) {
       servers.when(WebServer::find).thenReturn(Optional.empty());
@@ -62,13 +60,10 @@ final class WebServerLifecycleTest {
     final IllegalStateException cause = new IllegalStateException("bind");
     final WebServer server = mock(WebServer.class);
     doThrow(cause).when(server).start(8080, "0.0.0.0");
-    final WebServerLifecycle lifecycle = new WebServerLifecycle();
+    final WebServerLifecycle lifecycle = new WebServerLifecycle(WebServerConfig.defaults());
 
-    try (MockedStatic<WebServer> servers = mockStatic(WebServer.class);
-         MockedStatic<ConfigLookup> config = mockStatic(ConfigLookup.class)) {
+    try (MockedStatic<WebServer> servers = mockStatic(WebServer.class)) {
       servers.when(WebServer::find).thenReturn(Optional.of(server));
-      config.when(() -> ConfigLookup.readString("iridium.server.host", "0.0.0.0")).thenReturn("0.0.0.0");
-      config.when(() -> ConfigLookup.readInt("iridium.server.port", 8080)).thenReturn(8080);
 
       final IllegalStateException failure = assertThrows(IllegalStateException.class, lifecycle::start);
       assertSame(cause, failure);
@@ -81,13 +76,10 @@ final class WebServerLifecycleTest {
     final IllegalStateException cause = new IllegalStateException("routes");
     final WebServer server = mock(WebServer.class);
     doThrow(cause).when(server).registerRoutes();
-    final WebServerLifecycle lifecycle = new WebServerLifecycle();
+    final WebServerLifecycle lifecycle = new WebServerLifecycle(WebServerConfig.defaults());
 
-    try (MockedStatic<WebServer> servers = mockStatic(WebServer.class);
-         MockedStatic<ConfigLookup> config = mockStatic(ConfigLookup.class)) {
+    try (MockedStatic<WebServer> servers = mockStatic(WebServer.class)) {
       servers.when(WebServer::find).thenReturn(Optional.of(server));
-      config.when(() -> ConfigLookup.readString("iridium.server.host", "0.0.0.0")).thenReturn("0.0.0.0");
-      config.when(() -> ConfigLookup.readInt("iridium.server.port", 8080)).thenReturn(8080);
 
       final IllegalStateException failure = assertThrows(IllegalStateException.class, lifecycle::start);
       assertSame(cause, failure);
