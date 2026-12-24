@@ -13,7 +13,7 @@ iridium-hot-reloading = "27.0.0"
 shadow = "9.4.0"
 foojay = "1.0.0"
 archunit = "1.5.1"
-classgraph = "4.8.201"
+classgraph = "6.0.4"
 jctools = "4.0.7"
 jmh = "1.37"
 
