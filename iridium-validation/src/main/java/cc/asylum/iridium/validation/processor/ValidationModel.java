@@ -76,7 +76,7 @@ public final class ValidationModel {
     }
 
     written = true;
-    final Registrar registrar = Registrar.of(REGISTRAR, ValidationRegistrar.class, ValidatorRegistry.class, "registry");
+    final Registrar registrar = Registrar.of(REGISTRAR, ValidationRegistrar.class, ValidatorRegistry.class, "registry", "iridium-validation");
     for (final TypeElement type : validated) {
       registrar.line(registrar.pool().invoke(
         "register",

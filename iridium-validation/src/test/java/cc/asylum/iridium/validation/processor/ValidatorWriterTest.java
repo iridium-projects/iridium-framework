@@ -45,7 +45,8 @@ final class ValidatorWriterTest {
   void writesClassWithGettersAndFieldAccess() throws IOException {
     final Types types = mock(Types.class);
     final Elements elements = mock(Elements.class);
-    final Filer filer = filer();
+    final StringWriter javaOut = new StringWriter();
+    final Filer filer = filer(javaOut);
     final ValidatorWriter writer = new ValidatorWriter(types, elements, mock(Messager.class));
     final TypeElement type = type("app.Widget", ElementKind.CLASS);
     final VariableElement titled = field("title", Mirrors.declared("java.lang.String"), NotNull.class);
@@ -62,11 +63,14 @@ final class ValidatorWriterTest {
     when(nested.getKind()).thenAnswer(invocation -> ElementKind.FIELD);
     when(type.getEnclosedElements()).thenAnswer(invocation -> List.of(nested, titled, getter, flagged, flag, raw, parameterized));
     assertTrue(writer.write(filer, "app.gen", type, "WidgetValidator"));
+    final String source = javaOut.toString();
+    assertTrue(source.contains("author = \"iridium-validation\""));
+    assertTrue(source.contains("date = \""));
   }
 
   @Test
   void writesRecordWithEscape() throws IOException {
-    final Filer filer = filer();
+    final Filer filer = filer(new StringWriter());
     final ValidatorWriter writer = new ValidatorWriter(mock(Types.class), mock(Elements.class), mock(Messager.class));
     final TypeElement type = type("app.Person", ElementKind.RECORD);
     final VariableElement name = field("name", Mirrors.declared("java.lang.String"), EscapeHtml.class);
@@ -79,10 +83,10 @@ final class ValidatorWriterTest {
     assertTrue(writer.write(filer, "app.gen", type, "PersonValidator"));
   }
 
-  private static Filer filer() throws IOException {
+  private static Filer filer(final StringWriter javaOut) throws IOException {
     final Filer filer = mock(Filer.class);
     final JavaFileObject file = mock(JavaFileObject.class);
-    when(file.openWriter()).thenAnswer(invocation -> new StringWriter());
+    when(file.openWriter()).thenAnswer(invocation -> javaOut);
     when(filer.createSourceFile(anyString(), any(Element[].class))).thenAnswer(invocation -> file);
     return filer;
   }

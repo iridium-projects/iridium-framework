@@ -28,25 +28,39 @@ final class SourceWriterTest {
   @Test
   void generatedClassAndNested() {
     final ClassBuilder type = new ClassBuilder("Widget");
-    SourceWriter.generatedClass(type, builder -> builder.method("run", method -> method.public_()));
-    final NestedTypes nested = SourceWriter.nested(type);
+    SourceWriter.generatedClass(type, "iridium-test", builder -> builder.method("run", method -> method.public_()));
+    final NestedTypes nested = SourceWriter.nested(type, "iridium-test");
     assertEquals("Inner", ((cc.asylum.forgery.model.ClassRef) nested.nest("Inner", ClassBuilder::public_)).canonicalName());
     final String source = type.build().toString();
     assertTrue(source.contains(Generated.class.getCanonicalName()) || source.contains("Generated"));
+    assertTrue(source.contains("iridium-test"));
+    assertTrue(source.contains("date"));
   }
 
   @Test
   void writeJava() throws Exception {
     final Filer filer = mock(Filer.class);
     final JavaFileObject file = mock(JavaFileObject.class);
-    final StringWriter writer = new StringWriter();
+    final StringWriter defaultWriter = new StringWriter();
+    final StringWriter customWriter = new StringWriter();
     when(filer.createSourceFile(eq("app.Widget"), any(Element[].class))).thenAnswer(invocation -> file);
-    when(file.openWriter()).thenAnswer(invocation -> writer);
+    when(file.openWriter()).thenAnswer(invocation -> defaultWriter);
     final Element origin = mock(Element.class);
     SourceWriter.writeJava(filer, "app", "Widget", builder -> {
     }, origin);
     verify(filer).createSourceFile(eq("app.Widget"), any(Element[].class));
-    assertTrue(writer.toString().contains("class Widget"));
+    final String defaultSource = defaultWriter.toString();
+    assertTrue(defaultSource.contains("class Widget"));
+    assertTrue(defaultSource.contains("author = \"Iridium\""));
+    assertTrue(defaultSource.contains("date = \""));
+
+    when(file.openWriter()).thenAnswer(invocation -> customWriter);
+    SourceWriter.writeJava(filer, "app", "Widget", "iridium-test", builder -> {
+    }, origin);
+    final String customSource = customWriter.toString();
+    assertTrue(customSource.contains("class Widget"));
+    assertTrue(customSource.contains("author = \"iridium-test\""));
+    assertTrue(customSource.contains("date = \""));
   }
 
   @Test

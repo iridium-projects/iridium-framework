@@ -25,6 +25,7 @@ public final class Registrar {
   private final Class<?> implemented;
   private final TypeRef parameterType;
   private final String parameter;
+  private final String author;
   private final List<Consumer<Block>> statements = new ArrayList<>();
   private final List<Consumer<NestedTypes>> nested = new ArrayList<>();
 
@@ -32,12 +33,14 @@ public final class Registrar {
     final String name,
     final Class<?> implemented,
     final Class<?> parameterType,
-    final String parameter
+    final String parameter,
+    final String author
   ) {
     this.name = name;
     this.implemented = implemented;
     this.parameterType = TypeRef.of(parameterType);
     this.parameter = parameter;
+    this.author = author;
   }
 
   /**
@@ -55,7 +58,28 @@ public final class Registrar {
     final Class<?> parameter,
     final String parameterName
   ) {
-    return new Registrar(name, implemented, parameter, parameterName);
+    return of(name, implemented, parameter, parameterName, null);
+  }
+
+  /**
+   * Creates a registrar for a generated implementation of a service interface
+   * attributed to the given generating module.
+   *
+   * @param name the generated type's simple name
+   * @param implemented the service interface implemented by the generated type
+   * @param parameter the type of the {@code register} parameter (the bean pool)
+   * @param parameterName the name of the {@code register} parameter
+   * @param author the generating module or tool name
+   * @return a new registrar
+   */
+  public static Registrar of(
+    final String name,
+    final Class<?> implemented,
+    final Class<?> parameter,
+    final String parameterName,
+    final String author
+  ) {
+    return new Registrar(name, implemented, parameter, parameterName, author);
   }
 
   /**
@@ -158,10 +182,10 @@ public final class Registrar {
    * @param origins the originating elements for incremental compilation
    */
   public void write(final Filer filer, final String pkg, final Element... origins) {
-    SourceWriter.writeJava(filer, pkg, name, type -> {
+    SourceWriter.writeJava(filer, pkg, name, author, type -> {
       type.implements_(implemented);
 
-      final NestedTypes nestedTypes = SourceWriter.nested(type);
+      final NestedTypes nestedTypes = SourceWriter.nested(type, author);
       for (final Consumer<NestedTypes> configure : nested) {
         configure.accept(nestedTypes);
       }

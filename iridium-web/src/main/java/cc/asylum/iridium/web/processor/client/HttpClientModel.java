@@ -87,6 +87,7 @@ public final class HttpClientModel {
       processing.filer(),
       Elements.packageOf(processing.elements(), client),
       client.getSimpleName() + "Client",
+      "iridium-web",
       type -> {
         type.implements_(Types.of(client));
         for (final GeneratedMethod method : methods) {

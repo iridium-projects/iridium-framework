@@ -1,5 +1,6 @@
 package cc.asylum.iridium.serialization;
 
+import cc.asylum.iridium.codegen.Generated;
 import cc.asylum.iridium.core.annotation.Internal;
 import cc.asylum.iridium.serialization.codegen.SerializationTargetModel;
 import cc.asylum.iridium.serialization.processor.SerializationProcessor;
@@ -17,6 +18,7 @@ import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -88,6 +90,10 @@ final class SerializationCodegenTest {
     try (URLClassLoader loader = new URLClassLoader(new URL[]{classes.toUri().toURL()}, getClass().getClassLoader())) {
       final Class<?> jsonOnly = loader.loadClass("app.JsonOnly");
       final Class<?> jsonWrapper = loader.loadClass("app.gen.serialization.json.JsonOnlyJsonSerializationTarget");
+      final Generated annotation = jsonWrapper.getAnnotation(Generated.class);
+      assertNotNull(annotation);
+      assertEquals("iridium-serialization", annotation.author());
+      assertNotNull(Instant.parse(annotation.date()));
       final Object value = jsonOnly.getConstructor(int.class).newInstance(7);
       @SuppressWarnings("unchecked")
       final SerializationTarget<Object> target = (SerializationTarget<Object>) jsonWrapper

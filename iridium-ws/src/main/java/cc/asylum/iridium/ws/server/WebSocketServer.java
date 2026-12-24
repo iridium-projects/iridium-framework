@@ -1,7 +1,10 @@
 package cc.asylum.iridium.ws.server;
 
+import cc.asylum.iridium.core.bean.BeanPool;
 import cc.asylum.iridium.ws.WebSocketRouter;
 import cc.asylum.iridium.ws.handler.WebSocketHandler;
+
+import java.util.Optional;
 
 /**
  * Pluggable WebSocket server transport.
@@ -36,13 +39,24 @@ public interface WebSocketServer {
   void stop();
 
   /**
-   * Loads the first {@link WebSocketServer} implementation available on the
-   * classpath via {@link java.util.ServiceLoader}.
+   * Finds the active {@link WebSocketServer} bean in {@link BeanPool} or the first
+   * implementation discovered via {@link java.util.ServiceLoader}.
+   *
+   * @return the discovered server, or empty when none is available
+   */
+  static Optional<WebSocketServer> find() {
+    final Optional<WebSocketServer> bean = BeanPool.instance().find(WebSocketServer.class);
+    return bean.isPresent() ? bean : WebSocketServerLoader.SERVER;
+  }
+
+  /**
+   * Loads the first {@link WebSocketServer} implementation available in
+   * {@link BeanPool} or on the classpath via {@link java.util.ServiceLoader}.
    *
    * @return the discovered server implementation
    * @throws IllegalStateException if no implementation is available
    */
   static WebSocketServer load() {
-    return WebSocketServerLoader.SERVER;
+    return find().orElseThrow(() -> new IllegalStateException("No WebSocketServer implementation on classpath"));
   }
 }

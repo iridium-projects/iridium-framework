@@ -35,7 +35,7 @@ import java.util.*;
 @ServiceProvider
 public final class BeanProcessor extends Processor {
 
-  private final Registrar registrar = Registrar.of("BeanRegistrarGenerated", BeanRegistrar.class, BeanPool.class, "pool");
+  private final Registrar registrar = Registrar.of("BeanRegistrarGenerated", BeanRegistrar.class, BeanPool.class, "pool", "iridium-core");
   private final Set<String> claimed = new LinkedHashSet<>();
   private final BeanMetadata metadata = new BeanMetadata();
   private final List<TypeElement> roots = new ArrayList<>();

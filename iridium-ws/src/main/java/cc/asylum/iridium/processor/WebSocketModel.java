@@ -74,7 +74,7 @@ public final class WebSocketModel {
     }
 
     final Registrar registrar = Registrar.of(
-        "WebSocketRegistrarGenerated", WebSocketRegistrar.class, WebSocketRouter.class, "router");
+        "WebSocketRegistrarGenerated", WebSocketRegistrar.class, WebSocketRouter.class, "router", "iridium-ws");
 
     for (final TypeElement controller : controllers) {
       final String path = Mirrors.string(controller, WSController.class, "value", "");

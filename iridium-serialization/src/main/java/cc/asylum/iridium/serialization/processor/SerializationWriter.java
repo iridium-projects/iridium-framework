@@ -86,7 +86,7 @@ public final class SerializationWriter {
     final String name = targetName(type, format);
     final TypeRef targetType = Types.of(pkg, name);
 
-    SourceWriter.writeJava(filer, pkg, name, generated -> {
+    SourceWriter.writeJava(filer, pkg, name, "iridium-serialization", generated -> {
       generated.implements_(Types.parameterized(SerializationTarget.class, valueType));
       generated.field(valueType, "value", field -> field.private_().final_());
 

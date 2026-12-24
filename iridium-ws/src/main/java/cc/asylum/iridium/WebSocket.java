@@ -1,6 +1,9 @@
 package cc.asylum.iridium;
 
+import cc.asylum.iridium.core.bean.BeanPool;
 import cc.asylum.iridium.session.WebSocketSession;
+
+import java.util.Optional;
 
 /**
  * The pluggable client side of iridium-ws. A transport implements this to open
@@ -29,13 +32,24 @@ public interface WebSocket {
   }
 
   /**
-   * Loads the first {@link WebSocket} implementation available on the
-   * classpath via {@link java.util.ServiceLoader}.
+   * Finds the active {@link WebSocket} client in {@link BeanPool} or the first
+   * implementation discovered via {@link java.util.ServiceLoader}.
+   *
+   * @return the discovered client, or empty when none is available
+   */
+  static Optional<WebSocket> find() {
+    final Optional<WebSocket> bean = BeanPool.instance().find(WebSocket.class);
+    return bean.isPresent() ? bean : WebSocketLoader.CLIENT;
+  }
+
+  /**
+   * Loads the first {@link WebSocket} implementation available in
+   * {@link BeanPool} or on the classpath via {@link java.util.ServiceLoader}.
    *
    * @return the discovered client implementation
    * @throws IllegalStateException if no implementation is available
    */
   static WebSocket load() {
-    return WebSocketLoader.CLIENT;
+    return find().orElseThrow(() -> new IllegalStateException("No WebSocket implementation on classpath"));
   }
 }

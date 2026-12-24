@@ -112,6 +112,8 @@ final class BeanProcessorTest {
     assertFalse(processor.process(Set.of(), round));
 
     final String source = generated.toString();
+    org.junit.jupiter.api.Assertions.assertTrue(source.contains("author = \"iridium-core\""));
+    org.junit.jupiter.api.Assertions.assertTrue(source.contains("date = \""));
     org.junit.jupiter.api.Assertions.assertTrue(source.contains("\"apiImpl\""));
     assertFalse(source.contains("\"abstractApi\""));
     assertFalse(source.contains("\"api\""));

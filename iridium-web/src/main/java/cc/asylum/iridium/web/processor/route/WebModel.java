@@ -56,7 +56,7 @@ public final class WebModel {
 
     final var roots = Elements.rootTypes(processing.round(), ElementKind.CLASS, ElementKind.RECORD, ElementKind.INTERFACE);
     final var routes = new RouteWriter(processing);
-    final Registrar registrar = Registrar.of("WebRegistrarGenerated", WebRegistrar.class, Router.class, "router");
+    final Registrar registrar = Registrar.of("WebRegistrarGenerated", WebRegistrar.class, Router.class, "router", "iridium-web");
 
     use(middlewares, routes, processing, registrar);
     register(controllers, routes, registrar);

@@ -15,6 +15,7 @@ import javax.lang.model.element.Element;
 import javax.tools.StandardLocation;
 import java.io.IOException;
 import java.io.Writer;
+import java.time.Instant;
 import java.util.function.Consumer;
 
 /**
@@ -24,7 +25,7 @@ import java.util.function.Consumer;
  */
 public final class SourceWriter {
 
-  private static final String AUTHOR = "Iridium";
+  private static final String DEFAULT_AUTHOR = "Iridium";
   private static final JavaSourceBackend BACKEND = new JodistBackend();
 
   private SourceWriter() {
@@ -38,8 +39,20 @@ public final class SourceWriter {
    * @param configure additional configuration applied after the baseline
    */
   public static void generatedClass(final ClassBuilder type, final Consumer<ClassBuilder> configure) {
+    generatedClass(type, DEFAULT_AUTHOR, configure);
+  }
+
+  /**
+   * Configures a class builder for a generated type, marking it public, final
+   * and {@link Generated} with the given author and current timestamp.
+   *
+   * @param type the class builder to configure
+   * @param author the generating module or tool name
+   * @param configure additional configuration applied after the baseline
+   */
+  public static void generatedClass(final ClassBuilder type, final String author, final Consumer<ClassBuilder> configure) {
     type.public_().final_();
-    type.annotation(generated());
+    type.annotation(generated(author));
     configure.accept(type);
   }
 
@@ -51,19 +64,33 @@ public final class SourceWriter {
    * @return a factory for nested types
    */
   public static NestedTypes nested(final ClassBuilder owner) {
+    return nested(owner, DEFAULT_AUTHOR);
+  }
+
+  /**
+   * Creates a nested-type factory that marks generated nested classes
+   * {@link Generated} with the given author and current timestamp.
+   *
+   * @param owner the enclosing class builder
+   * @param author the generating module or tool name
+   * @return a factory for nested types
+   */
+  public static NestedTypes nested(final ClassBuilder owner, final String author) {
     return (name, configure) -> {
       owner.nestedClass(name, nested -> {
         nested.private_().static_().final_();
-        nested.annotation(generated());
+        nested.annotation(generated(author));
         configure.accept(nested);
       });
       return TypeRef.of(name);
     };
   }
 
-  private static AnnotationUse generated() {
+  private static AnnotationUse generated(final String author) {
+    final String resolvedAuthor = author == null || author.isBlank() ? DEFAULT_AUTHOR : author;
     return new AnnotationUseBuilder(TypeRef.of(Generated.class))
-      .member("author", AUTHOR)
+      .member("author", resolvedAuthor)
+      .member("date", Instant.now().toString())
       .build();
   }
 
@@ -84,7 +111,30 @@ public final class SourceWriter {
     final Consumer<ClassBuilder> configure,
     final Element... originatingElements
   ) {
-    final SourceFile file = Forgery.file(pkg, source -> source.class_(name, type -> generatedClass(type, configure)));
+    writeJava(filer, pkg, name, DEFAULT_AUTHOR, configure, originatingElements);
+  }
+
+  /**
+   * Writes a generated Java source file attributed to the given author with the
+   * current timestamp.
+   *
+   * @param filer the file creator
+   * @param pkg the package of the generated type
+   * @param name the simple name of the generated type
+   * @param author the generating module or tool name
+   * @param configure callback that populates the class
+   * @param originatingElements the originating elements for incremental
+   *     compilation
+   */
+  public static void writeJava(
+    final Filer filer,
+    final String pkg,
+    final String name,
+    final String author,
+    final Consumer<ClassBuilder> configure,
+    final Element... originatingElements
+  ) {
+    final SourceFile file = Forgery.file(pkg, source -> source.class_(name, type -> generatedClass(type, author, configure)));
     final String fqcn = pkg == null || pkg.isEmpty() ? name : pkg + "." + name;
     try {
       final var javaFile = filer.createSourceFile(fqcn, originatingElements);

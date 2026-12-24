@@ -14,5 +14,7 @@ dependencies {
         api(project(":iridium-validation"))
         api(project(":iridium-serialization"))
         api(project(":iridium-event"))
+        api(project(":iridium-ws"))
+        api(project(":iridium-messaging"))
     }
 }

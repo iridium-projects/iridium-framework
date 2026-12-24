@@ -1,5 +1,6 @@
 package cc.asylum.iridium.ws;
 
+import cc.asylum.iridium.codegen.Generated;
 import cc.asylum.iridium.processor.WebSocketProcessor;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -14,8 +15,10 @@ import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -82,6 +85,10 @@ final class WebSocketCodegenTest {
     try (URLClassLoader loader = new URLClassLoader(
         new URL[] { classes.toUri().toURL() }, getClass().getClassLoader())) {
       final Class<?> generated = loader.loadClass("app.gen.ws.WebSocketRegistrarGenerated");
+      final Generated annotation = generated.getAnnotation(Generated.class);
+      assertNotNull(annotation);
+      assertEquals("iridium-ws", annotation.author());
+      assertNotNull(Instant.parse(annotation.date()));
       assertTrue(WebSocketRegistrar.class.isAssignableFrom(generated));
       assertNotNull(generated.getDeclaredConstructor().newInstance());
     }

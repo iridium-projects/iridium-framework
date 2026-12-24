@@ -63,7 +63,7 @@ public final class ValidatorWriter {
       return false;
     }
 
-    SourceWriter.writeJava(filer, pkg, name, generated -> generate(generated, type, fields), type);
+    SourceWriter.writeJava(filer, pkg, name, "iridium-validation", generated -> generate(generated, type, fields), type);
     return true;
   }
 

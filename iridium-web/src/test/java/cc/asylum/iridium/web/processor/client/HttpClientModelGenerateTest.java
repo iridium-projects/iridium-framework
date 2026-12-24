@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.nullable;
@@ -45,7 +46,8 @@ final class HttpClientModelGenerateTest {
     final Messager messager = mock(Messager.class);
     final Filer filer = mock(Filer.class);
     final JavaFileObject file = mock(JavaFileObject.class);
-    when(file.openWriter()).thenAnswer(invocation -> new StringWriter());
+    final StringWriter javaOut = new StringWriter();
+    when(file.openWriter()).thenAnswer(invocation -> javaOut);
     when(filer.createSourceFile(anyString(), nullable(Element.class))).thenAnswer(invocation -> file);
     when(filer.createSourceFile(anyString(), any(Element[].class))).thenAnswer(invocation -> file);
     when(filer.createResource(any(), anyString(), anyString(), any(Element[].class))).thenAnswer(invocation -> {
@@ -63,6 +65,9 @@ final class HttpClientModelGenerateTest {
     when(round.getElementsAnnotatedWith(HttpClient.class)).thenAnswer(invocation -> Set.<Element>of(emptyUrl, skipped, blankPath, written));
     packageOf(elements, written);
     HttpClientModel.generate(new Processing(types, elements, messager, filer, round));
+    final String source = javaOut.toString();
+    assertTrue(source.contains("author = \"iridium-web\""));
+    assertTrue(source.contains("date = \""));
 
     when(round.getElementsAnnotatedWith(HttpClient.class)).thenAnswer(invocation -> Set.<Element>of());
     HttpClientModel.generate(new Processing(types, elements, messager, filer, round));
