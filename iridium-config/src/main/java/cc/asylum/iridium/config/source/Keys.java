@@ -12,7 +12,7 @@ public final class Keys {
   private Keys() {
   }
 
-  static String join(
+  public static String join(
       final String prefix,
       final String name) {
     if (prefix == null || prefix.isEmpty()) {
@@ -24,7 +24,7 @@ public final class Keys {
     return prefix + "." + name;
   }
 
-  static String canonical(final String key) {
+  public static String canonical(final String key) {
     final StringBuilder out = new StringBuilder(key.length());
     for (int i = 0; i < key.length(); i++) {
       final char c = key.charAt(i);
@@ -40,7 +40,7 @@ public final class Keys {
     return out.toString();
   }
 
-  static List<String> envCandidates(final String key) {
+  public static List<String> envCandidates(final String key) {
     final String separated = separate(key).toUpperCase(Locale.ROOT);
     final String compact = compact(key).toUpperCase(Locale.ROOT);
     if (separated.equals(compact)) {
@@ -49,7 +49,7 @@ public final class Keys {
     return List.of(separated, compact);
   }
 
-  static String separate(final String key) {
+  public static String separate(final String key) {
     final StringBuilder out = new StringBuilder();
     for (int i = 0; i < key.length(); i++) {
       final char c = key.charAt(i);

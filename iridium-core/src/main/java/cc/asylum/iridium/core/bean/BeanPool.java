@@ -47,11 +47,11 @@ public final class BeanPool {
    * <p>The factory is invoked at most once, either when the bean is first
    * requested or when {@link #ready()} runs during {@link #initialize()}.
    *
-   * @param name the bean name
-   * @param type the declared bean type used for type-based lookups before
-   *     instantiation
+   * @param name    the bean name
+   * @param type    the declared bean type used for type-based lookups before
+   *                instantiation
    * @param factory the supplier that creates the bean instance
-   * @param <T> the bean type
+   * @param <T>     the bean type
    */
   public <T> void register(final String name, final Class<T> type, final Supplier<? extends T> factory) {
     entries.put(name, new Factory<>(type, factory));
@@ -83,7 +83,7 @@ public final class BeanPool {
    * if needed.
    *
    * @param name the bean name
-   * @param <T> the expected bean type
+   * @param <T>  the expected bean type
    * @return the bean, or {@code null} when no bean has that name
    */
   @SuppressWarnings("unchecked")
@@ -100,16 +100,16 @@ public final class BeanPool {
    * registered.
    *
    * @param type the requested bean type
-   * @param <T> the requested bean type
+   * @param <T>  the requested bean type
    * @return the unique matching bean, or {@link Optional#empty()} when none
-   *     matches
+   * matches
    * @throws IllegalStateException if more than one bean matches
    */
   public <T> Optional<T> find(final Class<T> type) {
     final Object cached = byType.get(type);
     if (cached != null) {
       if (cached == AMBIGUOUS) {
-        throw ambiguous(type);
+        throw this.ambiguous(type);
       }
       return Optional.of(type.cast(cached));
     }
@@ -118,7 +118,7 @@ public final class BeanPool {
     Object matchEntry = null;
     int count = 0;
     for (final Map.Entry<String, Object> entry : entries.entrySet()) {
-      if (matches(type, entry.getValue())) {
+      if (this.matches(type, entry.getValue())) {
         count++;
         matchName = entry.getKey();
         matchEntry = entry.getValue();
@@ -130,7 +130,7 @@ public final class BeanPool {
     }
     if (count > 1) {
       byType.put(type, AMBIGUOUS);
-      throw ambiguous(type);
+      throw this.ambiguous(type);
     }
 
     final Object resolved = resolve(matchName, matchEntry);
@@ -142,7 +142,7 @@ public final class BeanPool {
    * Returns the single bean assignable to the given type.
    *
    * @param type the requested bean type
-   * @param <T> the requested bean type
+   * @param <T>  the requested bean type
    * @return the unique matching bean
    * @throws IllegalStateException if no bean or more than one bean matches
    */
@@ -154,7 +154,7 @@ public final class BeanPool {
    * Returns every bean assignable to the given type, in registration order.
    *
    * @param type the requested bean type
-   * @param <T> the requested bean type
+   * @param <T>  the requested bean type
    * @return an immutable list of matching beans, possibly empty
    */
   public <T> List<T> all(final Class<T> type) {
@@ -221,6 +221,116 @@ public final class BeanPool {
   }
 
   /**
+   * Creates a new isolated bean pool that does not share state with
+   * {@link #instance()}.
+   *
+   * @return a fresh, empty bean pool
+   */
+  public static BeanPool create() {
+    return new BeanPool();
+  }
+
+  /**
+   * Creates a fresh bean pool populated with all {@link BeanRegistrar}
+   * services discovered via {@code classLoader} without calling
+   * {@link #ready()} or instantiating any lazy bean factories.
+   *
+   * @param classLoader the class loader to discover registrars from
+   * @return an inspected pool containing registered definitions
+   */
+  public static BeanPool inspect(final ClassLoader classLoader) {
+    final BeanPool pool = create();
+    pool.loadRegistrars(classLoader);
+    return pool;
+  }
+
+  /**
+   * Invokes every {@link BeanRegistrar} discovered via {@code classLoader}
+   * against this pool without instantiating lazy factories.
+   *
+   * @param classLoader the class loader to discover registrars from
+   */
+  public void loadRegistrars(final ClassLoader classLoader) {
+    for (final BeanRegistrar registrar : ServiceLoader.load(BeanRegistrar.class, classLoader)) {
+      registrar.register(this);
+    }
+  }
+
+  /**
+   * Returns immutable definitions for every registered bean without
+   * instantiating lazy factories.
+   *
+   * @return immutable list of bean definitions in registration order
+   */
+  public List<BeanDefinition> definitions() {
+    final List<BeanDefinition> result = new ArrayList<>(entries.size());
+    for (final Map.Entry<String, Object> entry : entries.entrySet()) {
+      result.add(toDefinition(entry.getKey(), entry.getValue()));
+    }
+    return List.copyOf(result);
+  }
+
+  /**
+   * Returns the single bean definition assignable to {@code type} without
+   * instantiating lazy factories.
+   *
+   * @param type the requested bean type
+   * @return the unique matching definition, or empty when none matches
+   * @throws IllegalStateException if more than one bean matches
+   */
+  public Optional<BeanDefinition> findDefinition(final Class<?> type) {
+    BeanDefinition match = null;
+    for (final Map.Entry<String, Object> entry : entries.entrySet()) {
+      if (!this.matches(type, entry.getValue())) {
+        continue;
+      }
+
+      if (match != null) {
+        throw this.ambiguous(type);
+      }
+
+      match = this.toDefinition(entry.getKey(), entry.getValue());
+    }
+
+    return Optional.ofNullable(match);
+  }
+
+  /**
+   * Returns all bean definitions assignable to {@code type} in registration
+   * order without instantiating lazy factories.
+   *
+   * @param type the requested bean type
+   * @return immutable list of matching definitions
+   */
+  public List<BeanDefinition> allDefinitions(final Class<?> type) {
+    final List<BeanDefinition> result = new ArrayList<>();
+    for (final Map.Entry<String, Object> entry : entries.entrySet()) {
+      if (this.matches(type, entry.getValue())) {
+        result.add(toDefinition(entry.getKey(), entry.getValue()));
+      }
+    }
+
+    return List.copyOf(result);
+  }
+
+  /**
+   * Returns the number of currently registered {@link #onReady(Runnable)} hooks.
+   *
+   * @return the ready-hook count
+   */
+  public int readyHookCount() {
+    return readyHooks.size();
+  }
+
+  private BeanDefinition toDefinition(final String name, final Object entry) {
+    if (entry instanceof final Factory<?> factory) {
+      return new BeanDefinition(name, factory.type(), false);
+    }
+
+    return new BeanDefinition(name, entry.getClass(), true);
+  }
+
+  /**
    * Clears the pool, loads all {@link BeanRegistrar} services discovered via
    * {@link ServiceLoader}, instantiates all lazy factories and runs all ready
    * hooks. If initialization fails, the previous pool state is restored.
@@ -229,11 +339,7 @@ public final class BeanPool {
     final Snapshot previous = INSTANCE.snapshot();
     try {
       INSTANCE.clear();
-
-      for (final BeanRegistrar registrar : ServiceLoader.load(BeanRegistrar.class)) {
-        registrar.register(INSTANCE);
-      }
-
+      INSTANCE.loadRegistrars(Thread.currentThread().getContextClassLoader());
       INSTANCE.ready();
     } catch (final RuntimeException | Error failure) {
       INSTANCE.restore(previous);
@@ -283,13 +389,15 @@ public final class BeanPool {
         path.append(name).append(" -> ");
       }
     }
+
     return path.append(repeated).toString();
   }
 
-  private static boolean matches(final Class<?> type, final Object entry) {
+  private boolean matches(final Class<?> type, final Object entry) {
     if (entry instanceof final Factory<?> factory) {
       return type.isAssignableFrom(factory.type());
     }
+
     return type.isInstance(entry);
   }
 
@@ -300,6 +408,7 @@ public final class BeanPool {
         count++;
       }
     }
+
     return new IllegalStateException("Expected a single bean of type '"
       + type.getName() + "' but found " + count + " beans");
   }

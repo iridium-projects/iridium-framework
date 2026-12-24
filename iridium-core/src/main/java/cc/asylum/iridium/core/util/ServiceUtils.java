@@ -23,7 +23,11 @@ public final class ServiceUtils {
    * @return the first provider, or empty when none is registered
    */
   public static <T> Optional<T> findFirst(final Class<T> type) {
-    return ServiceLoader.load(type).findFirst();
+    final Optional<T> found = ServiceLoader.load(type).findFirst();
+    if (found.isPresent()) {
+      return found;
+    }
+    return ServiceLoader.load(type, type.getClassLoader()).findFirst();
   }
 
   /**

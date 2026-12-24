@@ -215,6 +215,18 @@ public final class Sources {
     return result;
   }
 
+  /**
+   * Returns all raw keys loaded from classpath configuration files
+   * ({@code application.properties}, {@code application.yaml}, {@code application.yml},
+   * and profile-specific variants), excluding environment variables, system
+   * properties, and command-line arguments.
+   *
+   * @return immutable set of file-loaded configuration keys
+   */
+  public Set<String> fileKeys() {
+    return Set.copyOf(files.keys());
+  }
+
   private String fromEnvironment(final String key) {
     for (final String candidate : Keys.envCandidates(key)) {
       if (environment.containsKey(candidate)) {

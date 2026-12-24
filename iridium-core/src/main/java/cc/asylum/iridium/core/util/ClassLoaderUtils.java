@@ -1,6 +1,13 @@
 package cc.asylum.iridium.core.util;
 
 import cc.asylum.iridium.core.annotation.Internal;
+import cc.asylum.iridium.core.result.Result;
+
+import java.io.IOException;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.Enumeration;
+import java.util.List;
 
 /**
  * Helpers for resolving the active {@link ClassLoader}.
@@ -38,5 +45,33 @@ public final class ClassLoaderUtils {
       return anchor.getClassLoader();
     }
     return ClassLoader.getSystemClassLoader();
+  }
+
+  /**
+   * Enumerates all classpath resources matching {@code path} via {@code loader}.
+   *
+   * @param loader the class loader to search
+   * @param path the resource path
+   * @return an immutable list of matching resource URLs, or an {@link IOException}
+   */
+  public static Result<List<URL>, IOException> resources(final ClassLoader loader, final String path) {
+    return Result.of(() -> {
+      final Enumeration<URL> found = loader.getResources(path);
+      final List<URL> urls = new ArrayList<>();
+      while (found.hasMoreElements()) {
+        urls.add(found.nextElement());
+      }
+      return List.copyOf(urls);
+    });
+  }
+
+  /**
+   * Checks whether a String is a class resource
+   *
+   * @param name String which will be checked
+   * @return whether the String is a class resource
+   */
+  public static boolean isClassResource(final String name) {
+    return name != null && name.endsWith(".class");
   }
 }
