@@ -1,0 +1,15 @@
+package io.iridium4j.validation.annotation;
+
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
+
+/**
+ * Requires the annotated boolean or {@link Boolean} field to be {@code true}.
+ */
+@Constraint
+@Retention(RetentionPolicy.RUNTIME)
+@Target(ElementType.FIELD)
+public @interface AssertTrue {
+}

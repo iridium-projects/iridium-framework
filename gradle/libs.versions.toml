@@ -27,11 +27,11 @@ log4j-core = { module = "org.apache.logging.log4j:log4j-core", version.ref = "lo
 log4j-slf4j2-impl = { module = "org.apache.logging.log4j:log4j-slf4j2-impl", version.ref = "log4j" }
 disruptor = { module = "com.lmax:disruptor", version.ref = "disruptor" }
 snakeyaml = { module = "org.yaml:snakeyaml", version.ref = "snakeyaml" }
-forgery-jodist = { module = "cc.asylum:forgery-jodist", version.ref = "forgery-jodist" }
-iridium-web-undertow = { module = "cc.asylum:iridium-web-undertow", version.ref = "iridium-web-undertow" }
-iridium-data-jimmer = { module = "cc.asylum:iridium-data-jimmer", version.ref = "iridium-data-jimmer" }
-iridium-openapi = { module = "cc.asylum:iridium-openapi", version.ref = "iridium-openapi" }
-iridium-hot-reloading = { module = "cc.asylum:iridium-hot-reloading", version.ref = "iridium-hot-reloading" }
+forgery-jodist = { module = "io.iridium4j:forgery-jodist", version.ref = "forgery-jodist" }
+iridium-web-undertow = { module = "io.iridium4j:iridium-web-undertow", version.ref = "iridium-web-undertow" }
+iridium-data-jimmer = { module = "io.iridium4j:iridium-data-jimmer", version.ref = "iridium-data-jimmer" }
+iridium-openapi = { module = "io.iridium4j:iridium-openapi", version.ref = "iridium-openapi" }
+iridium-hot-reloading = { module = "io.iridium4j:iridium-hot-reloading", version.ref = "iridium-hot-reloading" }
 shadow = { module = "com.gradleup.shadow:shadow-gradle-plugin", version.ref = "shadow" }
 archunit-junit5 = { module = "com.tngtech.archunit:archunit-junit5", version.ref = "archunit" }
 classgraph = { module = "io.github.classgraph:classgraph", version.ref = "classgraph" }

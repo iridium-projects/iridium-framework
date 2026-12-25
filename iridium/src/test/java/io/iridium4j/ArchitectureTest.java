@@ -1,0 +1,23 @@
+package io.iridium4j;
+
+import com.tngtech.archunit.core.importer.ImportOption;
+import com.tngtech.archunit.junit.AnalyzeClasses;
+import com.tngtech.archunit.junit.ArchTest;
+import com.tngtech.archunit.lang.ArchRule;
+
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+
+@AnalyzeClasses(packages = "io.iridium4j", importOptions = ImportOption.DoNotIncludeTests.class)
+final class ArchitectureTest {
+
+  @ArchTest
+  static final ArchRule productionCodeDoesNotDependOnTheTestStack = noClasses()
+      .should().dependOnClassesThat().resideInAnyPackage("org.junit..", "org.mockito..")
+      .because("production code must not depend on the test stack");
+
+  @ArchTest
+  static final ArchRule bootstrapDoesNotDependOnWeb = noClasses()
+      .that().resideInAPackage("io.iridium4j")
+      .should().dependOnClassesThat().resideInAPackage("io.iridium4j.web..")
+      .because("application bootstrap must stay transport-agnostic");
+}

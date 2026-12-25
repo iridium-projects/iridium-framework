@@ -8,55 +8,55 @@
       <change beforePath="$PROJECT_DIR$/.settings/org.eclipse.buildship.core.prefs" beforeDir="false" afterPath="$PROJECT_DIR$/.settings/org.eclipse.buildship.core.prefs" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/LICENSE.txt" beforeDir="false" afterPath="$PROJECT_DIR$/LICENSE.txt" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/iridium-bom/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-bom/build.gradle.kts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-codegen/src/main/java/cc/asylum/iridium/codegen/Service.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-codegen/src/main/java/cc/asylum/iridium/codegen/ServiceProvider.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-codegen/src/main/java/cc/asylum/iridium/codegen/ServiceProcessor.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-codegen/src/main/java/cc/asylum/iridium/codegen/ServiceProcessor.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-codegen/src/main/java/cc/asylum/iridium/codegen/bean/BeanRegistration.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-codegen/src/main/java/cc/asylum/iridium/codegen/bean/BeanRegistration.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-codegen/src/main/java/cc/asylum/iridium/codegen/model/Elements.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-codegen/src/main/java/cc/asylum/iridium/codegen/model/Elements.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-codegen/src/test/java/cc/asylum/iridium/codegen/AnnotationsTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-codegen/src/test/java/cc/asylum/iridium/codegen/AnnotationsTest.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-codegen/src/test/java/cc/asylum/iridium/codegen/ServiceProcessorTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-codegen/src/test/java/cc/asylum/iridium/codegen/ServiceProviderProcessorTest.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-codegen/src/test/java/cc/asylum/iridium/codegen/model/ElementsTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-codegen/src/test/java/cc/asylum/iridium/codegen/model/ElementsTest.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-config/src/main/java/cc/asylum/iridium/config/processor/ConfigContributor.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-config/src/main/java/cc/asylum/iridium/config/processor/ConfigContributor.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-config/src/main/java/cc/asylum/iridium/config/processor/ValueBinder.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-config/src/main/java/cc/asylum/iridium/config/processor/ValueBinder.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/annotation/processor/InternalUsageProcessor.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/annotation/processor/InternalUsageProcessor.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/component/Component.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/component/Component.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/hook/OnShutdown.java" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/hook/ShutdownHook.java" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/processor/bean/BeanProcessor.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/processor/bean/BeanProcessor.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/processor/bean/FactoryContributor.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/processor/bean/FactoryContributor.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/cc/asylum/iridium/core/processor/bean/ShutdownContributor.java" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-core/src/test/java/cc/asylum/iridium/core/hook/ShutdownHookTest.java" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-core/src/test/java/cc/asylum/iridium/core/processor/bean/ShutdownContributorTest.java" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-event/src/main/java/cc/asylum/iridium/event/EventBus.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-event/src/main/java/cc/asylum/iridium/event/EventBus.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-event/src/main/java/cc/asylum/iridium/event/EventDefinition.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-event/src/main/java/cc/asylum/iridium/event/EventDefinition.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-event/src/main/java/cc/asylum/iridium/event/EventHandler.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-event/src/main/java/cc/asylum/iridium/event/EventHandler.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-event/src/main/java/cc/asylum/iridium/event/Subscribe.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-event/src/main/java/cc/asylum/iridium/event/Subscribe.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-event/src/main/java/cc/asylum/iridium/event/processor/EventBusContributor.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-event/src/main/java/cc/asylum/iridium/event/processor/EventBusContributor.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-event/src/main/java/cc/asylum/iridium/event/processor/EventContributor.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-event/src/main/java/cc/asylum/iridium/event/processor/EventContributor.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-codegen/src/main/java/io/iridium4j/codegen/Service.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-codegen/src/main/java/io/iridium4j/codegen/ServiceProvider.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-codegen/src/main/java/io/iridium4j/codegen/ServiceProcessor.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-codegen/src/main/java/io/iridium4j/codegen/ServiceProcessor.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-codegen/src/main/java/io/iridium4j/codegen/bean/BeanRegistration.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-codegen/src/main/java/io/iridium4j/codegen/bean/BeanRegistration.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-codegen/src/main/java/io/iridium4j/codegen/model/Elements.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-codegen/src/main/java/io/iridium4j/codegen/model/Elements.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-codegen/src/test/java/io/iridium4j/codegen/AnnotationsTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-codegen/src/test/java/io/iridium4j/codegen/AnnotationsTest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-codegen/src/test/java/io/iridium4j/codegen/ServiceProcessorTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-codegen/src/test/java/io/iridium4j/codegen/ServiceProviderProcessorTest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-codegen/src/test/java/io/iridium4j/codegen/model/ElementsTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-codegen/src/test/java/io/iridium4j/codegen/model/ElementsTest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-config/src/main/java/io/iridium4j/config/processor/ConfigContributor.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-config/src/main/java/io/iridium4j/config/processor/ConfigContributor.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-config/src/main/java/io/iridium4j/config/processor/ValueBinder.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-config/src/main/java/io/iridium4j/config/processor/ValueBinder.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/io/iridium4j/core/annotation/processor/InternalUsageProcessor.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-core/src/main/java/io/iridium4j/core/annotation/processor/InternalUsageProcessor.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/io/iridium4j/core/component/Component.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-core/src/main/java/io/iridium4j/core/component/Component.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/io/iridium4j/core/hook/OnShutdown.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/io/iridium4j/core/hook/ShutdownHook.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/io/iridium4j/core/processor/bean/BeanProcessor.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-core/src/main/java/io/iridium4j/core/processor/bean/BeanProcessor.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/io/iridium4j/core/processor/bean/FactoryContributor.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-core/src/main/java/io/iridium4j/core/processor/bean/FactoryContributor.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/main/java/io/iridium4j/core/processor/bean/ShutdownContributor.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/test/java/io/iridium4j/core/hook/ShutdownHookTest.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-core/src/test/java/io/iridium4j/core/processor/bean/ShutdownContributorTest.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-event/src/main/java/io/iridium4j/event/EventBus.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-event/src/main/java/io/iridium4j/event/EventBus.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-event/src/main/java/io/iridium4j/event/EventDefinition.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-event/src/main/java/io/iridium4j/event/EventDefinition.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-event/src/main/java/io/iridium4j/event/EventHandler.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-event/src/main/java/io/iridium4j/event/EventHandler.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-event/src/main/java/io/iridium4j/event/Subscribe.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-event/src/main/java/io/iridium4j/event/Subscribe.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-event/src/main/java/io/iridium4j/event/processor/EventBusContributor.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-event/src/main/java/io/iridium4j/event/processor/EventBusContributor.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-event/src/main/java/io/iridium4j/event/processor/EventContributor.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-event/src/main/java/io/iridium4j/event/processor/EventContributor.java" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/iridium-hot-reloading/build.gradle.kts" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-hot-reloading/src/main/java/cc/asylum/iridium/reloading/Reloader.java" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-hot-reloading/src/main/java/cc/asylum/iridium/reloading/agent/HotReloadingAgent.java" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-hot-reloading/src/main/java/cc/asylum/iridium/reloading/watcher/ChangeBatch.java" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-hot-reloading/src/main/java/cc/asylum/iridium/reloading/watcher/ChangeCollector.java" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-hot-reloading/src/main/java/cc/asylum/iridium/reloading/watcher/ClassWatcher.java" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-hot-reloading/src/main/java/cc/asylum/iridium/reloading/watcher/WatchRegistry.java" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-hot-reloading/src/test/java/cc/asylum/iridium/reloading/ReloaderTest.java" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-hot-reloading/src/test/java/cc/asylum/iridium/reloading/agent/HotReloadingAgentTest.java" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-hot-reloading/src/test/java/cc/asylum/iridium/reloading/watcher/ChangeCollectorTest.java" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-serialization/src/main/java/cc/asylum/iridium/serialization/processor/SerializationProcessor.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-serialization/src/main/java/cc/asylum/iridium/serialization/processor/SerializationProcessor.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-serialization/src/test/java/cc/asylum/iridium/serialization/SerializationCodegenTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-serialization/src/test/java/cc/asylum/iridium/serialization/SerializationCodegenTest.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/processor/ValidationModel.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/processor/ValidationModel.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/processor/ValidationProcessor.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/cc/asylum/iridium/validation/processor/ValidationProcessor.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-hot-reloading/src/main/java/io/iridium4j/reloading/Reloader.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-hot-reloading/src/main/java/io/iridium4j/reloading/agent/HotReloadingAgent.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-hot-reloading/src/main/java/io/iridium4j/reloading/watcher/ChangeBatch.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-hot-reloading/src/main/java/io/iridium4j/reloading/watcher/ChangeCollector.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-hot-reloading/src/main/java/io/iridium4j/reloading/watcher/ClassWatcher.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-hot-reloading/src/main/java/io/iridium4j/reloading/watcher/WatchRegistry.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-hot-reloading/src/test/java/io/iridium4j/reloading/ReloaderTest.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-hot-reloading/src/test/java/io/iridium4j/reloading/agent/HotReloadingAgentTest.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-hot-reloading/src/test/java/io/iridium4j/reloading/watcher/ChangeCollectorTest.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-serialization/src/main/java/io/iridium4j/serialization/processor/SerializationProcessor.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-serialization/src/main/java/io/iridium4j/serialization/processor/SerializationProcessor.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-serialization/src/test/java/io/iridium4j/serialization/SerializationCodegenTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-serialization/src/test/java/io/iridium4j/serialization/SerializationCodegenTest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-validation/src/main/java/io/iridium4j/validation/processor/ValidationModel.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/io/iridium4j/validation/processor/ValidationModel.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-validation/src/main/java/io/iridium4j/validation/processor/ValidationProcessor.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-validation/src/main/java/io/iridium4j/validation/processor/ValidationProcessor.java" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/iridium-web/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-web/build.gradle.kts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-web/src/main/java/cc/asylum/iridium/web/Iridium.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-web/src/main/java/cc/asylum/iridium/web/Iridium.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-web/src/main/java/cc/asylum/iridium/web/processor/HttpClientProcessor.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-web/src/main/java/cc/asylum/iridium/web/processor/HttpClientProcessor.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-web/src/main/java/cc/asylum/iridium/web/processor/WebProcessor.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-web/src/main/java/cc/asylum/iridium/web/processor/WebProcessor.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-web/src/main/java/cc/asylum/iridium/web/processor/route/WebModel.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-web/src/main/java/cc/asylum/iridium/web/processor/route/WebModel.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-web/src/main/java/cc/asylum/iridium/web/webserver/WebServer.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-web/src/main/java/cc/asylum/iridium/web/webserver/WebServer.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-web/src/test/java/cc/asylum/iridium/web/IridiumTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-web/src/test/java/cc/asylum/iridium/web/IridiumTest.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-web/src/test/java/cc/asylum/iridium/web/webserver/WebServerTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-web/src/test/java/cc/asylum/iridium/web/webserver/WebServerTest.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-ws/src/main/java/cc/asylum/iridium/processor/WebSocketModel.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-ws/src/main/java/cc/asylum/iridium/processor/WebSocketModel.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-ws/src/main/java/cc/asylum/iridium/processor/WebSocketProcessor.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-ws/src/main/java/cc/asylum/iridium/processor/WebSocketProcessor.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/iridium-ws/src/test/java/cc/asylum/iridium/ws/WebSocketCodegenTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-ws/src/test/java/cc/asylum/iridium/ws/WebSocketCodegenTest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-web/src/main/java/io/iridium4j/web/Iridium.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-web/src/main/java/io/iridium4j/web/Iridium.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-web/src/main/java/io/iridium4j/web/processor/HttpClientProcessor.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-web/src/main/java/io/iridium4j/web/processor/HttpClientProcessor.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-web/src/main/java/io/iridium4j/web/processor/WebProcessor.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-web/src/main/java/io/iridium4j/web/processor/WebProcessor.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-web/src/main/java/io/iridium4j/web/processor/route/WebModel.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-web/src/main/java/io/iridium4j/web/processor/route/WebModel.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-web/src/main/java/io/iridium4j/web/webserver/WebServer.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-web/src/main/java/io/iridium4j/web/webserver/WebServer.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-web/src/test/java/io/iridium4j/web/IridiumTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-web/src/test/java/io/iridium4j/web/IridiumTest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-web/src/test/java/io/iridium4j/web/webserver/WebServerTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-web/src/test/java/io/iridium4j/web/webserver/WebServerTest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-ws/src/main/java/io/iridium4j/processor/WebSocketModel.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-ws/src/main/java/io/iridium4j/processor/WebSocketModel.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-ws/src/main/java/io/iridium4j/processor/WebSocketProcessor.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-ws/src/main/java/io/iridium4j/processor/WebSocketProcessor.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/iridium-ws/src/test/java/io/iridium4j/ws/WebSocketCodegenTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/iridium-ws/src/test/java/io/iridium4j/ws/WebSocketCodegenTest.java" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/iridium/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/iridium/build.gradle.kts" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/settings.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/settings.gradle.kts" afterDir="false" />
     </list>
@@ -221,7 +221,7 @@
   "keyToString": {
     "Gradle.iridium-framework [:iridium-bom:build].executor": "Run",
     "Gradle.iridium-framework [:iridium-web:test].executor": "Run",
-    "Gradle.iridium-framework [:iridium:cc.asylum.iridium.Main.main()].executor": "Run",
+    "Gradle.iridium-framework [:iridium:io.iridium4j.Main.main()].executor": "Run",
     "Gradle.iridium-framework [build].executor": "Run",
     "Gradle.iridium-framework [publishToMavenLocal].executor": "Run",
     "ModuleVcsDetector.initialDetectionPerformed": "true",
@@ -233,7 +233,7 @@
     "kotlin-language-version-configured": "true",
     "last_opened_file_path": "/home/ly/Projects/iridium/iridium-project-template",
     "nodejs_package_manager_path": "npm",
-    "onboarding.tips.debug.path": "/home/ly/Projects/iridium/iridium-framework/iridium-data/iridium-data-repository/src/main/java/cc/asylum/iridium/Main.java",
+    "onboarding.tips.debug.path": "/home/ly/Projects/iridium/iridium-framework/iridium-data/iridium-data-repository/src/main/java/io/iridium4j/Main.java",
     "project.structure.last.edited": "Modules",
     "project.structure.proportion": "0.15",
     "project.structure.side.proportion": "0.2"
@@ -241,11 +241,11 @@
 }]]></component>
   <component name="RunManager" selected="Gradle.iridium-framework [publishToMavenLocal]">
     <configuration name="Main" type="Application" factoryName="Application" temporary="true" nameIsGenerated="true">
-      <option name="MAIN_CLASS_NAME" value="cc.asylum.iridium.Main" />
+      <option name="MAIN_CLASS_NAME" value="io.iridium4j.Main" />
       <module name="iridium-framework.iridium.main" />
       <extension name="coverage">
         <pattern>
-          <option name="PATTERN" value="cc.asylum.iridium.*" />
+          <option name="PATTERN" value="io.iridium4j.*" />
           <option name="ENABLED" value="true" />
         </pattern>
       </extension>

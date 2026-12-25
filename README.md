@@ -16,11 +16,11 @@ Inspired by Spring Boot. Built to stay small.
 
 ```kotlin
 plugins {
-    id("cc.asylum.iridium")
+    id("io.iridium4j")
 }
 ```
 
-The plugin default entry point is `cc.asylum.iridium.Main`. No bootstrap class is required.
+The plugin default entry point is `io.iridium4j.Main`. No bootstrap class is required.
 
 ```yaml
 iridium:
