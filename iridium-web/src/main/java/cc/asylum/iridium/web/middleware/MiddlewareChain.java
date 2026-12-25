@@ -11,7 +11,7 @@ import java.util.List;
  * Wraps a terminal handler with an ordered list of middleware.
  */
 @Internal
-public final class MiddlewareChain {
+public final class  MiddlewareChain {
 
   private final List<Middleware> middlewares;
   private final Handler terminal;
@@ -42,6 +42,7 @@ public final class MiddlewareChain {
     if (index == middlewares.size()) {
       return () -> terminal.handle(request);
     }
+
     final Middleware middleware = middlewares.get(index);
     return () -> middleware.handle(request, next(index + 1, request));
   }
