@@ -1,6 +1,7 @@
 package io.iridium4j.web.processor;
 
 import io.iridium4j.core.component.Component;
+import io.iridium4j.core.component.Middleware;
 import io.iridium4j.web.controller.RestController;
 import org.junit.jupiter.api.Test;
 
@@ -31,6 +32,7 @@ final class WebProcessorTest {
     assertEquals(SourceVersion.latestSupported(), processor.getSupportedSourceVersion());
     assertTrue(processor.getSupportedAnnotationTypes().contains(RestController.class.getCanonicalName()));
     assertTrue(processor.getSupportedAnnotationTypes().contains(Component.class.getCanonicalName()));
+    assertTrue(processor.getSupportedAnnotationTypes().contains(Middleware.class.getCanonicalName()));
 
     final RoundEnvironment idle = mock(RoundEnvironment.class);
     when(idle.processingOver()).thenAnswer(invocation -> false);

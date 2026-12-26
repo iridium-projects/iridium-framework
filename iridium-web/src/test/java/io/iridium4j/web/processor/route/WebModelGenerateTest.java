@@ -1,9 +1,9 @@
 package io.iridium4j.web.processor.route;
 
 import io.iridium4j.codegen.Processing;
-import io.iridium4j.core.component.Component;
+import io.iridium4j.core.component.Middleware;
 import io.iridium4j.web.controller.RestController;
-import io.iridium4j.web.middleware.Middleware;
+import io.iridium4j.web.middleware.MiddlewareHandler;
 import io.iridium4j.web.processor.MirrorSupport;
 import org.junit.jupiter.api.Test;
 
@@ -16,7 +16,6 @@ import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Name;
 import javax.lang.model.element.PackageElement;
 import javax.lang.model.element.TypeElement;
-import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.Elements;
 import javax.lang.model.util.Types;
@@ -26,6 +25,7 @@ import java.io.StringWriter;
 import java.util.List;
 import java.util.Set;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -59,15 +59,16 @@ final class WebModelGenerateTest {
     when(controller.asType()).thenAnswer(invocation -> typeMirror("io.iridium4j.Users"));
 
     final TypeElement middleware = type("Auth", ElementKind.CLASS);
-    when(middleware.getAnnotation(Component.class)).thenAnswer(invocation -> component());
+    when(middleware.getAnnotation(Middleware.class)).thenAnswer(invocation -> middleware(-10, true));
     when(middleware.getAnnotation(RestController.class)).thenAnswer(invocation -> null);
-    final TypeMirror middlewareType = typeMirror(Middleware.class.getCanonicalName());
+    when(middleware.getAnnotationMirrors()).thenAnswer(invocation -> List.of());
+    final TypeMirror middlewareType = typeMirror(MiddlewareHandler.class.getCanonicalName());
     when(middleware.asType()).thenAnswer(invocation -> middlewareType);
     assignable(types, elements, middlewareType);
     when(middleware.getEnclosedElements()).thenAnswer(invocation -> List.<Element>of(constructor()));
 
     final TypeElement broken = type("Broken", ElementKind.CLASS);
-    when(broken.getAnnotation(Component.class)).thenAnswer(invocation -> component());
+    when(broken.getAnnotation(Middleware.class)).thenAnswer(invocation -> middleware(0, false));
     when(broken.getAnnotation(RestController.class)).thenAnswer(invocation -> null);
     final TypeMirror brokenType = typeMirror("io.iridium4j.Broken");
     when(broken.asType()).thenAnswer(invocation -> brokenType);
@@ -76,7 +77,7 @@ final class WebModelGenerateTest {
 
     final TypeElement record = type("Row", ElementKind.RECORD);
     when(record.getAnnotation(RestController.class)).thenAnswer(invocation -> null);
-    when(record.getAnnotation(Component.class)).thenAnswer(invocation -> null);
+    when(record.getAnnotation(Middleware.class)).thenAnswer(invocation -> null);
 
     final RoundEnvironment round = mock(RoundEnvironment.class);
     when(round.getRootElements()).thenAnswer(invocation -> Set.<Element>of(controller, middleware, broken, record));
@@ -85,6 +86,9 @@ final class WebModelGenerateTest {
     final String source = javaOut.toString();
     assertTrue(source.contains("author = \"iridium-web\""));
     assertTrue(source.contains("date = \""));
+    assertTrue(source.contains("router.use("));
+    assertTrue(source.contains(", true, -10)"));
+    assertFalse(source.contains("Broken"));
 
     when(round.getRootElements()).thenAnswer(invocation -> Set.<Element>of());
     WebModel.generate(new Processing(types, elements, messager, filer, round));
@@ -92,7 +96,7 @@ final class WebModelGenerateTest {
 
   private static void assignable(final Types types, final Elements elements, final TypeMirror type) {
     final TypeElement target = mock(TypeElement.class);
-    when(elements.getTypeElement(Middleware.class.getCanonicalName())).thenAnswer(invocation -> target);
+    when(elements.getTypeElement(MiddlewareHandler.class.getCanonicalName())).thenAnswer(invocation -> target);
     when(target.asType()).thenAnswer(invocation -> type);
     when(types.isAssignable(type, type)).thenAnswer(invocation -> true);
   }
@@ -151,11 +155,21 @@ final class WebModelGenerateTest {
     };
   }
 
-  private static Component component() {
-    return new Component() {
+  private static Middleware middleware(final int priority, final boolean blocking) {
+    return new Middleware() {
+      @Override
+      public int priority() {
+        return priority;
+      }
+
+      @Override
+      public boolean blocking() {
+        return blocking;
+      }
+
       @Override
       public Class<? extends java.lang.annotation.Annotation> annotationType() {
-        return Component.class;
+        return Middleware.class;
       }
     };
   }

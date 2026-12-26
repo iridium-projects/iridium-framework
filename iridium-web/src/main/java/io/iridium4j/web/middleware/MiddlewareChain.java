@@ -11,19 +11,19 @@ import java.util.List;
  * Wraps a terminal handler with an ordered list of middleware.
  */
 @Internal
-public final class  MiddlewareChain {
+public final class MiddlewareChain {
 
-  private final List<Middleware> middlewares;
+  private final List<MiddlewareHandler> middlewareHandlers;
   private final Handler terminal;
 
   /**
    * Creates a chain around the given terminal handler.
    *
-   * @param middlewares the middleware to apply, in execution order
+   * @param middlewareHandlers the middleware to apply, in execution order
    * @param terminal the final handler
    */
-  public MiddlewareChain(final List<Middleware> middlewares, final Handler terminal) {
-    this.middlewares = List.copyOf(middlewares);
+  public MiddlewareChain(final List<MiddlewareHandler> middlewareHandlers, final Handler terminal) {
+    this.middlewareHandlers = List.copyOf(middlewareHandlers);
     this.terminal = terminal;
   }
 
@@ -38,12 +38,12 @@ public final class  MiddlewareChain {
     return next(0, request).proceed();
   }
 
-  private Middleware.Next next(final int index, final Request request) {
-    if (index == middlewares.size()) {
+  private MiddlewareHandler.Next next(final int index, final Request request) {
+    if (index == middlewareHandlers.size()) {
       return () -> terminal.handle(request);
     }
 
-    final Middleware middleware = middlewares.get(index);
-    return () -> middleware.handle(request, next(index + 1, request));
+    final MiddlewareHandler middlewareHandler = middlewareHandlers.get(index);
+    return () -> middlewareHandler.handle(request, next(index + 1, request));
   }
 }

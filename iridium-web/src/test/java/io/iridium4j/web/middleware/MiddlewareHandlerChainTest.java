@@ -10,9 +10,10 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-final class MiddlewareChainTest {
+final class MiddlewareHandlerChainTest {
 
   @Test
   void emptyChainInvokesTerminal() throws Exception {
@@ -25,23 +26,15 @@ final class MiddlewareChainTest {
   @Test
   void middlewareOrderAndShortCircuit() throws Exception {
     final List<String> seen = new ArrayList<>();
-    final Middleware first = (request, next) -> {
+    final MiddlewareHandler first = (request, next) -> {
       seen.add("first");
       final Response<?> response = next.proceed();
       seen.add("first-after");
       return response;
     };
-    final Middleware second = new Middleware() {
-      @Override
-      public Response<?> handle(final Request request, final Next next) {
-        seen.add("second");
-        return Response.status(403).build();
-      }
-
-      @Override
-      public int priority() {
-        return 5;
-      }
+    final MiddlewareHandler second = (request, next) -> {
+      seen.add("second");
+      return Response.status(403).build();
     };
     final Handler terminal = request -> {
       seen.add("terminal");
@@ -52,12 +45,7 @@ final class MiddlewareChainTest {
       .invoke(new Request("GET", "/", Map.of(), Map.of(), Map.of(), null));
     assertEquals(403, blocked.status());
     assertEquals(List.of("first", "second", "first-after"), seen);
-    assertEquals(0, new Middleware() {
-      @Override
-      public Response<?> handle(final Request request, final Next next) {
-        return null;
-      }
-    }.priority());
+    assertFalse(((MiddlewareHandler) (request, next) -> null).blocking());
   }
 
   @Test

@@ -1,12 +1,11 @@
 package io.iridium4j.web.router;
 
-import io.iridium4j.web.middleware.Middleware;
+import io.iridium4j.web.middleware.MiddlewareHandler;
 import io.iridium4j.web.response.Response;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -172,38 +171,42 @@ final class RouterTest {
     assertTrue(router.requiresOffload("POST", "/things/9"));
     assertTrue(router.readsBody("POST", "/things/9"));
 
-    router.use((request, next) -> next.proceed());
+    router.use((request, next) -> next.proceed(), 0);
     assertFalse(router.requiresOffload("GET", "/fast"));
 
     final Router blocking = new Router();
     blocking.register("GET", "/fast", request -> Response.ok("fast"));
-    blocking.use((request, next) -> next.proceed(), true);
+    blocking.use((request, next) -> next.proceed(), true, 0);
     assertTrue(blocking.requiresOffload("GET", "/fast"));
+
+    final Router blockingByMethod = new Router();
+    blockingByMethod.register("GET", "/fast", request -> Response.ok("fast"));
+    blockingByMethod.use(new MiddlewareHandler() {
+      @Override
+      public Response<?> handle(final Request request, final Next next) throws Exception {
+        return next.proceed();
+      }
+
+      @Override
+      public boolean blocking() {
+        return true;
+      }
+    }, 0);
+    assertTrue(blockingByMethod.requiresOffload("GET", "/fast"));
   }
 
   @Test
   void middlewareRunsInPriorityOrderAndCanShortCircuit() throws Exception {
     final Router router = new Router();
     final List<String> order = new ArrayList<>();
-    router.use(new Middleware() {
-      @Override
-      public Response<?> handle(final Request request, final Next next) throws Exception {
-        order.add("late");
-        return next.proceed();
-      }
-    });
-    router.use(new Middleware() {
-      @Override
-      public Response<?> handle(final Request request, final Next next) throws Exception {
-        order.add("early");
-        return next.proceed();
-      }
-
-      @Override
-      public int priority() {
-        return -10;
-      }
-    });
+    router.use((request, next) -> {
+      order.add("late");
+      return next.proceed();
+    }, 0);
+    router.use((request, next) -> {
+      order.add("early");
+      return next.proceed();
+    }, -10);
     router.register("GET", "/chain", request -> {
       order.add("handler");
       return Response.ok("done");
@@ -212,7 +215,7 @@ final class RouterTest {
     assertEquals("done", router.dispatch(request("GET", "/chain", null)).body());
     assertEquals(List.of("early", "late", "handler"), order);
 
-    router.use((request, next) -> Response.status(401).build());
+    router.use((request, next) -> Response.status(401).build(), 0);
     final Response<?> blocked = router.dispatch(request("GET", "/chain", null));
     assertEquals(401, blocked.status());
   }

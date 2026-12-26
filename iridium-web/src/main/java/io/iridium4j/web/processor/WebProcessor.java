@@ -3,6 +3,7 @@ package io.iridium4j.web.processor;
 import io.iridium4j.codegen.Processing;
 import io.iridium4j.codegen.Processor;
 import io.iridium4j.codegen.ServiceProvider;
+import io.iridium4j.core.component.Middleware;
 import io.iridium4j.web.processor.route.WebModel;
 import io.iridium4j.core.component.Component;
 import io.iridium4j.web.controller.RestController;
@@ -17,12 +18,16 @@ import java.util.Set;
 public final class WebProcessor extends Processor {
 
   /**
-   * @return the supported annotation types, {@link RestController} and
-   *     {@link Component}
+   * @return the supported annotation types, {@link RestController},
+   *     {@link Component}, and {@link Middleware}
    */
   @Override
   public Set<String> getSupportedAnnotationTypes() {
-    return Set.of(RestController.class.getCanonicalName(), Component.class.getCanonicalName());
+    return Set.of(
+      RestController.class.getCanonicalName(),
+      Component.class.getCanonicalName(),
+      Middleware.class.getCanonicalName()
+    );
   }
 
   /**
