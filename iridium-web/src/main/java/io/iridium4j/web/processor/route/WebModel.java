@@ -8,8 +8,9 @@ import io.iridium4j.codegen.write.Registrar;
 import io.iridium4j.codegen.model.TypeMirrors;
 import io.iridium4j.codegen.code.Types;
 import io.iridium4j.core.component.Component;
+import io.iridium4j.core.component.Middleware;
 import io.iridium4j.web.controller.RestController;
-import io.iridium4j.web.middleware.Middleware;
+import io.iridium4j.web.middleware.MiddlewareHandler;
 import io.iridium4j.web.router.Router;
 import io.iridium4j.web.webserver.WebRegistrar;
 
@@ -44,8 +45,8 @@ public final class WebModel {
       }
 
       if (type.getKind() == ElementKind.CLASS
-          && type.getAnnotation(Component.class) != null
-          && TypeMirrors.isAssignable(processing.types(), processing.elements(), type.asType(), Middleware.class)) {
+        && type.getAnnotation(Middleware.class) != null
+        && TypeMirrors.isAssignable(processing.types(), processing.elements(), type.asType(), MiddlewareHandler.class)) {
         middlewares.add(type);
       }
     }
@@ -67,7 +68,8 @@ public final class WebModel {
     final Set<TypeElement> middlewares,
     final RouteWriter routes,
     final Processing processing,
-    final Registrar registrar) {
+    final Registrar registrar
+  ) {
     for (final TypeElement middleware : middlewares) {
       final ExecutableElement constructor = Elements.constructor(middleware);
       if (constructor == null) {
@@ -75,10 +77,19 @@ public final class WebModel {
         continue;
       }
 
+      final var annotation = middleware.getAnnotation(Middleware.class);
+
+      if (annotation == null) {
+        Diagnostics.error(processing.messager(), middleware, "middleware annotation is missing");
+        continue;
+      }
+
       registrar.line(registrar.pool().invoke(
           "use",
           Exprs.new_(Types.of(middleware.asType()), routes.args(constructor, processing)),
-          Exprs.lit(RouteWriter.isBlocking(middleware))));
+          Exprs.lit(RouteWriter.isBlocking(middleware)),
+          Exprs.lit(annotation.priority()))
+      );
     }
   }
 

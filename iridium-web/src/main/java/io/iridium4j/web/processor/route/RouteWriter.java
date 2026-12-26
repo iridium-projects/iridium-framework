@@ -284,6 +284,7 @@ public final class RouteWriter {
     if (element.getAnnotation(Blocking.class) != null) {
       return true;
     }
+
     return Mirrors.withMeta(element, Blocking.class) != null;
   }
 

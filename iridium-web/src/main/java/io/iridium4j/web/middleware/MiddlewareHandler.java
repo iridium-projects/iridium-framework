@@ -7,7 +7,7 @@ import io.iridium4j.web.response.Response;
  * Intercepts requests before they reach the route handler.
  */
 @FunctionalInterface
-public interface Middleware {
+public interface MiddlewareHandler {
 
   /**
    * Handles the request, optionally delegating to {@code next}.
@@ -18,15 +18,6 @@ public interface Middleware {
    * @throws Exception if handling fails
    */
   Response<?> handle(final Request request, final Next next) throws Exception;
-
-  /**
-   * Ordering priority; lower values run first.
-   *
-   * @return the priority, {@code 0} by default
-   */
-  default int priority() {
-    return 0;
-  }
 
   /**
    * Indicates whether this middleware may block and every request must be
