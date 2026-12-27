@@ -2,10 +2,10 @@ package io.iridium4j.ws.handler;
 
 import io.iridium4j.session.WebSocketSession;
 
-@FunctionalInterface
 /**
  * Handles an error reported on a WebSocket connection.
  */
+@FunctionalInterface
 public interface WebSocketErrorHandler {
 
   /**

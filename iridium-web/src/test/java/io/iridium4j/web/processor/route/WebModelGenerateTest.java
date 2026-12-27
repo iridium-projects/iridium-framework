@@ -2,6 +2,7 @@ package io.iridium4j.web.processor.route;
 
 import io.iridium4j.codegen.Processing;
 import io.iridium4j.core.component.Middleware;
+import io.iridium4j.web.controller.Blocking;
 import io.iridium4j.web.controller.RestController;
 import io.iridium4j.web.middleware.MiddlewareHandler;
 import io.iridium4j.web.processor.MirrorSupport;
@@ -60,6 +61,7 @@ final class WebModelGenerateTest {
 
     final TypeElement middleware = type("Auth", ElementKind.CLASS);
     when(middleware.getAnnotation(Middleware.class)).thenAnswer(invocation -> middleware(-10));
+    when(middleware.getAnnotation(Blocking.class)).thenAnswer(invocation -> blocking());
     when(middleware.getAnnotation(RestController.class)).thenAnswer(invocation -> null);
     when(middleware.getAnnotationMirrors()).thenAnswer(invocation -> List.of());
     final TypeMirror middlewareType = typeMirror(MiddlewareHandler.class.getCanonicalName());
@@ -86,12 +88,68 @@ final class WebModelGenerateTest {
     final String source = javaOut.toString();
     assertTrue(source.contains("author = \"iridium-web\""));
     assertTrue(source.contains("date = \""));
+    assertTrue(source.contains("register(Router router, BeanPool pool)"));
     assertTrue(source.contains("router.use("));
     assertTrue(source.contains(", true, -10)"));
     assertFalse(source.contains("Broken"));
 
     when(round.getRootElements()).thenAnswer(invocation -> Set.<Element>of());
     WebModel.generate(new Processing(types, elements, messager, filer, round));
+  }
+
+  @Test
+  void selectsInjectConstructorForMultiConstructorMiddleware() throws Exception {
+    final Types types = mock(Types.class);
+    final Elements elements = mock(Elements.class);
+    final Messager messager = mock(Messager.class);
+    final Filer filer = mock(Filer.class);
+    final JavaFileObject file = mock(JavaFileObject.class);
+    final StringWriter javaOut = new StringWriter();
+    when(file.openWriter()).thenAnswer(invocation -> javaOut);
+    when(filer.createSourceFile(anyString(), nullable(Element.class))).thenAnswer(invocation -> file);
+    when(filer.createSourceFile(anyString(), any(Element[].class))).thenAnswer(invocation -> file);
+    when(filer.createResource(any(), anyString(), anyString(), any(Element[].class))).thenAnswer(invocation -> {
+      final FileObject resource = mock(FileObject.class);
+      when(resource.openWriter()).thenAnswer(call -> new StringWriter());
+      return resource;
+    });
+
+    final TypeElement middleware = type("MultiAuth", ElementKind.CLASS);
+    when(middleware.getAnnotation(Middleware.class)).thenAnswer(invocation -> middleware(5));
+    when(middleware.getAnnotation(RestController.class)).thenAnswer(invocation -> null);
+    when(middleware.getAnnotationMirrors()).thenAnswer(invocation -> List.of());
+    final TypeMirror middlewareType = typeMirror(MiddlewareHandler.class.getCanonicalName());
+    when(middleware.asType()).thenAnswer(invocation -> middlewareType);
+    assignable(types, elements, middlewareType);
+
+    final ExecutableElement noArg = constructor();
+    final javax.lang.model.element.VariableElement depParam = mock(javax.lang.model.element.VariableElement.class);
+    when(depParam.asType()).thenAnswer(invocation -> typeMirror("io.iridium4j.TokenVerifier"));
+    when(depParam.getAnnotationMirrors()).thenAnswer(invocation -> List.of());
+
+    final ExecutableElement injected = mock(ExecutableElement.class);
+    when(injected.getKind()).thenAnswer(invocation -> ElementKind.CONSTRUCTOR);
+    when(injected.getParameters()).thenAnswer(invocation -> List.of(depParam));
+    when(injected.getAnnotationMirrors()).thenAnswer(invocation -> List.of());
+    when(injected.getAnnotation(io.iridium4j.core.component.Inject.class)).thenAnswer(
+      invocation -> new io.iridium4j.core.component.Inject() {
+        @Override
+        public Class<? extends java.lang.annotation.Annotation> annotationType() {
+          return io.iridium4j.core.component.Inject.class;
+        }
+      }
+    );
+    when(middleware.getEnclosedElements()).thenAnswer(invocation -> List.<Element>of(noArg, injected));
+
+    final RoundEnvironment round = mock(RoundEnvironment.class);
+    when(round.getRootElements()).thenAnswer(invocation -> Set.<Element>of(middleware));
+    packageOf(elements, middleware);
+    WebModel.generate(new Processing(types, elements, messager, filer, round));
+
+    final String source = javaOut.toString();
+    assertTrue(source.contains("router.use("));
+    assertTrue(source.contains("pool.get(TokenVerifier.class)"));
+    assertTrue(source.contains(", false, 5)"));
   }
 
   private static void assignable(final Types types, final Elements elements, final TypeMirror type) {
@@ -165,6 +223,15 @@ final class WebModelGenerateTest {
       @Override
       public Class<? extends java.lang.annotation.Annotation> annotationType() {
         return Middleware.class;
+      }
+    };
+  }
+
+  private static Blocking blocking() {
+    return new Blocking() {
+      @Override
+      public Class<? extends java.lang.annotation.Annotation> annotationType() {
+        return Blocking.class;
       }
     };
   }

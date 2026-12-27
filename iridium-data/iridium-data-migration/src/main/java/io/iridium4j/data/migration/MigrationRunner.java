@@ -267,8 +267,18 @@ public final class MigrationRunner {
     return new MigrationException(message.toString());
   }
 
+  /**
+   * Selects applied migration versions to revert.
+   */
   @FunctionalInterface
   private interface VersionSelector {
+
+    /**
+     * Selects the ordered subset of applied migration versions to revert.
+     *
+     * @param applied the versions currently recorded as applied by the backend
+     * @return the ordered list of versions to revert
+     */
     List<MigrationVersion> select(List<MigrationVersion> applied);
   }
 }

@@ -1,6 +1,6 @@
 package io.iridium4j.core.processor.bean;
 
-import io.iridium4j.codegen.model.Elements;
+import io.iridium4j.codegen.bean.ConstructorResolver;
 import io.iridium4j.core.util.ListUtils;
 
 import javax.lang.model.element.ExecutableElement;
@@ -15,6 +15,8 @@ import java.util.*;
  * known components. Cycles, if present, are appended in encounter order.
  */
 final class BeanOrder {
+
+  private static final InjectConstructorResolver CONSTRUCTORS = new InjectConstructorResolver();
 
   private BeanOrder() {
   }
@@ -36,7 +38,10 @@ final class BeanOrder {
 
   private static Set<TypeElement> dependencies(final TypeElement component, final Set<TypeElement> components) {
     final Set<TypeElement> deps = Collections.newSetFromMap(new IdentityHashMap<>());
-    final ExecutableElement constructor = Elements.constructor(component);
+    final ExecutableElement constructor = switch (CONSTRUCTORS.resolve(component).orElse(null)) {
+      case ConstructorResolver.Resolution.Resolved(final ExecutableElement resolved) -> resolved;
+      case null, default -> null;
+    };
     if (constructor == null) {
       return deps;
     }

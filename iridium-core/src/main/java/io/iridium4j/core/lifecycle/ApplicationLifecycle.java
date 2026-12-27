@@ -1,5 +1,7 @@
 package io.iridium4j.core.lifecycle;
 
+import io.iridium4j.core.context.ApplicationContext;
+
 /**
  * Service-provider and bean interface for components that participate in the
  * application startup, shutdown, and hot-reload lifecycle.
@@ -30,15 +32,48 @@ public interface ApplicationLifecycle {
   }
 
   /**
+   * Starts this lifecycle participant within the supplied {@link ApplicationContext}.
+   *
+   * <p>The default implementation delegates to {@link #start()}.
+   *
+   * @param context the active application context
+   */
+  default void start(final ApplicationContext context) {
+    this.start();
+  }
+
+  /**
    * Stops this lifecycle participant during shutdown or startup rollback.
    */
   default void stop() {
   }
 
   /**
+   * Stops this lifecycle participant within the supplied {@link ApplicationContext}.
+   *
+   * <p>The default implementation delegates to {@link #stop()}.
+   *
+   * @param context the active application context
+   */
+  default void stop(final ApplicationContext context) {
+    this.stop();
+  }
+
+  /**
    * Reloads this lifecycle participant after bean pool reinitialization.
    */
   default void reload() {
+  }
+
+  /**
+   * Reloads this lifecycle participant within the supplied {@link ApplicationContext}.
+   *
+   * <p>The default implementation delegates to {@link #reload()}.
+   *
+   * @param context the active application context
+   */
+  default void reload(final ApplicationContext context) {
+    this.reload();
   }
 
   /**

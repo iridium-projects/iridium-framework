@@ -32,24 +32,48 @@ public interface WebSocket {
   }
 
   /**
-   * Finds the active {@link WebSocket} client in {@link BeanPool} or the first
-   * implementation discovered via {@link java.util.ServiceLoader}.
+   * Finds the active {@link WebSocket} client in {@link BeanPool#instance()} or
+   * the first implementation discovered via {@link java.util.ServiceLoader}.
    *
    * @return the discovered client, or empty when none is available
    */
   static Optional<WebSocket> find() {
-    final Optional<WebSocket> bean = BeanPool.instance().find(WebSocket.class);
+    return find(BeanPool.instance());
+  }
+
+  /**
+   * Finds the active {@link WebSocket} client in {@code pool} or the first
+   * implementation discovered via {@link java.util.ServiceLoader}.
+   *
+   * @param pool the bean pool to search
+   * @return the discovered client, or empty when none is available
+   */
+  static Optional<WebSocket> find(final BeanPool pool) {
+    final Optional<WebSocket> bean = pool == null ? Optional.empty() : pool.find(WebSocket.class);
     return bean.isPresent() ? bean : WebSocketLoader.CLIENT;
   }
 
   /**
    * Loads the first {@link WebSocket} implementation available in
-   * {@link BeanPool} or on the classpath via {@link java.util.ServiceLoader}.
+   * {@link BeanPool#instance()} or on the classpath via
+   * {@link java.util.ServiceLoader}.
    *
    * @return the discovered client implementation
    * @throws IllegalStateException if no implementation is available
    */
   static WebSocket load() {
-    return find().orElseThrow(() -> new IllegalStateException("No WebSocket implementation on classpath"));
+    return load(BeanPool.instance());
+  }
+
+  /**
+   * Loads the first {@link WebSocket} implementation available in {@code pool}
+   * or on the classpath via {@link java.util.ServiceLoader}.
+   *
+   * @param pool the bean pool to search
+   * @return the discovered client implementation
+   * @throws IllegalStateException if no implementation is available
+   */
+  static WebSocket load(final BeanPool pool) {
+    return find(pool).orElseThrow(() -> new IllegalStateException("No WebSocket implementation on classpath"));
   }
 }

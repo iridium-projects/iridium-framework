@@ -8,6 +8,7 @@ import io.iridium4j.codegen.model.TypeMirrors;
 import io.iridium4j.codegen.code.Types;
 import io.iridium4j.config.Config;
 import io.iridium4j.config.ConfigurationProperties;
+import io.iridium4j.config.Environment;
 import io.iridium4j.config.Value;
 import io.iridium4j.config.processor.binding.ConfigBound;
 import io.iridium4j.config.processor.binding.ConfigPiece;
@@ -42,6 +43,7 @@ public final class ConfigWalk {
   private final ConfigTypes types;
   private final Set<String> visiting = new LinkedHashSet<>();
   private final int[] names;
+  private final Expr pool;
   private int depth;
 
   /**
@@ -50,19 +52,43 @@ public final class ConfigWalk {
    * @param context the processing context
    */
   public ConfigWalk(final Processing context) {
-     this(context, new int[1]);
+    this(context, new int[1], null);
+  }
+
+  /**
+   * Creates a walker with a fresh name counter bound to an optional
+   * {@code BeanPool} expression for scoped {@link Environment} lookups.
+   *
+   * @param context the processing context
+   * @param pool    expression referring to the active {@code BeanPool}, or {@code null}
+   */
+  public ConfigWalk(final Processing context, final Expr pool) {
+    this(context, new int[1], pool);
   }
 
   /**
    * Creates a walker sharing the given name counter.
    *
    * @param context the processing context
-   * @param names shared counter used to generate unique local names
+   * @param names   shared counter used to generate unique local names
    */
   public ConfigWalk(final Processing context, final int[] names) {
+    this(context, names, null);
+  }
+
+  /**
+   * Creates a walker sharing the given name counter and optional
+   * {@code BeanPool} expression.
+   *
+   * @param context the processing context
+   * @param names   shared counter used to generate unique local names
+   * @param pool    expression referring to the active {@code BeanPool}, or {@code null}
+   */
+  public ConfigWalk(final Processing context, final int[] names, final Expr pool) {
     this.context = context;
     this.types = new ConfigTypes(context);
     this.names = names;
+    this.pool = pool;
   }
 
   /**
@@ -71,9 +97,9 @@ public final class ConfigWalk {
    * @return the deeper walker
    */
   public ConfigWalk deeper() {
-    final ConfigWalk child = new ConfigWalk(context, names);
-    child.depth = depth + 1;
-    child.visiting.addAll(visiting);
+    final ConfigWalk child = new ConfigWalk(this.context, this.names, this.pool);
+    child.depth = this.depth + 1;
+    child.visiting.addAll(this.visiting);
     return child;
   }
 
@@ -160,9 +186,9 @@ public final class ConfigWalk {
       return creation;
     }
     return Exprs.select(
-        Exprs.invokeStatic(Config.class, "present", prefix.code()),
+        this.invokeConfig("present", prefix.code()),
         creation,
-        Exprs.invokeStatic(Config.class, "missing", prefix.code()));
+        this.invokeConfig("missing", prefix.code()));
   }
 
   private List<ConfigPiece> arguments(
@@ -258,7 +284,7 @@ public final class ConfigWalk {
     }
     final ConfigScalar scalar = types.scalar(type);
     if (scalar != null) {
-      final Expr code = scalar.read(context, element, key, fallback, nullable);
+      final Expr code = scalar.read(this.context, element, key, fallback, nullable, this.pool);
       return code == null ? null : new ConfigBound(code, !nullable);
     }
     if (!(type instanceof final DeclaredType declared)) {
@@ -297,7 +323,7 @@ public final class ConfigWalk {
     }
     final Expr innerValue = value.result() ? value.code().invoke("unwrap") : value.code();
      return new ConfigBound(Exprs.select(
-        Exprs.invokeStatic(Config.class, "has", key.code()),
+        this.invokeConfig("has", key.code()),
         Exprs.invokeStatic(Optional.class, "of", innerValue),
         Exprs.invokeStatic(Optional.class, "empty")), false);
   }
@@ -312,7 +338,7 @@ public final class ConfigWalk {
       return null;
     }
      return new ConfigBound(Exprs.select(
-        Exprs.invokeStatic(Config.class, "present", key.code()),
+        this.invokeConfig("present", key.code()),
         creation.invoke("unwrap"),
         Expr.nil()), false);
   }
@@ -346,7 +372,7 @@ public final class ConfigWalk {
   private Expr collectionItems(final Element element, final TypeMirror item, final ConfigKey key) {
     final ConfigScalar scalar = types.scalar(item);
     if (scalar != null) {
-      return Exprs.invokeStatic(Config.class, "list", key.code(), scalar.converter());
+      return this.invokeConfig("list", key.code(), scalar.converter());
     }
     final TypeElement itemType = TypeMirrors.asTypeElement(context.types(), item).orElse(null);
     if (itemType == null || itemType.getKind() == ElementKind.ENUM) {
@@ -358,7 +384,7 @@ public final class ConfigWalk {
     if (nested == null) {
       return null;
     }
-    return Exprs.invokeStatic(Config.class, "indexed", key.code(), Exprs.lambda(index, nested));
+    return this.invokeConfig("indexed", key.code(), Exprs.lambda(index, nested));
   }
 
   private Expr map(
@@ -384,7 +410,14 @@ public final class ConfigWalk {
        error(element, "map values must be scalar");
       return null;
     }
-    return Exprs.invokeStatic(Config.class, "map", key.code(), scalar.converter());
+    return this.invokeConfig("map", key.code(), scalar.converter());
+  }
+
+  private Expr invokeConfig(final String method, final Expr... args) {
+    if (this.pool == null) {
+      return Exprs.invokeStatic(Config.class, method, args);
+    }
+    return Exprs.invokeStatic(Environment.class, "resolve", this.pool).invoke(method, args);
   }
 
   private Matcher placeholder(final Element element, final String raw) {

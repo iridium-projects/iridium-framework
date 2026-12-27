@@ -283,18 +283,30 @@ public final class Router {
 
   /**
    * Creates or reloads a router populated by every {@link WebRegistrar} found on
-   * the classpath. When a {@link Router} bean exists in {@link BeanPool}, it is
-   * cleared and repopulated in place so beans injecting the router observe the
-   * active routes.
+   * the classpath against the process-wide {@link BeanPool#instance()}.
    *
    * @return the populated router
    */
   public static Router load() {
-    final Router router = BeanPool.instance().find(Router.class).orElseGet(Router::new);
+    return load(BeanPool.instance());
+  }
+
+  /**
+   * Creates or reloads a router populated by every {@link WebRegistrar} found on
+   * the classpath against {@code pool}. When a {@link Router} bean exists in
+   * {@code pool}, it is cleared and repopulated in place so beans injecting the
+   * router observe the active routes.
+   *
+   * @param pool the bean pool supplying controllers and middleware dependencies
+   * @return the populated router
+   */
+  public static Router load(final BeanPool pool) {
+    final BeanPool effectivePool = pool != null ? pool : BeanPool.instance();
+    final Router router = effectivePool.find(Router.class).orElseGet(Router::new);
     router.clear();
 
     for (final WebRegistrar registrar : ServiceLoader.load(WebRegistrar.class)) {
-      registrar.register(router);
+      registrar.register(router, effectivePool);
     }
 
     return router;

@@ -16,10 +16,10 @@ public interface ParameterBinderFactory {
   /**
    * Creates a binder usable during route generation.
    *
-   * @param types the annotation-processing type utilities
+   * @param types    the annotation-processing type utilities
    * @param elements the annotation-processing element utilities
    * @param messager the diagnostic messager
-   * @param values helper for reading request values
+   * @param values   helper for reading request values
    * @return the parameter binder
    */
   ParameterBinder create(

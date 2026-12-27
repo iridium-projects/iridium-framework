@@ -11,9 +11,15 @@ import io.iridium4j.event.exception.UnknownEventException;
 import io.iridium4j.event.worker.EventDelivery;
 import io.iridium4j.event.worker.EventWorker;
 
+import java.time.Duration;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.LockSupport;
+import java.util.function.Consumer;
 
 /**
  * Dispatches events to the handlers registered on their event definitions.
@@ -41,7 +47,9 @@ public final class EventBus {
   private final int[] parked = new int[LANES];
   private final AtomicInteger lane = new AtomicInteger();
   private final Map<Class<?>, EventDefinition<?>> definitions = new IdentityHashMap<>();
+  private final List<Consumer<Object>> listeners = new CopyOnWriteArrayList<>();
   private volatile boolean running = true;
+  private volatile boolean syncMode = false;
 
   /**
    * Creates an event bus whose async lanes and worker threads are initialized
@@ -74,6 +82,110 @@ public final class EventBus {
   }
 
   /**
+   * Enables or disables synchronous dispatch for {@link #publish(Object)} and
+   * {@link #publish(EventDefinition, Object)}. Primarily intended for tests.
+   *
+   * @param enabled {@code true} to route async publish calls synchronously
+   */
+  public void syncMode(final boolean enabled) {
+    this.syncMode = enabled;
+  }
+
+  /**
+   * Returns whether synchronous publish mode is enabled.
+   *
+   * @return {@code true} when async publish calls run synchronously
+   */
+  public boolean isSyncMode() {
+    return this.syncMode;
+  }
+
+  /**
+   * Registers a listener notified after each event is dispatched (synchronously
+   * or asynchronously).
+   *
+   * @param listener the event listener
+   */
+  public void addListener(final Consumer<Object> listener) {
+    Objects.requireNonNull(listener, "listener");
+    this.listeners.add(listener);
+  }
+
+  /**
+   * Removes a previously registered event listener.
+   *
+   * @param listener the event listener to remove
+   */
+  public void removeListener(final Consumer<Object> listener) {
+    this.listeners.remove(listener);
+  }
+
+  /**
+   * Notifies registered listeners about a dispatched event.
+   *
+   * @param event the dispatched event
+   */
+  public void notifyListeners(final Object event) {
+    if (event == null || this.listeners.isEmpty()) {
+      return;
+    }
+
+    for (final Consumer<Object> listener : this.listeners) {
+      listener.accept(event);
+    }
+  }
+
+  /**
+   * Blocks until all lanes are empty and no worker is currently dispatching an
+   * event, or until {@code timeout} elapses.
+   *
+   * @param timeout maximum duration to wait
+   * @return {@code true} when idle before timeout, {@code false} otherwise
+   */
+  public boolean awaitIdle(final Duration timeout) {
+    Objects.requireNonNull(timeout, "timeout");
+    final EventLane[] activeLanes = this.lanes;
+    if (activeLanes == null) {
+      return true;
+    }
+
+    final long deadline = System.nanoTime() + timeout.toNanos();
+    while (true) {
+      if (this.isIdle(activeLanes)) {
+        LockSupport.parkNanos(1_000_000L);
+        if (this.isIdle(activeLanes)) {
+          return true;
+        }
+      }
+
+      if (System.nanoTime() >= deadline) {
+        return false;
+      }
+
+      LockSupport.parkNanos(1_000_000L);
+    }
+  }
+
+  private boolean isIdle(final EventLane[] activeLanes) {
+    for (final EventLane eventLane : activeLanes) {
+      if (!eventLane.isEmpty()) {
+        return false;
+      }
+    }
+
+    final EventWorker[] activeWorkers = this.workers;
+    if (activeWorkers != null) {
+      for (final EventWorker worker : activeWorkers) {
+        if (worker.isBusy()) {
+          return false;
+        }
+      }
+    }
+
+    return true;
+  }
+
+  /**
    * Publishes an event asynchronously using the definition registered for its
    * runtime type.
    *
@@ -84,6 +196,10 @@ public final class EventBus {
   public Result<Unit, Exception> publish(final Object event) {
     if (event == null) {
       return NULL_EVENT;
+    }
+
+    if (this.syncMode) {
+      return this.publishSync(event);
     }
 
     final EventDefinition<?> definition = definitions.get(event.getClass());
@@ -103,6 +219,11 @@ public final class EventBus {
    * @return success, or a queue overflow error
    */
   public <E> Result<Unit, QueueOverflowException> publish(final EventDefinition<E> definition, final E event) {
+    if (this.syncMode) {
+      this.publishSync(definition, event);
+      return PUBLISHED;
+    }
+
     return offer(definition, event);
   }
 
@@ -126,6 +247,7 @@ public final class EventBus {
     }
 
     definition.dispatch(event);
+    this.notifyListeners(event);
     return PUBLISHED_SYNC;
   }
 
@@ -139,6 +261,7 @@ public final class EventBus {
    */
   public <E> void publishSync(final EventDefinition<E> definition, final E event) {
     definition.dispatch(event);
+    this.notifyListeners(event);
   }
 
   @SuppressWarnings({ "unchecked", "rawtypes" })
@@ -232,7 +355,8 @@ public final class EventBus {
       drained = false;
       for (int i = 0; i < activeWorkers.length; i++) {
         while (poll(i, left)) {
-          left.dispatch();
+          final Object payload = left.dispatch();
+          this.notifyListeners(payload);
           drained = true;
         }
       }
@@ -269,10 +393,23 @@ public final class EventBus {
     private static final Lane INDEX = new Lane();
     private static final ThreadLocal<EventBus> OWNER = new ThreadLocal<>();
 
+    /**
+     * Returns the lane index bound to the current thread for {@code bus}, or
+     * {@code null} if this thread is not bound to {@code bus}.
+     *
+     * @param bus the owning event bus
+     * @return the bound lane index, or {@code null}
+     */
     static Integer local(final EventBus bus) {
       return OWNER.get() == bus ? INDEX.get() : null;
     }
 
+    /**
+     * Binds the current thread to a lane index for the given {@code bus}.
+     *
+     * @param bus  the owning event bus
+     * @param lane the assigned lane index
+     */
     static void bind(final EventBus bus, final int lane) {
       OWNER.set(bus);
       INDEX.set(lane);

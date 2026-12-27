@@ -3,6 +3,7 @@ package io.iridium4j.event;
 import io.iridium4j.codegen.ServiceProvider;
 import io.iridium4j.core.annotation.Internal;
 import io.iridium4j.core.bean.BeanPool;
+import io.iridium4j.core.context.ApplicationContext;
 import io.iridium4j.core.lifecycle.ApplicationLifecycle;
 
 /**
@@ -31,8 +32,22 @@ public final class EventBusLifecycle implements ApplicationLifecycle {
   }
 
   @Override
+  public void start(final ApplicationContext context) {
+    context.find(EventBus.class)
+        .ifPresent(bus -> bus.publishSync(new StartupEvent()));
+  }
+
+  @Override
   public void stop() {
     BeanPool.instance().find(EventBus.class).ifPresent(bus -> {
+      bus.publishSync(new ShutdownEvent());
+      bus.stop();
+    });
+  }
+
+  @Override
+  public void stop(final ApplicationContext context) {
+    context.find(EventBus.class).ifPresent(bus -> {
       bus.publishSync(new ShutdownEvent());
       bus.stop();
     });

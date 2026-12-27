@@ -34,13 +34,26 @@ public final class EventDelivery<E> {
   }
 
   /**
-   * Dispatches the stored event and clears the delivery.
+   * Returns the pending event payload, or {@code null} when no event is queued.
+   *
+   * @return the pending event payload
    */
-  public void dispatch() {
+  public E event() {
+    return event;
+  }
+
+  /**
+   * Dispatches the stored event and clears the delivery, returning the
+   * dispatched payload.
+   *
+   * @return the dispatched event payload
+   */
+  public E dispatch() {
     final EventDefinition<E> published = definition;
     final E payload = event;
     definition = null;
     event = null;
     published.dispatch(payload);
+    return payload;
   }
 }

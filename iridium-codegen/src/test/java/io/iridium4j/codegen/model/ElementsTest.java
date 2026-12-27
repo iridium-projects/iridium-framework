@@ -50,6 +50,17 @@ final class ElementsTest {
     assertEquals("app.gen.bean", Elements.generatedPackage(utils, List.of(left, right), "bean"));
     assertEquals("app.gen", Elements.generatedPackage(utils, List.of(left, right), ""));
     assertEquals("app.gen", Elements.generatedPackage(utils, List.of(left, right), null));
+
+    final io.iridium4j.codegen.Processing scoped = new io.iridium4j.codegen.Processing(
+        null, utils, null, null, null, java.util.Map.of(Elements.CODEGEN_SCOPE_OPTION, "test")
+    );
+    assertEquals("app.gen.test", Elements.generatedPackage(scoped, List.of(left, right)));
+    assertEquals("app.gen.test.web", Elements.generatedPackage(scoped, List.of(left, right), "web"));
+
+    final io.iridium4j.codegen.Processing unscoped = new io.iridium4j.codegen.Processing(
+        null, utils, null, null, null, java.util.Map.of()
+    );
+    assertEquals("app.gen.web", Elements.generatedPackage(unscoped, List.of(left, right), "web"));
   }
 
   @Test
@@ -82,6 +93,7 @@ final class ElementsTest {
   void constructor() {
     final TypeElement none = mock(TypeElement.class);
     when(none.getEnclosedElements()).thenAnswer(invocation -> java.util.List.<Element>of());
+    assertTrue(Elements.constructors(none).isEmpty());
     assertNull(Elements.constructor(none));
 
     final TypeElement one = mock(TypeElement.class);
@@ -90,12 +102,14 @@ final class ElementsTest {
     when(constructor.getKind()).thenAnswer(invocation -> ElementKind.CONSTRUCTOR);
     when(method.getKind()).thenAnswer(invocation -> ElementKind.METHOD);
     when(one.getEnclosedElements()).thenAnswer(invocation -> java.util.List.<Element>of(method, constructor));
+    assertEquals(List.of(constructor), Elements.constructors(one));
     assertSame(constructor, Elements.constructor(one));
 
     final TypeElement two = mock(TypeElement.class);
     final ExecutableElement other = mock(ExecutableElement.class);
     when(other.getKind()).thenAnswer(invocation -> ElementKind.CONSTRUCTOR);
     when(two.getEnclosedElements()).thenAnswer(invocation -> java.util.List.<Element>of(constructor, other));
+    assertEquals(List.of(constructor, other), Elements.constructors(two));
     assertNull(Elements.constructor(two));
   }
 

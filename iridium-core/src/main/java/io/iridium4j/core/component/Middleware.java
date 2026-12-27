@@ -22,6 +22,11 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 public @interface Middleware {
 
+  /**
+   * Execution priority of the middleware; lower values run earlier.
+   *
+   * @return the middleware priority, defaulting to {@code 0}
+   */
   int priority() default 0;
 
 }

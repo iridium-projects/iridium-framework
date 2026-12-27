@@ -2,10 +2,10 @@ package io.iridium4j.ws.handler;
 
 import io.iridium4j.session.WebSocketSession;
 
-@FunctionalInterface
 /**
  * Handles a decoded WebSocket message and optionally produces a reply.
  */
+@FunctionalInterface
 public interface WebSocketMessageHandler {
 
   /**

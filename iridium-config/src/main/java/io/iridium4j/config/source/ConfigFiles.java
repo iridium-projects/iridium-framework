@@ -28,6 +28,16 @@ public final class ConfigFiles {
   private ConfigFiles() {
   }
 
+  /**
+   * Loads {@code application.properties}, {@code application.yaml}, and
+   * {@code application.yml} (or their profile-suffixed variants) from the
+   * classpath into {@code files}.
+   *
+   * @param loader  the class loader used to locate configuration resources
+   * @param files   the target layer receiving loaded key/value pairs
+   * @param profile the profile suffix, or an empty string for base files
+   * @return success, or a configuration error if any file cannot be read or parsed
+   */
   static Result<Unit, ConfigError> load(
       final ClassLoader loader,
       final SourceLayer files,
@@ -38,6 +48,14 @@ public final class ConfigFiles {
         .flatMap(ignored -> loadYaml(loader, files, "application" + suffix + ".yml"));
   }
 
+  /**
+   * Recursively flattens a parsed YAML structure of maps, lists, and scalar
+   * values into dotted and indexed key/value entries.
+   *
+   * @param prefix the accumulated key prefix
+   * @param node   the current YAML node (map, list, or scalar)
+   * @param out    the output map populated with flattened entries
+   */
   static void flatten(
       final String prefix,
       final Object node,

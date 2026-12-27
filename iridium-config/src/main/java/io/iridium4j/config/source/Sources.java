@@ -41,6 +41,19 @@ public final class Sources {
   }
 
   /**
+   * Creates configuration sources backed exclusively by an in-memory map of
+   * key/value pairs (no classpath files, environment variables, or system
+   * properties). Primarily intended for isolated unit tests.
+   *
+   * @param values the configuration key/value pairs
+   * @return resolved sources containing only {@code values}
+   */
+  public static Sources of(final Map<String, String> values) {
+    final SourceLayer arguments = SourceLayer.of(values == null ? Map.of() : values);
+    return new Sources(arguments, SourceLayer.of(Map.of()), new SourceLayer(), Map.of());
+  }
+
+  /**
    * Loads and merges all configuration sources.
    *
    * @param loader the class loader used to find configuration files
@@ -67,6 +80,14 @@ public final class Sources {
     });
   }
 
+  /**
+   * Flattens a parsed nested configuration node into dotted and indexed
+   * key/value entries.
+   *
+   * @param prefix the accumulated key prefix
+   * @param node   the current configuration node (map, list, or scalar)
+   * @param out    the output map populated with flattened entries
+   */
   static void flatten(
       final String prefix,
       final Object node,

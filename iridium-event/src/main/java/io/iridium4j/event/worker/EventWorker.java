@@ -13,6 +13,7 @@ public final class EventWorker implements Runnable {
   private final int index;
   private final EventDelivery<?> delivery = new EventDelivery<>();
   private volatile boolean running = true;
+  private volatile boolean busy = false;
   private Thread thread;
 
   /**
@@ -62,6 +63,15 @@ public final class EventWorker implements Runnable {
   }
 
   /**
+   * Returns whether this worker is currently dispatching an event.
+   *
+   * @return {@code true} while dispatching
+   */
+  public boolean isBusy() {
+    return this.busy;
+  }
+
+  /**
    * Polls and dispatches events until the worker is stopped.
    */
   @Override
@@ -87,9 +97,14 @@ public final class EventWorker implements Runnable {
   }
 
   private void dispatch(final EventDelivery<?> published) {
+    this.busy = true;
+    final Object payload = published.event();
     try {
       published.dispatch();
+      this.eventBus.notifyListeners(payload);
     } catch (final RuntimeException ignored) {
+    } finally {
+      this.busy = false;
     }
   }
 }

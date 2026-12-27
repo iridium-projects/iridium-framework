@@ -269,4 +269,15 @@ public final class StringUtils {
 
     return value.substring(start, end);
   }
+
+  /**
+   * Removes a single trailing slash ({@code '/'}) from a URL or path when
+   * present.
+   *
+   * @param url the URL or path to normalize
+   * @return the value without a trailing slash, or the input when none is present
+   */
+  public static String stripTrailingSlash(final String url) {
+    return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
+  }
 }

@@ -11,7 +11,7 @@ public interface ErrorDecoder {
    *
    * @param status the HTTP status code
    * @param reason the HTTP reason phrase
-   * @param body the response body, possibly {@code null}
+   * @param body   the response body, possibly {@code null}
    * @return the exception to throw
    */
   Exception decode(final int status, final String reason, final byte[] body);

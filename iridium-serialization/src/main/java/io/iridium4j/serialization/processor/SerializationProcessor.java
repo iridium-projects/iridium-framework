@@ -62,7 +62,7 @@ public final class SerializationProcessor extends Processor {
       final List<TypeElement> roots = Elements.rootTypes(
           processing.round(), ElementKind.CLASS, ElementKind.RECORD, ElementKind.INTERFACE);
       pkg = Elements.generatedPackage(
-          processing.elements(), roots.isEmpty() ? types : roots, "serialization");
+          processing, roots.isEmpty() ? types : roots, "serialization");
     }
 
     final SerializationWriter writer = new SerializationWriter(processing.messager());

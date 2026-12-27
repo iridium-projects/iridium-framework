@@ -25,9 +25,18 @@ public final class ValueBinder implements ArgumentBinder {
    */
   @Override
   public Optional<Expr> bind(final VariableElement parameter, final Processing processing) {
+    return this.bind(parameter, processing, null);
+  }
+
+  @Override
+  public Optional<Expr> bind(
+      final VariableElement parameter,
+      final Processing processing,
+      final Expr pool
+  ) {
     if (parameter.getAnnotation(Value.class) == null) {
       return Optional.empty();
     }
-    return Optional.ofNullable(ConfigBinding.bindValue(processing, parameter));
+    return Optional.ofNullable(ConfigBinding.bindValue(processing, parameter, pool));
   }
 }

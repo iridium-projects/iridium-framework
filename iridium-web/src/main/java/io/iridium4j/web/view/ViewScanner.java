@@ -17,6 +17,14 @@ final class ViewScanner {
   private ViewScanner() {
   }
 
+  /**
+   * Scans the classpath under {@code root} for {@code index.html} view
+   * resources and reads their raw bytes into a map keyed by view name.
+   *
+   * @param root        the classpath root folder to scan
+   * @param classLoader the class loader to scan, or {@code null} for default
+   * @return a map of discovered view names to their HTML bytes
+   */
   static Map<String, byte[]> scan(final String root, final ClassLoader classLoader) {
     final Map<String, byte[]> discovered = new ConcurrentHashMap<>();
     final ClassGraph graph = new ClassGraph().acceptPaths(root);

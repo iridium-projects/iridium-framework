@@ -7,6 +7,7 @@ import io.iridium4j.codegen.Processing;
 import io.iridium4j.codegen.write.Registrar;
 import io.iridium4j.codegen.model.TypeMirrors;
 import io.iridium4j.codegen.code.Types;
+import io.iridium4j.core.bean.BeanPool;
 import io.iridium4j.core.component.Component;
 import io.iridium4j.core.component.Middleware;
 import io.iridium4j.web.controller.RestController;
@@ -55,13 +56,32 @@ public final class WebModel {
       return;
     }
 
-    final var roots = Elements.rootTypes(processing.round(), ElementKind.CLASS, ElementKind.RECORD, ElementKind.INTERFACE);
+    final var roots = Elements.rootTypes(
+      processing.round(),
+      ElementKind.CLASS,
+      ElementKind.RECORD,
+      ElementKind.INTERFACE
+    );
+
     final var routes = new RouteWriter(processing);
-    final Registrar registrar = Registrar.of("WebRegistrarGenerated", WebRegistrar.class, Router.class, "router", "iridium-web");
+    final Registrar registrar = Registrar.of(
+      "WebRegistrarGenerated",
+      WebRegistrar.class,
+      Router.class,
+      "router",
+      BeanPool.class,
+      "pool",
+      "iridium-web"
+    );
 
     use(middlewares, routes, processing, registrar);
     register(controllers, routes, registrar);
-    registrar.write(processing.filer(), Elements.generatedPackage(processing.elements(), roots, "web"), roots.toArray(new TypeElement[0]));
+
+    registrar.write(
+      processing.filer(),
+      Elements.generatedPackage(processing, roots, "web"),
+      roots.toArray(new TypeElement[0])
+    );
   }
 
   private static void use(
@@ -71,9 +91,8 @@ public final class WebModel {
     final Registrar registrar
   ) {
     for (final TypeElement middleware : middlewares) {
-      final ExecutableElement constructor = Elements.constructor(middleware);
+      final ExecutableElement constructor = routes.resolveConstructor(middleware).orElse(null);
       if (constructor == null) {
-        Diagnostics.error(processing.messager(), middleware, "type must have exactly one constructor");
         continue;
       }
 
@@ -85,10 +104,10 @@ public final class WebModel {
       }
 
       registrar.line(registrar.pool().invoke(
-          "use",
-          Exprs.new_(Types.of(middleware.asType()), routes.args(constructor, processing)),
-          Exprs.lit(RouteWriter.isBlocking(middleware)),
-          Exprs.lit(annotation.priority()))
+        "use",
+        Exprs.new_(Types.of(middleware.asType()), routes.args(constructor, processing, registrar.secondParameter())),
+        Exprs.lit(RouteWriter.isBlocking(middleware)),
+        Exprs.lit(annotation.priority()))
       );
     }
   }
@@ -97,7 +116,14 @@ public final class WebModel {
     for (final TypeElement controller : controllers) {
       final String prefix = routes.prefixOf(controller);
       for (final ExecutableElement method : RouteWriter.handlerMethods(controller)) {
-        routes.mappingOf(method).ifPresent(mapping -> registrar.nest(nested -> routes.routeHandler(nested, controller, method).ifPresent(handler -> registrar.line(registrar.pool().invoke("register", Exprs.lit(mapping.httpMethod()), Exprs.lit(RouteWriter.resolvePath(prefix, mapping.path())), handler)))));
+        routes.mappingOf(method).ifPresent(mapping -> registrar.nest(nested -> routes.routeHandler(
+          nested, controller, method, registrar.secondParameter()
+        ).ifPresent(handler -> registrar.line(registrar.pool().invoke(
+          "register",
+          Exprs.lit(mapping.httpMethod()),
+          Exprs.lit(RouteWriter.resolvePath(prefix, mapping.path())),
+          handler
+        )))));
       }
     }
   }

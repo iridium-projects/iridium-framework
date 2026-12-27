@@ -39,10 +39,10 @@ public final class ParameterBinding {
   /**
    * Creates a binding strategy.
    *
-   * @param types the annotation-processing type utilities
-   * @param elements the annotation-processing element utilities
+   * @param types      the annotation-processing type utilities
+   * @param elements   the annotation-processing element utilities
    * @param conversion the value conversion strategy
-   * @param binders the binders to consult, in order
+   * @param binders    the binders to consult, in order
    */
   public ParameterBinding(
     final javax.lang.model.util.Types types,
@@ -59,10 +59,10 @@ public final class ParameterBinding {
   /**
    * Emits code that binds a controller parameter.
    *
-   * @param body the method body being generated
+   * @param body      the method body being generated
    * @param parameter the controller parameter
    * @return an expression referring to the bound value, or empty when binding
-   *     is unsupported
+   * is unsupported
    */
   public Optional<Expr> emit(final Body body, final VariableElement parameter) {
     final TypeMirror type = parameter.asType();

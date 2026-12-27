@@ -19,15 +19,36 @@ public interface WebServer {
   void start(final int port, final String host);
 
   /**
+   * Returns the bound local TCP port, or {@code -1} when the server is not
+   * running.
+   *
+   * @return the bound port, or {@code -1}
+   */
+  default int port() {
+    return -1;
+  }
+
+  /**
    * Stops the server and releases its listening resources.
    */
   default void stop() {
   }
 
   /**
-   * Loads the generated routes into the server.
+   * Loads the generated routes into the server using the process-wide
+   * {@link BeanPool#instance()}.
    */
   void registerRoutes();
+
+  /**
+   * Loads the generated routes into the server against the supplied
+   * {@link BeanPool}.
+   *
+   * @param pool the bean pool supplying routes, controllers, and views
+   */
+  default void registerRoutes(final BeanPool pool) {
+    this.registerRoutes();
+  }
 
   /**
    * Performs an outbound HTTP exchange.
@@ -47,14 +68,37 @@ public interface WebServer {
       final byte[] body);
 
   /**
-   * Finds the active {@link WebServer} bean in {@link BeanPool} or the first
-   * implementation discovered via {@link ServiceLoader}.
+   * Finds the active {@link WebServer} bean in {@link BeanPool#instance()} or
+   * the first implementation discovered via {@link java.util.ServiceLoader}.
    *
    * @return the discovered server, or empty when none is available
    */
   static Optional<WebServer> find() {
-    final Optional<WebServer> bean = BeanPool.instance().find(WebServer.class);
+    return find(BeanPool.instance());
+  }
+
+  /**
+   * Finds the active {@link WebServer} bean in {@code pool} or the first
+   * implementation discovered via {@link java.util.ServiceLoader}.
+   *
+   * @param pool the bean pool to search
+   * @return the discovered server, or empty when none is available
+   */
+  static Optional<WebServer> find(final BeanPool pool) {
+    final Optional<WebServer> bean = pool == null ? Optional.empty() : pool.find(WebServer.class);
     return bean.isPresent() ? bean : Loaded.SERVER;
+  }
+
+  /**
+   * Reports whether a {@link WebServer} implementation is available in
+   * {@code pool} (without instantiating lazy bean factories) or via
+   * {@link java.util.ServiceLoader}.
+   *
+   * @param pool the bean pool to inspect
+   * @return {@code true} when a server implementation is present
+   */
+  static boolean isPresent(final BeanPool pool) {
+    return (pool != null && pool.findDefinition(WebServer.class).isPresent()) || Loaded.SERVER.isPresent();
   }
 
   /**

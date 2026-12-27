@@ -38,7 +38,7 @@ public final class ConfigContributor implements BeanContributor {
       if (!registration.claim(config, name)) {
         continue;
       }
-      final var init = ConfigBinding.bindRoot(registration.processing, config);
+      final var init = ConfigBinding.bindRoot(registration.processing, config, registration.pool());
       if (init != null) {
         registration.registerClaimed(config, name, Types.of(config), init, "config");
       }

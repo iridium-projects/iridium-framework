@@ -23,6 +23,12 @@ public final class WebSocketEndpoint {
   private WebSocketCloseHandler close;
   private WebSocketErrorHandler error;
 
+  /**
+   * Creates an endpoint for the given path, normalizing it with
+   * {@link PathUtils#normalize(String)}.
+   *
+   * @param path the endpoint path
+   */
   WebSocketEndpoint(final String path) {
     this.path = PathUtils.normalize(path);
   }

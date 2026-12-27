@@ -2,8 +2,10 @@ package io.iridium4j.core.bean;
 
 import io.iridium4j.core.annotation.Internal;
 import io.iridium4j.core.component.Component;
+import lombok.NonNull;
 
 import java.util.*;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
@@ -36,8 +38,71 @@ public final class BeanPool {
    * @param bean the bean instance
    */
   public void put(final String name, final Object bean) {
-    entries.put(name, bean);
-    byType.clear();
+    this.entries.put(name, bean);
+    this.byType.clear();
+  }
+
+  /**
+   * Removes every entry (eager instance or lazy factory) assignable to
+   * {@code type} and registers {@code replacement} under the first removed
+   * entry's name (or the decapitalized simple name of {@code type} if none
+   * existed).
+   *
+   * @param type        the bean type to replace
+   * @param replacement the replacement instance
+   * @param <T>         the bean type
+   */
+  public <T> void replace(
+    final @NonNull Class<T> type,
+    final @NonNull T replacement
+  ) {
+    final String targetName = this.removeMatching(type);
+    final String name = targetName != null ? targetName : this.defaultBeanName(type);
+    this.entries.put(name, replacement);
+    this.byType.clear();
+  }
+
+  /**
+   * Removes every entry (eager instance or lazy factory) assignable to
+   * {@code type} and registers {@code replacement} under {@code name}.
+   *
+   * @param type        the bean type to replace
+   * @param name        the bean name for the replacement entry
+   * @param replacement the replacement instance
+   * @param <T>         the bean type
+   */
+  public <T> void replace(
+    final @NonNull Class<T> type,
+    final @NonNull String name,
+    final @NonNull T replacement
+  ) {
+    this.removeMatching(type);
+    this.entries.put(name, replacement);
+    this.byType.clear();
+  }
+
+  private String removeMatching(final Class<?> type) {
+    String firstRemoved = null;
+    final var iterator = this.entries.entrySet().iterator();
+    while (iterator.hasNext()) {
+      final var entry = iterator.next();
+      if (this.matches(type, entry.getValue())) {
+        if (firstRemoved == null) {
+          firstRemoved = entry.getKey();
+        }
+        iterator.remove();
+      }
+    }
+    return firstRemoved;
+  }
+
+  private String defaultBeanName(final Class<?> type) {
+    final String simple = type.getSimpleName();
+    if (simple.isEmpty()) {
+      return type.getName();
+    }
+
+    return Character.toLowerCase(simple.charAt(0)) + simple.substring(1);
   }
 
   /**
@@ -53,7 +118,11 @@ public final class BeanPool {
    * @param factory the supplier that creates the bean instance
    * @param <T>     the bean type
    */
-  public <T> void register(final String name, final Class<T> type, final Supplier<? extends T> factory) {
+  public <T> void register(
+    final String name,
+    final Class<T> type,
+    final Supplier<? extends T> factory
+  ) {
     entries.put(name, new Factory<>(type, factory));
     byType.clear();
   }
@@ -147,7 +216,7 @@ public final class BeanPool {
    * @throws IllegalStateException if no bean or more than one bean matches
    */
   public <T> T get(final Class<T> type) {
-    return find(type).orElseThrow(() -> new IllegalStateException("No Bean found for type " + type.getName()));
+    return this.find(type).orElseThrow(() -> new IllegalStateException("No Bean found for type " + type.getName()));
   }
 
   /**
@@ -210,8 +279,7 @@ public final class BeanPool {
    *
    * @param snapshot the snapshot to restore
    */
-  public void restore(final Snapshot snapshot) {
-    Objects.requireNonNull(snapshot, "snapshot");
+  public void restore(final @NonNull Snapshot snapshot) {
     entries.clear();
     byType.clear();
     creating.clear();
@@ -267,6 +335,7 @@ public final class BeanPool {
     for (final Map.Entry<String, Object> entry : entries.entrySet()) {
       result.add(toDefinition(entry.getKey(), entry.getValue()));
     }
+
     return List.copyOf(result);
   }
 
@@ -336,10 +405,26 @@ public final class BeanPool {
    * hooks. If initialization fails, the previous pool state is restored.
    */
   public static void initialize() {
+    initialize(null);
+  }
+
+  /**
+   * Clears the pool, loads all {@link BeanRegistrar} services discovered via
+   * {@link ServiceLoader}, runs the optional {@code customizer} before lazy
+   * instantiation, then instantiates all lazy factories and runs all ready
+   * hooks. If initialization fails, the previous pool state is restored.
+   *
+   * @param customizer optional callback invoked after registrars are loaded and
+   *                   before {@link #ready()}
+   */
+  public static void initialize(final Consumer<BeanPool> customizer) {
     final Snapshot previous = INSTANCE.snapshot();
     try {
       INSTANCE.clear();
       INSTANCE.loadRegistrars(Thread.currentThread().getContextClassLoader());
+      if (customizer != null) {
+        customizer.accept(INSTANCE);
+      }
       INSTANCE.ready();
     } catch (final RuntimeException | Error failure) {
       INSTANCE.restore(previous);

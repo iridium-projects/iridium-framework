@@ -1,6 +1,9 @@
 package io.iridium4j.codegen.model;
 
+import io.iridium4j.codegen.Processing;
+
 import javax.annotation.processing.RoundEnvironment;
+import javax.lang.model.SourceVersion;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
@@ -21,6 +24,13 @@ import java.util.stream.Collectors;
  */
 public final class Elements {
 
+  /**
+   * Compiler option ({@code -Airidium.codegen.scope=<scope>}) inserted after
+   * {@code .gen} in generated package names so test-source-set registrars never
+   * shadow main-source-set registrars on the same classpath.
+   */
+  public static final String CODEGEN_SCOPE_OPTION = "iridium.codegen.scope";
+
   private Elements() {
   }
 
@@ -37,7 +47,7 @@ public final class Elements {
    * Returns the qualified package name of an element.
    *
    * @param elements the element utilities
-   * @param element the element whose package is queried
+   * @param element  the element whose package is queried
    * @return the package name
    */
   public static String packageOf(final javax.lang.model.util.Elements elements, final Element element) {
@@ -51,12 +61,12 @@ public final class Elements {
    * origins share no package the root package's {@code .gen} package is used.
    *
    * @param elements the element utilities
-   * @param origins the originating elements
+   * @param origins  the originating elements
    * @return the generated package name
    */
   public static String generatedPackage(
-      final javax.lang.model.util.Elements elements,
-      final Collection<? extends Element> origins
+    final javax.lang.model.util.Elements elements,
+    final Collection<? extends Element> origins
   ) {
     final Set<String> packages = new LinkedHashSet<>();
     for (final Element origin : origins) {
@@ -73,21 +83,73 @@ public final class Elements {
    * <p>The base package from {@link #generatedPackage(javax.lang.model.util.Elements, Collection)}
    * is suffixed with {@code .<subpackage>} when {@code subpackage} is non-blank.
    *
-   * @param elements the element utilities
-   * @param origins the originating elements
+   * @param elements   the element utilities
+   * @param origins    the originating elements
    * @param subpackage the subpackage segment(s) under {@code .gen}
    * @return the generated package name
    */
   public static String generatedPackage(
-      final javax.lang.model.util.Elements elements,
-      final Collection<? extends Element> origins,
-      final String subpackage
+    final javax.lang.model.util.Elements elements,
+    final Collection<? extends Element> origins,
+    final String subpackage
   ) {
     final String base = generatedPackage(elements, origins);
     if (subpackage == null || subpackage.isBlank()) {
       return base;
     }
     return base + "." + subpackage;
+  }
+
+  /**
+   * Chooses a generated package name from a set of originating elements,
+   * incorporating {@value #CODEGEN_SCOPE_OPTION} when configured via processor
+   * options.
+   *
+   * @param processing the current annotation-processing context
+   * @param origins    the originating elements
+   * @return the generated package name
+   */
+  public static String generatedPackage(
+    final Processing processing,
+    final Collection<? extends Element> origins
+  ) {
+    return generatedPackage(processing, origins, null);
+  }
+
+  /**
+   * Chooses a generated subpackage name from a set of originating elements,
+   * incorporating {@value #CODEGEN_SCOPE_OPTION} immediately after {@code .gen}
+   * when configured via processor options.
+   *
+   * <p>For example, with origins in {@code com.example.app},
+   * {@code -Airidium.codegen.scope=test}, and {@code subpackage = "bean"}, this
+   * returns {@code com.example.app.gen.test.bean}.
+   *
+   * @param processing the current annotation-processing context
+   * @param origins    the originating elements
+   * @param subpackage the subpackage segment(s) under {@code .gen} (optional)
+   * @return the generated package name
+   */
+  public static String generatedPackage(
+    final Processing processing,
+    final Collection<? extends Element> origins,
+    final String subpackage
+  ) {
+    String pkg = generatedPackage(processing.elements(), origins);
+    final String scope = processing.option(CODEGEN_SCOPE_OPTION);
+    if (scope != null && !scope.isBlank()) {
+      final String trimmed = scope.trim();
+      if (!SourceVersion.isName(trimmed)) {
+        throw new IllegalArgumentException(
+          "Invalid " + CODEGEN_SCOPE_OPTION + " value '" + scope + "': must be a valid Java package segment"
+        );
+      }
+      pkg = pkg + "." + trimmed;
+    }
+    if (subpackage != null && !subpackage.isBlank()) {
+      pkg = pkg + "." + subpackage;
+    }
+    return pkg;
   }
 
   /**
@@ -141,7 +203,7 @@ public final class Elements {
    * Returns the root types of a round filtered by element kind.
    *
    * @param roundEnv the current round environment
-   * @param kinds the accepted element kinds
+   * @param kinds    the accepted element kinds
    * @return the matching root types
    */
   public static List<TypeElement> rootTypes(final RoundEnvironment roundEnv, final ElementKind... kinds) {
@@ -159,39 +221,53 @@ public final class Elements {
   /**
    * Returns all types annotated with the given annotation.
    *
-   * @param roundEnv the current round environment
+   * @param roundEnv   the current round environment
    * @param annotation the annotation type to match
-   * @param kind the element kind the types must have
-   * @param <A> the annotation type
+   * @param kind       the element kind the types must have
+   * @param <A>        the annotation type
    * @return the matching types, in encounter order
    */
   public static <A extends Annotation> Set<TypeElement> annotatedTypes(
-      final RoundEnvironment roundEnv,
-      final Class<A> annotation,
-      final ElementKind kind
+    final RoundEnvironment roundEnv,
+    final Class<A> annotation,
+    final ElementKind kind
   ) {
     return roundEnv.getElementsAnnotatedWith(annotation).stream()
-        .filter(element -> element.getKind() == kind)
-        .map(TypeElement.class::cast)
-        .collect(Collectors.toCollection(LinkedHashSet::new));
+      .filter(element -> element.getKind() == kind)
+      .map(TypeElement.class::cast)
+      .collect(Collectors.toCollection(LinkedHashSet::new));
   }
 
   /**
    * Returns all methods annotated with the given annotation.
    *
-   * @param roundEnv the current round environment
+   * @param roundEnv   the current round environment
    * @param annotation the annotation type to match
-   * @param <A> the annotation type
+   * @param <A>        the annotation type
    * @return the matching methods, in encounter order
    */
   public static <A extends Annotation> Set<ExecutableElement> annotatedMethods(
-      final RoundEnvironment roundEnv,
-      final Class<A> annotation
+    final RoundEnvironment roundEnv,
+    final Class<A> annotation
   ) {
     return roundEnv.getElementsAnnotatedWith(annotation).stream()
-        .filter(element -> element.getKind() == ElementKind.METHOD)
-        .map(ExecutableElement.class::cast)
-        .collect(Collectors.toCollection(LinkedHashSet::new));
+      .filter(element -> element.getKind() == ElementKind.METHOD)
+      .map(ExecutableElement.class::cast)
+      .collect(Collectors.toCollection(LinkedHashSet::new));
+  }
+
+  /**
+   * Returns all constructors declared on a type.
+   *
+   * @param type the type to inspect
+   * @return the declared constructors, in encounter order
+   */
+  public static List<ExecutableElement> constructors(final TypeElement type) {
+    return type.getEnclosedElements()
+      .stream()
+      .filter(element -> element.getKind() == ElementKind.CONSTRUCTOR)
+      .map(ExecutableElement.class::cast)
+      .toList();
   }
 
   /**
@@ -199,15 +275,11 @@ public final class Elements {
    *
    * @param type the type to inspect
    * @return the single constructor, or {@code null} if the type has zero or
-   *     multiple constructors
+   * multiple constructors
    */
   public static ExecutableElement constructor(final TypeElement type) {
-    final List<ExecutableElement> constructors = type.getEnclosedElements()
-        .stream()
-        .filter(element -> element.getKind() == ElementKind.CONSTRUCTOR)
-        .map(ExecutableElement.class::cast)
-        .toList();
+    final List<ExecutableElement> constructors = constructors(type);
 
-    return constructors.size() == 1 ? constructors.get(0) : null;
+    return constructors.size() == 1 ? constructors.getFirst() : null;
   }
 }

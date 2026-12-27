@@ -1,5 +1,6 @@
 package io.iridium4j.validation.processor;
 
+import io.iridium4j.core.util.HtmlUtils;
 import io.iridium4j.forgery.expr.Expr;
 import io.iridium4j.forgery.model.TypeRef;
 import io.iridium4j.forgery.stmt.Stmt;
@@ -9,7 +10,6 @@ import io.iridium4j.codegen.code.Types;
 import io.iridium4j.codegen.model.Mirrors;
 import io.iridium4j.codegen.write.SourceWriter;
 import io.iridium4j.core.annotation.Internal;
-import io.iridium4j.core.html.Html;
 import io.iridium4j.validation.processor.check.*;
 import io.iridium4j.core.result.Result;
 import io.iridium4j.core.util.StringUtils;
@@ -168,7 +168,7 @@ public final class ValidatorWriter {
     final List<Expr> args = new ArrayList<>();
     for (final RecordComponentElement component : type.getRecordComponents()) {
       final Expr read = Violations.VALUE.invoke(component.getSimpleName().toString());
-      args.add(names.contains(component.getSimpleName().toString()) ? Exprs.invokeStatic(Html.class, "escape", read) : read);
+      args.add(names.contains(component.getSimpleName().toString()) ? Exprs.invokeStatic(HtmlUtils.class, "escape", read) : read);
     }
 
     return args;

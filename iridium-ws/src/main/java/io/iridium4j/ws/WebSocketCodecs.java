@@ -51,6 +51,14 @@ public final class WebSocketCodecs {
     return codec;
   }
 
+  /**
+   * Extracts a codec id from an offered subprotocol header value, stripping
+   * any {@code "iridium."} prefix and defaulting to {@link #DEFAULT} when null
+   * or blank.
+   *
+   * @param protocol the negotiated protocol value, may be {@code null} or blank
+   * @return the resolved codec id
+   */
   static String id(final String protocol) {
     if (protocol == null || protocol.isBlank()) {
       return DEFAULT;

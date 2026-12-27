@@ -7,6 +7,7 @@ import io.iridium4j.codegen.Processing;
 import io.iridium4j.codegen.code.Types;
 import io.iridium4j.config.Config;
 import io.iridium4j.config.ConfigError;
+import io.iridium4j.config.Environment;
 import io.iridium4j.core.result.Result;
 
 import javax.lang.model.element.Element;
@@ -51,12 +52,12 @@ public record ConfigScalar(String method, Expr converter, TypeElement enumType) 
   }
 
   /**
-   * Builds the expression that reads the value, honouring the fallback and
-   * nullability.
+   * Builds the expression that reads the value using the static {@link Config}
+   * facade, honouring the fallback and nullability.
    *
-   * @param context the processing context
-   * @param element the element being bound
-   * @param key the configuration key
+   * @param context  the processing context
+   * @param element  the element being bound
+   * @param key      the configuration key
    * @param fallback the fallback value, or {@code null}
    * @param nullable whether an absent value may be {@code null}
    * @return the read expression, or {@code null} on error
@@ -68,58 +69,90 @@ public record ConfigScalar(String method, Expr converter, TypeElement enumType) 
       final String fallback,
       final boolean nullable
   ) {
+    return this.read(context, element, key, fallback, nullable, null);
+  }
+
+  /**
+   * Builds the expression that reads the value, honouring the fallback,
+   * nullability, and optional {@code BeanPool} scope for {@link Environment}
+   * resolution.
+   *
+   * @param context  the processing context
+   * @param element  the element being bound
+   * @param key      the configuration key
+   * @param fallback the fallback value, or {@code null}
+   * @param nullable whether an absent value may be {@code null}
+   * @param pool     expression referring to the active {@code BeanPool}, or {@code null}
+   * @return the read expression, or {@code null} on error
+   */
+  public Expr read(
+      final Processing context,
+      final Element element,
+      final ConfigKey key,
+      final String fallback,
+      final boolean nullable,
+      final Expr pool
+  ) {
     if (fallback != null) {
-       return withFallback(context, element, key, fallback);
+      return this.withFallback(context, element, key, fallback, pool);
     }
-    if (enumType != null) {
-       return enumValue(key, nullable);
+    if (this.enumType != null) {
+      return this.enumValue(key, nullable, pool);
     }
-    if (nullable && "string".equals(method)) {
-      return Exprs.invokeStatic(Config.class, "find", key.code());
+    if (nullable && "string".equals(this.method)) {
+      return invokeConfig(pool, "find", key.code());
     }
     if (nullable) {
       return Exprs.select(
-          Exprs.invokeStatic(Config.class, "has", key.code()),
-          Exprs.invokeStatic(Config.class, method, key.code()).invoke("unwrap"),
+          invokeConfig(pool, "has", key.code()),
+          invokeConfig(pool, this.method, key.code()).invoke("unwrap"),
           Expr.nil());
     }
-    return Exprs.invokeStatic(Config.class, method, key.code());
+    return invokeConfig(pool, this.method, key.code());
   }
 
   private Expr withFallback(
       final Processing context,
       final Element element,
       final ConfigKey key,
-      final String fallback
+      final String fallback,
+      final Expr pool
   ) {
-    final Expr literal = literal(context, element, fallback);
+    final Expr literal = this.literal(context, element, fallback);
     if (literal == null) {
       return null;
     }
-    if (enumType != null) {
-      return Exprs.invokeStatic(
-          Config.class,
+    if (this.enumType != null) {
+      return invokeConfig(
+          pool,
           "enumeration",
           key.code(),
-          Exprs.classLit(Types.of(enumType)),
+          Exprs.classLit(Types.of(this.enumType)),
           literal);
     }
-    return Exprs.invokeStatic(Config.class, method, key.code(), literal);
+    return invokeConfig(pool, this.method, key.code(), literal);
   }
 
-  private Expr enumValue(final ConfigKey key, final boolean nullable) {
-    final Expr value = Exprs.invokeStatic(
-        Config.class,
+  private Expr enumValue(final ConfigKey key, final boolean nullable, final Expr pool) {
+    final Expr value = invokeConfig(
+        pool,
         "enumeration",
         key.code(),
-        Exprs.classLit(Types.of(enumType)));
+        Exprs.classLit(Types.of(this.enumType)));
     if (!nullable) {
       return value;
     }
     return Exprs.select(
-        Exprs.invokeStatic(Config.class, "has", key.code()),
+        invokeConfig(pool, "has", key.code()),
         value.invoke("unwrap"),
         Expr.nil());
+  }
+
+  private static Expr invokeConfig(final Expr pool, final String method, final Expr... args) {
+    if (pool == null) {
+      return Exprs.invokeStatic(Config.class, method, args);
+    }
+    return Exprs.invokeStatic(Environment.class, "resolve", pool).invoke(method, args);
   }
 
   private Expr literal(final Processing context, final Element element, final String fallback) {

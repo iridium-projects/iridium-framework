@@ -37,8 +37,8 @@ final class WebServerTest {
   void registrarIsInvoked() {
     final Router router = new Router();
     final WebRegistrar registrar = mock(WebRegistrar.class);
-    registrar.register(router);
-    verify(registrar).register(router);
+    registrar.register(router, BeanPool.instance());
+    verify(registrar).register(router, BeanPool.instance());
   }
 
   private static final class StubServer implements WebServer {

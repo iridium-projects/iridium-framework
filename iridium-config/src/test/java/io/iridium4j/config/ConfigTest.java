@@ -208,6 +208,45 @@ final class ConfigTest {
   }
 
   @Test
+  void resetOverrideAndSnapshotRestore() throws Exception {
+    Files.writeString(temp.resolve("application.yaml"), """
+        app:
+          name: base
+        """);
+    Files.writeString(temp.resolve("application-test.yaml"), """
+        app:
+          name: profile-test
+        """);
+    final Thread thread = Thread.currentThread();
+    final ClassLoader previous = thread.getContextClassLoader();
+    try (URLClassLoader loader = new URLClassLoader(new URL[] { temp.toUri().toURL() }, ClassLoader.getPlatformClassLoader())) {
+      thread.setContextClassLoader(loader);
+      final Config.Snapshot initial = Config.snapshot();
+      try {
+        Config.reset();
+        assertEquals("base", Config.string("app.name").unwrap());
+
+        Config.override(Map.of("iridium.profiles", "test"));
+        assertEquals("profile-test", Config.string("app.name").unwrap());
+
+        Config.override(Map.of("iridium.profiles", "test", "app.name", "overridden"));
+        assertEquals("overridden", Config.string("app.name").unwrap());
+
+        final Config.Snapshot mid = Config.snapshot();
+        Config.reset();
+        assertEquals("base", Config.string("app.name").unwrap());
+
+        Config.restore(mid);
+        assertEquals("overridden", Config.string("app.name").unwrap());
+      } finally {
+        Config.restore(initial);
+      }
+    } finally {
+      thread.setContextClassLoader(previous);
+    }
+  }
+
+  @Test
   void systemPropertyIsVisible() throws Exception {
     final Properties properties = System.getProperties();
     final String previous = properties.getProperty("iridium.config.test.token");

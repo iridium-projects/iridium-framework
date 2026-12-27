@@ -18,6 +18,10 @@ public record BeanSpec(
     List<String> supertypes,
     List<BeanDependencySpec> dependencies
 ) {
+
+  /**
+   * Normalizes component lists into immutable copies.
+   */
   public BeanSpec {
     supertypes = List.copyOf(supertypes);
     dependencies = List.copyOf(dependencies);

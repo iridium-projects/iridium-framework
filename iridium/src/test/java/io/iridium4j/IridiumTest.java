@@ -119,6 +119,41 @@ final class IridiumTest {
   }
 
   @Test
+  void builderSuppressesBannerSkipsShutdownHookCustomizesBeansAndClearsOnStop() {
+    final BeanPool realPool = BeanPool.instance();
+    final List<String> order = new ArrayList<>();
+    realPool.put("svc", new RecordingLifecycle("svc", 0, order));
+
+    final Iridium app = this.track(Iridium.builder()
+        .args("--env=test")
+        .banner(false)
+        .shutdownHook(false)
+        .customizeBeans(pool -> pool.put("custom", "injected"))
+        .clearBeansOnStop(true)
+        .build());
+
+    try (MockedStatic<Banner> banner = mockStatic(Banner.class);
+         MockedStatic<BeanPool> pool = mockStatic(BeanPool.class)) {
+      pool.when(BeanPool::instance).thenReturn(realPool);
+      pool.when(() -> BeanPool.initialize(org.mockito.ArgumentMatchers.any()))
+          .thenAnswer(invocation -> {
+            final java.util.function.Consumer<BeanPool> customizer = invocation.getArgument(0);
+            customizer.accept(realPool);
+            return null;
+          });
+
+      app.start();
+      assertEquals("injected", realPool.get("custom"));
+      assertEquals(List.of("start:svc"), order);
+      banner.verifyNoInteractions();
+
+      app.stop();
+      assertEquals(List.of("start:svc", "stop:svc"), order);
+      assertTrue(realPool.find(Iridium.class).isEmpty());
+    }
+  }
+
+  @Test
   void reloadReinitializesBeanPoolAndReloadsLifecyclesInOrder() {
     final List<String> order = new ArrayList<>();
     final BeanPool realPool = BeanPool.instance();

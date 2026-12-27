@@ -52,7 +52,7 @@ public final class ValidationModel {
   public void round(final Processing processing) {
     if (pkg == null) {
       pkg = Elements.generatedPackage(
-        processing.elements(),
+        processing,
         Elements.rootTypes(processing.round(), ElementKind.CLASS, ElementKind.RECORD, ElementKind.INTERFACE),
         "validation");
     }

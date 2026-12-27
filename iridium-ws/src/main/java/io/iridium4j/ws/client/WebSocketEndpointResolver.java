@@ -57,7 +57,13 @@ public final class WebSocketEndpointResolver {
 
     final String rawHost = StringUtils.firstNonBlank(this.config.host(), DEFAULT_HOST);
     final String host = WebSocketUtils.isWildcardHost(rawHost) ? DEFAULT_HOST : rawHost;
-    final int port = this.config.port() > 0 ? this.config.port() : WebSocketConfig.DEFAULT_PORT;
+    final int port = this.config.port();
+    if (port <= 0) {
+      throw new IllegalStateException(
+          "Cannot resolve default WebSocket URL: server port is not bound ("
+              + port
+              + "); start the WebSocket server, configure iridium.ws.client.url, or pass an explicit ws:// URL");
+    }
 
     return String.format("ws://%s:%s/", host, port);
   }

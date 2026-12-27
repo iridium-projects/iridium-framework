@@ -1,7 +1,9 @@
 package io.iridium4j.web.webserver;
 
 import io.iridium4j.core.annotation.Internal;
+import io.iridium4j.core.bean.BeanPool;
 import io.iridium4j.core.component.Component;
+import io.iridium4j.core.context.ApplicationContext;
 import io.iridium4j.core.lifecycle.ApplicationLifecycle;
 import io.iridium4j.web.config.WebServerConfig;
 import lombok.NonNull;
@@ -11,7 +13,8 @@ import java.util.Optional;
 
 /**
  * Starts, stops, and reloads the discovered {@link WebServer} as part of the
- * application lifecycle.
+ * application lifecycle, updating {@link WebServerConfig#port()} with the
+ * actual bound TCP port on startup.
  */
 @Slf4j
 @Internal
@@ -33,7 +36,13 @@ public final class WebServerLifecycle implements ApplicationLifecycle {
 
   @Override
   public void start() {
-    final Optional<WebServer> found = WebServer.find();
+    this.start(ApplicationContext.wrap(BeanPool.instance()));
+  }
+
+  @Override
+  public void start(final ApplicationContext context) {
+    final BeanPool pool = context.beans();
+    final Optional<WebServer> found = WebServer.find(pool);
     if (found.isEmpty()) {
       log.debug("No WebServer implementation on classpath; skipping web server startup");
       return;
@@ -41,19 +50,33 @@ public final class WebServerLifecycle implements ApplicationLifecycle {
 
     final WebServer server = found.get();
     final String host = this.config.host();
-    final int port = this.config.port();
+    final int port = this.config.configuredPort();
 
+    server.registerRoutes(pool);
     server.start(port, host);
-    this.registerRoutesOrStop(server);
 
     this.running = server;
-    log.info("Iridium application listening on {}:{}", host, port);
+    final int boundPort = server.port() > 0 ? server.port() : port;
+    this.config.bindPort(boundPort);
+    log.info("Iridium application listening on {}:{}", host, boundPort);
+  }
+
+  /**
+   * Returns the bound local TCP port of the running server, or {@code -1} when
+   * not running.
+   *
+   * @return the bound port, or {@code -1}
+   */
+  public int port() {
+    final WebServer server = this.running;
+    return server == null ? -1 : server.port();
   }
 
   @Override
   public void stop() {
     final WebServer server = this.running;
     this.running = null;
+    this.config.resetPort();
 
     if (server == null) {
       return;
@@ -64,34 +87,23 @@ public final class WebServerLifecycle implements ApplicationLifecycle {
 
   @Override
   public void reload() {
+    this.reload(ApplicationContext.wrap(BeanPool.instance()));
+  }
+
+  @Override
+  public void reload(final ApplicationContext context) {
+    final BeanPool pool = context.beans();
     final WebServer server = this.running;
     if (server != null) {
-      server.registerRoutes();
+      server.registerRoutes(pool);
       return;
     }
 
-    WebServer.find().ifPresent(WebServer::registerRoutes);
+    WebServer.find(pool).ifPresent(found -> found.registerRoutes(pool));
   }
 
   @Override
   public boolean keepAlive() {
     return this.running != null;
-  }
-
-  private void registerRoutesOrStop(final WebServer server) {
-    try {
-      server.registerRoutes();
-    } catch (final RuntimeException | Error failure) {
-      this.stopQuietly(server, failure);
-      throw failure;
-    }
-  }
-
-  private void stopQuietly(final WebServer server, final Throwable primary) {
-    try {
-      server.stop();
-    } catch (final RuntimeException | Error stopFailure) {
-      primary.addSuppressed(stopFailure);
-    }
   }
 }

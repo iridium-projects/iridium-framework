@@ -44,11 +44,16 @@ import io.iridium4j.codegen.model.Mirrors;
  */
 public final class BeanRegistration {
 
-  /** The current annotation-processing context. */
+  /**
+   * The current annotation-processing context.
+   */
   public final Processing processing;
-  /** The registrar receiving generated bean definitions. */
+  /**
+   * The registrar receiving generated bean definitions.
+   */
   public final Registrar registrar;
   private final List<ArgumentBinder> binders;
+  private final List<ConstructorResolver> constructorResolvers;
   private final Set<String> names;
   private final BeanMetadata metadata;
   private final List<BeanDependencySpec> pendingDependencies = new ArrayList<>();
@@ -57,7 +62,7 @@ public final class BeanRegistration {
    * Creates a registration context.
    *
    * @param processing the current annotation-processing context
-   * @param registrar the registrar that receives bean definitions
+   * @param registrar  the registrar that receives bean definitions
    */
   public BeanRegistration(final Processing processing, final Registrar registrar) {
     this(processing, registrar, new LinkedHashSet<>(), new BeanMetadata());
@@ -68,10 +73,14 @@ public final class BeanRegistration {
    * names across processing rounds.
    *
    * @param processing the current annotation-processing context
-   * @param registrar the registrar that receives bean definitions
-   * @param names the shared set of claimed bean names
+   * @param registrar  the registrar that receives bean definitions
+   * @param names      the shared set of claimed bean names
    */
-  public BeanRegistration(final Processing processing, final Registrar registrar, final Set<String> names) {
+  public BeanRegistration(
+    final Processing processing,
+    final Registrar registrar,
+    final Set<String> names
+  ) {
     this(processing, registrar, names, new BeanMetadata());
   }
 
@@ -80,9 +89,9 @@ public final class BeanRegistration {
    * names and bean graph metadata across processing rounds.
    *
    * @param processing the current annotation-processing context
-   * @param registrar the registrar that receives bean definitions
-   * @param names the shared set of claimed bean names
-   * @param metadata the shared bean graph metadata collector
+   * @param registrar  the registrar that receives bean definitions
+   * @param names      the shared set of claimed bean names
+   * @param metadata   the shared bean graph metadata collector
    */
   public BeanRegistration(
     final Processing processing,
@@ -90,24 +99,60 @@ public final class BeanRegistration {
     final Set<String> names,
     final BeanMetadata metadata
   ) {
+    this(
+      processing,
+      registrar,
+      names,
+      metadata,
+      ServiceLoader.load(ArgumentBinder.class, ArgumentBinder.class.getClassLoader())
+        .stream()
+        .map(ServiceLoader.Provider::get)
+        .toList(),
+      ServiceLoader.load(ConstructorResolver.class, ConstructorResolver.class.getClassLoader())
+        .stream()
+        .map(ServiceLoader.Provider::get)
+        .toList()
+    );
+  }
+
+  /**
+   * Creates a registration context with explicit argument binders and
+   * constructor resolvers.
+   *
+   * @param processing           the current annotation-processing context
+   * @param registrar            the registrar that receives bean definitions
+   * @param names                the shared set of claimed bean names
+   * @param metadata             the shared bean graph metadata collector
+   * @param binders              the argument binders to apply
+   * @param constructorResolvers the constructor resolvers to consult
+   */
+  BeanRegistration(
+    final Processing processing,
+    final Registrar registrar,
+    final Set<String> names,
+    final BeanMetadata metadata,
+    final List<ArgumentBinder> binders,
+    final List<ConstructorResolver> constructorResolvers
+  ) {
     this.processing = processing;
     this.registrar = registrar;
     this.names = names;
     this.metadata = metadata;
-    this.binders = ServiceLoader.load(ArgumentBinder.class, ArgumentBinder.class.getClassLoader())
-      .stream()
-      .map(ServiceLoader.Provider::get)
-      .toList();
+    this.binders = List.copyOf(binders);
+    this.constructorResolvers = List.copyOf(constructorResolvers);
   }
 
   /**
    * Returns all types in the current round annotated with the given annotation.
    *
    * @param annotation the annotation type to match
-   * @param kind the element kind the annotated types must have
+   * @param kind       the element kind the annotated types must have
    * @return the matching types
    */
-  public Set<TypeElement> types(final Class<? extends Annotation> annotation, final ElementKind kind) {
+  public Set<TypeElement> types(
+    final Class<? extends Annotation> annotation,
+    final ElementKind kind
+  ) {
     return Elements.annotatedTypes(processing.round(), annotation, kind);
   }
 
@@ -136,7 +181,7 @@ public final class BeanRegistration {
    * Attempts to reserve a bean name, reporting an error on collision.
    *
    * @param element the originating element used for diagnostics
-   * @param name the bean name to claim
+   * @param name    the bean name to claim
    * @return {@code true} if the name was free and is now claimed
    */
   public boolean claim(final Element element, final String name) {
@@ -161,7 +206,7 @@ public final class BeanRegistration {
   /**
    * Registers a bean expression under the given name.
    *
-   * @param name the bean name
+   * @param name  the bean name
    * @param value the expression that produces the bean
    */
   public void put(final String name, final Expr value) {
@@ -172,19 +217,25 @@ public final class BeanRegistration {
   /**
    * Claims a bean name and registers a lazy bean factory under that name.
    *
-   * @param origin the originating element used for diagnostics
-   * @param name the bean name
-   * @param type the bean's declared type
+   * @param origin  the originating element used for diagnostics
+   * @param name    the bean name
+   * @param type    the bean's declared type
    * @param factory the expression that produces the bean
    * @return {@code true} if the name was claimed and registered
    */
-  public boolean register(final Element origin, final String name, final TypeRef type, final Expr factory) {
+  public boolean register(
+    final Element origin,
+    final String name,
+    final TypeRef type,
+    final Expr factory
+  ) {
     if (!claim(origin, name)) {
       pendingDependencies.clear();
       return false;
     }
+
     registrar.register(name, type, factory);
-    recordBean(origin, name, type, inferKind(origin, typeName(type)));
+    recordBean(origin, name, type, inferKind(origin));
     return true;
   }
 
@@ -192,11 +243,11 @@ public final class BeanRegistration {
    * Registers a lazy bean factory for a bean name that was already claimed via
    * {@link #claim(Element, String)}.
    *
-   * @param origin the originating element
-   * @param name the already-claimed bean name
-   * @param type the bean's declared type
+   * @param origin  the originating element
+   * @param name    the already-claimed bean name
+   * @param type    the bean's declared type
    * @param factory the expression that produces the bean
-   * @param kind the bean creation kind recorded in bean graph metadata
+   * @param kind    the bean creation kind recorded in bean graph metadata
    */
   public void registerClaimed(
     final Element origin,
@@ -212,13 +263,18 @@ public final class BeanRegistration {
   /**
    * Claims a bean name and registers a lazy bean factory under that name.
    *
-   * @param origin the originating element used for diagnostics
-   * @param name the bean name
-   * @param type the bean's declared class
+   * @param origin  the originating element used for diagnostics
+   * @param name    the bean name
+   * @param type    the bean's declared class
    * @param factory the expression that produces the bean
    * @return {@code true} if the name was claimed and registered
    */
-  public boolean register(final Element origin, final String name, final Class<?> type, final Expr factory) {
+  public boolean register(
+    final Element origin,
+    final String name,
+    final Class<?> type,
+    final Expr factory
+  ) {
     return register(origin, name, TypeRef.of(type), factory);
   }
 
@@ -226,7 +282,7 @@ public final class BeanRegistration {
    * Claims the default bean name for a type and registers a lazy bean factory
    * for it.
    *
-   * @param type the bean type
+   * @param type    the bean type
    * @param factory the expression that produces the bean
    * @return {@code true} if the name was claimed and registered
    */
@@ -290,9 +346,11 @@ public final class BeanRegistration {
     if (Mirrors.meta(type, Register.class) != null) {
       return true;
     }
+
     if (type.getKind() != ElementKind.CLASS || type.getModifiers().contains(Modifier.ABSTRACT)) {
       return false;
     }
+
     return Mirrors.inheritedMeta(processing.types(), type, Register.class, Register::inherited) != null;
   }
 
@@ -300,7 +358,7 @@ public final class BeanRegistration {
    * Validates that a method is declared on a registered type whose bean name
    * has been claimed, reporting diagnostics otherwise.
    *
-   * @param method the annotated method
+   * @param method         the annotated method
    * @param annotationName the simple annotation name used in error messages
    * @return the enclosing type element, or {@code null} when validation fails
    */
@@ -365,8 +423,8 @@ public final class BeanRegistration {
    * <p>Parameters with no binder fall back to a pool lookup by parameter type.
    *
    * @param executable the constructor or method whose arguments are bound; may
-   *     be {@code null}, in which case an empty list is returned
-   * @param pool the expression used for fallback pool lookups
+   *                   be {@code null}, in which case an empty list is returned
+   * @param pool       the expression used for fallback pool lookups
    * @return the argument expressions in declaration order
    */
   public List<Expr> args(final ExecutableElement executable, final Expr pool) {
@@ -376,7 +434,7 @@ public final class BeanRegistration {
     }
 
     for (final VariableElement parameter : executable.getParameters()) {
-      args.add(bind(parameter).orElseGet(() -> resolvePoolArg(parameter.asType(), pool)));
+      args.add(this.bind(parameter, pool).orElseGet(() -> this.resolvePoolArg(parameter.asType(), pool)));
     }
 
     return args;
@@ -384,8 +442,8 @@ public final class BeanRegistration {
 
   private Expr resolvePoolArg(final TypeMirror type, final Expr pool) {
     if (type instanceof final DeclaredType declared
-        && declared.asElement() instanceof final TypeElement element
-        && declared.getTypeArguments().size() == 1) {
+      && declared.asElement() instanceof final TypeElement element
+      && declared.getTypeArguments().size() == 1) {
       final String qualified = element.getQualifiedName().toString();
       final TypeMirror argument = declared.getTypeArguments().getFirst();
       if ("java.util.List".equals(qualified)) {
@@ -406,6 +464,7 @@ public final class BeanRegistration {
 
   private void recordBean(final Element origin, final String name, final TypeRef type, final String kind) {
     final String qualifiedType = typeName(type);
+
     metadata.addBean(new BeanSpec(
       name,
       qualifiedType,
@@ -425,19 +484,23 @@ public final class BeanRegistration {
 
   private List<String> supertypes(final Element origin, final String qualifiedType) {
     TypeElement element = null;
-    if (origin instanceof final TypeElement typeElement
-        && typeElement.getQualifiedName() != null
-        && qualifiedType.equals(typeElement.getQualifiedName().toString())) {
-      element = typeElement;
+    if (origin instanceof final TypeElement typeElement) {
+      if (qualifiedType.equals(typeElement.getQualifiedName().toString())) {
+        element = typeElement;
+      }
     }
+
     if (element == null && processing.elements() != null) {
       element = processing.elements().getTypeElement(qualifiedType);
     }
+
     if (element == null || element.asType() == null || processing.types() == null) {
       return List.of();
     }
+
     final Set<String> collected = new LinkedHashSet<>();
-    collectSupertypes(element.asType(), collected);
+    this.collectSupertypes(element.asType(), collected);
+
     collected.remove("java.lang.Object");
     return List.copyOf(collected);
   }
@@ -449,24 +512,28 @@ public final class BeanRegistration {
     }
     for (final TypeMirror supertype : direct) {
       if (!(supertype instanceof final DeclaredType declared)
-          || !(declared.asElement() instanceof final TypeElement element)
-          || element.getQualifiedName() == null) {
+        || !(declared.asElement() instanceof final TypeElement element)) {
         continue;
+      } else {
+        element.getQualifiedName();
       }
+
       final String name = element.getQualifiedName().toString();
       if (!"java.lang.Object".equals(name) && collected.add(name)) {
-        collectSupertypes(supertype, collected);
+        this.collectSupertypes(supertype, collected);
       }
     }
   }
 
-  private static String inferKind(final Element origin, final String qualifiedType) {
+  private static String inferKind(final Element origin) {
     if (origin instanceof ExecutableElement) {
       return "factory";
     }
+
     if (origin instanceof TypeElement) {
       return "component";
     }
+
     return "custom";
   }
 
@@ -474,21 +541,36 @@ public final class BeanRegistration {
     if (type instanceof final ClassRef classRef) {
       return classRef.canonicalName();
     }
+
     if (type instanceof final ParameterizedRef parameterized) {
       return typeName(parameterized.raw());
     }
+
     return type.toString();
   }
 
   /**
-   * Attempts to bind a single parameter using the registered binders.
+   * Attempts to bind a single parameter using the registered binders and the
+   * registrar's default pool expression.
    *
    * @param parameter the parameter to bind
    * @return the first binder result, or empty if none applies
    */
   public Optional<Expr> bind(final VariableElement parameter) {
-    for (final ArgumentBinder binder : binders) {
-      final Optional<Expr> bound = binder.bind(parameter, processing);
+    return this.bind(parameter, this.pool());
+  }
+
+  /**
+   * Attempts to bind a single parameter using the registered binders and the
+   * supplied pool expression.
+   *
+   * @param parameter the parameter to bind
+   * @param pool      expression referring to the active {@code BeanPool}
+   * @return the first binder result, or empty if none applies
+   */
+  public Optional<Expr> bind(final VariableElement parameter, final Expr pool) {
+    for (final ArgumentBinder binder : this.binders) {
+      final Optional<Expr> bound = binder.bind(parameter, this.processing, pool);
       if (bound.isPresent()) {
         return bound;
       }
@@ -497,21 +579,69 @@ public final class BeanRegistration {
   }
 
   /**
+   * Finds the target constructor for a type without emitting compiler
+   * diagnostics.
+   *
+   * @param type the type to inspect
+   * @return the selected constructor, or empty if none can be selected
+   */
+  public Optional<ExecutableElement> findConstructor(final TypeElement type) {
+    for (final ConstructorResolver resolver : this.constructorResolvers) {
+      final Optional<ConstructorResolver.Resolution> outcome = resolver.resolve(type);
+      if (outcome.isPresent()) {
+        return switch (outcome.get()) {
+          case ConstructorResolver.Resolution.Resolved(final ExecutableElement constructor) -> Optional.of(constructor);
+          case ConstructorResolver.Resolution.Rejected _ -> Optional.empty();
+        };
+      }
+    }
+
+    return Optional.ofNullable(Elements.constructor(type));
+  }
+
+  /**
+   * Resolves the target constructor for a type, reporting a compiler
+   * diagnostic when resolution fails.
+   *
+   * @param type the type to instantiate
+   * @return the selected constructor, or empty when invalid
+   */
+  public Optional<ExecutableElement> resolveConstructor(final TypeElement type) {
+    for (final ConstructorResolver resolver : this.constructorResolvers) {
+      final Optional<ConstructorResolver.Resolution> outcome = resolver.resolve(type);
+      if (outcome.isPresent()) {
+        return switch (outcome.get()) {
+          case ConstructorResolver.Resolution.Resolved(final ExecutableElement constructor) -> Optional.of(constructor);
+          case ConstructorResolver.Resolution.Rejected(final Element target, final String message) -> {
+            this.error(target, message);
+            yield Optional.empty();
+          }
+        };
+      }
+    }
+
+    final ExecutableElement constructor = Elements.constructor(type);
+    if (constructor == null) {
+      this.error(type, "type must have exactly one constructor");
+      return Optional.empty();
+    }
+
+    return Optional.of(constructor);
+  }
+
+  /**
    * Builds a constructor-call expression for the given type.
    *
-   * <p>The type must have exactly one constructor; otherwise an error is
-   * reported and a {@code null} expression is returned.
+   * <p>The target constructor is selected through registered
+   * {@link ConstructorResolver} providers, falling back to the single
+   * constructor rule when no resolver claims the type.
    *
    * @param type the type to instantiate
    * @return an expression that constructs the type
    */
   public Expr construct(final TypeElement type) {
-    final ExecutableElement constructor = Elements.constructor(type);
-    if (constructor == null) {
-      error(type, "type must have exactly one constructor");
-      return Expr.nil();
-    }
-
-    return Exprs.new_(Types.of(type.asType()), args(constructor));
+    return this.resolveConstructor(type)
+      .map(constructor -> Exprs.new_(Types.of(type.asType()), this.args(constructor)))
+      .orElseGet(Expr::nil);
   }
 }

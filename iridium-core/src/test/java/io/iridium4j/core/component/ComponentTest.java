@@ -17,9 +17,7 @@ final class ComponentTest {
     assertTrue(Internal.class.isAnnotation());
     assertNotNull(Sample.class.getAnnotation(Component.class));
     assertEquals(0, DefaultMiddleware.class.getAnnotation(Middleware.class).priority());
-    assertFalse(DefaultMiddleware.class.getAnnotation(Middleware.class).blocking());
     assertEquals(-10, PrioritizedMiddleware.class.getAnnotation(Middleware.class).priority());
-    assertTrue(PrioritizedMiddleware.class.getAnnotation(Middleware.class).blocking());
     assertTrue(Sample.class.getDeclaredMethod("make").isAnnotationPresent(Bean.class) || Bean.class.isAnnotation());
   }
 
@@ -48,7 +46,7 @@ final class ComponentTest {
   static final class DefaultMiddleware {
   }
 
-  @Middleware(priority = -10, blocking = true)
+  @Middleware(priority = -10)
   static final class PrioritizedMiddleware {
   }
 }

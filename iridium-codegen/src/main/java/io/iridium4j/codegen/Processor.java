@@ -9,6 +9,8 @@ import javax.lang.model.SourceVersion;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.util.Elements;
 import javax.lang.model.util.Types;
+import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -20,14 +22,26 @@ import java.util.Set;
  */
 public abstract class Processor extends AbstractProcessor {
 
-  /** Element utilities for the current compilation. */
+  /**
+   * Element utilities for the current compilation.
+   */
   protected Elements elements;
-  /** Type utilities for the current compilation. */
+  /**
+   * Type utilities for the current compilation.
+   */
   protected Types types;
-  /** Source and resource file creator. */
+  /**
+   * Source and resource file creator.
+   */
   protected Filer filer;
-  /** Reporter for compilation diagnostics. */
+  /**
+   * Reporter for compilation diagnostics.
+   */
   protected Messager messager;
+  /**
+   * Compiler processor options ({@code -Akey=value}).
+   */
+  protected Map<String, String> options = Map.of();
 
   /**
    * Captures the processing utilities and delegates to the superclass.
@@ -41,6 +55,9 @@ public abstract class Processor extends AbstractProcessor {
     this.types = processingEnv.getTypeUtils();
     this.filer = processingEnv.getFiler();
     this.messager = processingEnv.getMessager();
+
+    final Map<String, String> rawOptions = processingEnv.getOptions();
+    this.options = rawOptions == null ? Map.of() : Map.copyOf(rawOptions);
   }
 
   /**
@@ -54,23 +71,38 @@ public abstract class Processor extends AbstractProcessor {
   }
 
   /**
+   * Declares support for Iridium's standard codegen compiler options in
+   * addition to any options declared by subclasses.
+   *
+   * @return the supported option keys
+   */
+  @Override
+  public Set<String> getSupportedOptions() {
+    final Set<String> supported = new LinkedHashSet<>(super.getSupportedOptions());
+    supported.add(io.iridium4j.codegen.model.Elements.CODEGEN_SCOPE_OPTION);
+    return Set.copyOf(supported);
+  }
+
+  /**
    * Dispatching entry point; calls {@link #process(Processing)} during normal
    * rounds and {@link #finish(Processing)} once processing is over.
    *
    * <p>This method is final so subclasses cannot bypass the round lifecycle.
    *
    * @param annotations the annotations requested for this round
-   * @param roundEnv the current round environment
+   * @param roundEnv    the current round environment
    * @return always {@code false} so other processors may claim the annotations
    */
   @Override
   public final boolean process(final Set<? extends TypeElement> annotations, final RoundEnvironment roundEnv) {
-    final Processing processing = new Processing(types, elements, messager, filer, roundEnv);
+    final Processing processing = new Processing(
+      this.types, this.elements, this.messager, this.filer, roundEnv, this.options
+    );
     if (roundEnv.processingOver()) {
-      finish(processing);
+      this.finish(processing);
       return false;
     }
-    process(processing);
+    this.process(processing);
     return false;
   }
 

@@ -1,5 +1,7 @@
 package io.iridium4j.ws;
 
+import io.iridium4j.core.bean.BeanPool;
+import io.iridium4j.core.component.Component;
 import io.iridium4j.core.result.Result;
 import io.iridium4j.core.util.PathUtils;
 import io.iridium4j.core.util.StringUtils;
@@ -19,6 +21,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * {@link WebSocketEndpoint}, decodes the frame with the session codec, validates
  * the payload, then invokes the matching handler.
  */
+@Component
 public final class WebSocketRouter implements WebSocketHandler {
 
   private final Map<String, WebSocketEndpoint> endpoints = new ConcurrentHashMap<>();
@@ -201,16 +204,39 @@ public final class WebSocketRouter implements WebSocketHandler {
   }
 
   /**
-   * Creates a router populated by all registered {@link WebSocketRegistrar}
-   * providers.
+   * Removes all registered endpoints and active sessions from this router.
+   */
+  public void clear() {
+    this.endpoints.clear();
+    this.active.clear();
+  }
+
+  /**
+   * Creates or reloads a router populated by all registered
+   * {@link WebSocketRegistrar} providers against {@link BeanPool#instance()}.
    *
    * @return the populated router
    */
   public static WebSocketRouter load() {
-    final WebSocketRouter router = new WebSocketRouter();
+    return load(BeanPool.instance());
+  }
+
+  /**
+   * Creates or reloads a router populated by all registered
+   * {@link WebSocketRegistrar} providers against {@code pool}. When a
+   * {@link WebSocketRouter} bean exists in {@code pool}, it is cleared and
+   * repopulated in place so beans injecting the router observe active endpoints.
+   *
+   * @param pool the bean pool supplying WebSocket controller instances
+   * @return the populated router
+   */
+  public static WebSocketRouter load(final BeanPool pool) {
+    final BeanPool effectivePool = pool != null ? pool : BeanPool.instance();
+    final WebSocketRouter router = effectivePool.find(WebSocketRouter.class).orElseGet(WebSocketRouter::new);
+    router.clear();
 
     for (final WebSocketRegistrar registrar : ServiceLoader.load(WebSocketRegistrar.class)) {
-      registrar.register(router);
+      registrar.register(router, effectivePool);
     }
 
     return router;

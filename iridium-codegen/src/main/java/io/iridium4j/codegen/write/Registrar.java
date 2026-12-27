@@ -25,6 +25,8 @@ public final class Registrar {
   private final Class<?> implemented;
   private final TypeRef parameterType;
   private final String parameter;
+  private final TypeRef secondParameterType;
+  private final String secondParameter;
   private final String author;
   private final List<Consumer<Block>> statements = new ArrayList<>();
   private final List<Consumer<NestedTypes>> nested = new ArrayList<>();
@@ -34,12 +36,16 @@ public final class Registrar {
     final Class<?> implemented,
     final Class<?> parameterType,
     final String parameter,
+    final Class<?> secondParameterType,
+    final String secondParameter,
     final String author
   ) {
     this.name = name;
     this.implemented = implemented;
     this.parameterType = TypeRef.of(parameterType);
     this.parameter = parameter;
+    this.secondParameterType = secondParameterType == null ? null : TypeRef.of(secondParameterType);
+    this.secondParameter = secondParameter;
     this.author = author;
   }
 
@@ -79,16 +85,64 @@ public final class Registrar {
     final String parameterName,
     final String author
   ) {
-    return new Registrar(name, implemented, parameter, parameterName, author);
+    return new Registrar(name, implemented, parameter, parameterName, null, null, author);
   }
 
   /**
-   * Returns the expression that references the bean pool parameter.
+   * Creates a registrar for a generated implementation of a two-parameter
+   * service interface attributed to the given generating module.
    *
-   * @return the pool access expression
+   * @param name                the generated type's simple name
+   * @param implemented         the service interface implemented by the generated type
+   * @param parameter           the type of the first {@code register} parameter
+   * @param parameterName       the name of the first {@code register} parameter
+   * @param secondParameter     the type of the second {@code register} parameter
+   * @param secondParameterName the name of the second {@code register} parameter
+   * @param author              the generating module or tool name
+   * @return a new registrar
+   */
+  public static Registrar of(
+    final String name,
+    final Class<?> implemented,
+    final Class<?> parameter,
+    final String parameterName,
+    final Class<?> secondParameter,
+    final String secondParameterName,
+    final String author
+  ) {
+    return new Registrar(
+      name,
+      implemented,
+      parameter,
+      parameterName,
+      secondParameter,
+      secondParameterName,
+      author
+    );
+  }
+
+  /**
+   * Returns the expression that references the first parameter.
+   *
+   * @return the first parameter access expression
    */
   public Expr pool() {
-    return Exprs.name(parameter);
+    return Exprs.name(this.parameter);
+  }
+
+  /**
+   * Returns the expression that references the second {@code register}
+   * parameter.
+   *
+   * @return the second parameter access expression
+   * @throws IllegalStateException if this registrar was created with only one parameter
+   */
+  public Expr secondParameter() {
+    if (this.secondParameter == null) {
+      throw new IllegalStateException("Registrar '" + this.name + "' does not declare a second parameter");
+    }
+
+    return Exprs.name(this.secondParameter);
   }
 
   /**
@@ -192,9 +246,13 @@ public final class Registrar {
 
       type.method("register", method -> {
         method.public_().overrides();
-        method.parameter(parameterType, parameter);
+        method.parameter(this.parameterType, this.parameter);
+        if (this.secondParameterType != null && this.secondParameter != null) {
+          method.parameter(this.secondParameterType, this.secondParameter);
+        }
+
         method.body(body -> {
-          for (final Consumer<Block> statement : statements) {
+          for (final Consumer<Block> statement : this.statements) {
             statement.accept(body);
           }
         });

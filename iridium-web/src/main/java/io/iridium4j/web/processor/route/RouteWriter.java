@@ -82,17 +82,45 @@ public final class RouteWriter {
   }
 
   /**
-   * Builds constructor arguments that resolve an instance from the bean pool.
+   * Builds constructor arguments that resolve an instance from the singleton
+   * bean pool.
    *
    * @param constructor the constructor to resolve arguments for
-   * @param processing the annotation-processing context
+   * @param processing  the annotation-processing context
    * @return the constructor argument expressions
    */
   public List<Expr> args(final ExecutableElement constructor, final Processing processing) {
+    return this.args(constructor, processing, this.beanLookup());
+  }
+
+  /**
+   * Resolves the target constructor for a bean type through
+   * {@link BeanRegistration}, reporting any compiler diagnostics.
+   *
+   * @param type the type whose target constructor should be resolved
+   * @return the resolved constructor, or empty when invalid
+   */
+  public Optional<ExecutableElement> resolveConstructor(final TypeElement type) {
+    return new BeanRegistration(
+      this.processing,
+      Registrar.of("_", Object.class, Object.class, "pool")
+    ).resolveConstructor(type);
+  }
+
+  /**
+   * Builds constructor arguments that resolve an instance from the supplied
+   * bean pool expression.
+   *
+   * @param constructor the constructor to resolve arguments for
+   * @param processing  the annotation-processing context
+   * @param pool        expression referring to the active {@link BeanPool}
+   * @return the constructor argument expressions
+   */
+  public List<Expr> args(final ExecutableElement constructor, final Processing processing, final Expr pool) {
     return new BeanRegistration(
       processing,
       Registrar.of("_", Object.class, Object.class, "pool")
-    ).args(constructor, beanLookup());
+    ).args(constructor, pool);
   }
 
   /**
@@ -143,12 +171,12 @@ public final class RouteWriter {
   }
 
   /**
-   * Emits a {@link Handler} type for a controller method and returns an
-   * expression instantiating it.
+   * Emits a {@link Handler} type for a controller method using the singleton
+   * bean pool and returns an expression instantiating it.
    *
-   * @param nested the nested-type builder receiving the generated handler
+   * @param nested     the nested-type builder receiving the generated handler
    * @param controller the controller type
-   * @param method the controller method
+   * @param method     the controller method
    * @return the handler instantiation expression, or empty when a parameter
    *     cannot be bound
    */
@@ -156,6 +184,28 @@ public final class RouteWriter {
     final NestedTypes nested,
     final TypeElement controller,
     final ExecutableElement method
+  ) {
+    return this.routeHandler(nested, controller, method, null);
+  }
+
+  /**
+   * Emits a {@link Handler} type for a controller method and returns an
+   * expression instantiating it. When {@code pool} is non-null, the generated
+   * handler constructor accepts a {@link BeanPool} instead of reading the
+   * static singleton.
+   *
+   * @param nested     the nested-type builder receiving the generated handler
+   * @param controller the controller type
+   * @param method     the controller method
+   * @param pool       expression referring to the active {@link BeanPool}, or {@code null}
+   * @return the handler instantiation expression, or empty when a parameter
+   *     cannot be bound
+   */
+  public Optional<Expr> routeHandler(
+    final NestedTypes nested,
+    final TypeElement controller,
+    final ExecutableElement method,
+    final Expr pool
   ) {
     final TypeRef controllerType = Types.of(controller.asType());
     final Body body = new Body();
@@ -201,9 +251,18 @@ public final class RouteWriter {
       type.implements_(Handler.class);
 
       type.field(controllerType, "controller", field -> field.private_().final_());
-      type.constructor(constructor -> constructor.body(init -> init.assign(
-        Exprs.name("controller"),
-        Exprs.invokeStatic(BeanPool.class, "instance").invoke("get", Exprs.classLit(controllerType)))));
+      type.constructor(constructor -> {
+        if (pool != null) {
+          constructor.parameter(BeanPool.class, "_pool");
+          constructor.body(init -> init.assign(
+            Exprs.name("controller"),
+            Exprs.name("_pool").invoke("get", Exprs.classLit(controllerType))));
+        } else {
+          constructor.body(init -> init.assign(
+            Exprs.name("controller"),
+            Exprs.invokeStatic(BeanPool.class, "instance").invoke("get", Exprs.classLit(controllerType))));
+        }
+      });
 
       type.method("handle", handle -> {
         handle.public_().overrides();
@@ -234,7 +293,9 @@ public final class RouteWriter {
     for (final var configure : body.nested()) {
       configure.accept(nested);
     }
-    return Optional.of(Exprs.new_(TypeRef.of(name)));
+    return Optional.of(pool != null
+      ? Exprs.new_(TypeRef.of(name), pool)
+      : Exprs.new_(TypeRef.of(name)));
   }
 
   private void validate(final Body body, final Expr value) {
@@ -252,6 +313,13 @@ public final class RouteWriter {
     return Exprs.name(escaped);
   }
 
+  /**
+   * Extracts and validates the {@link ResponseType} declared by
+   * {@link Produces} on a controller method.
+   *
+   * @param method the controller method to inspect
+   * @return the declared response type, or empty when absent or invalid
+   */
   Optional<ResponseType> responseTypeOf(final ExecutableElement method) {
     final AnnotationMirror mirror = Mirrors.of(method, Produces.class);
     if (mirror == null) {
@@ -279,7 +347,13 @@ public final class RouteWriter {
     return Optional.of(type);
   }
 
-
+  /**
+   * Reports whether an element is annotated directly or meta-annotated with
+   * {@link Blocking}.
+   *
+   * @param element the controller type or method to inspect
+   * @return {@code true} if the element should execute on a blocking thread
+   */
   static boolean isBlocking(final Element element) {
     if (element.getAnnotation(Blocking.class) != null) {
       return true;

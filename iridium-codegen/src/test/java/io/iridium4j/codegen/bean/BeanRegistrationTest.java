@@ -145,6 +145,60 @@ final class BeanRegistrationTest {
     assertTrue(args.get(1).toString().contains("find"));
   }
 
+  @Test
+  void resolvesAndRejectsConstructorsThroughConstructorResolver() {
+    final Messager messager = mock(Messager.class);
+    final Processing processing = new Processing(
+      mock(javax.lang.model.util.Types.class),
+      mock(javax.lang.model.util.Elements.class),
+      messager,
+      mock(javax.annotation.processing.Filer.class),
+      mock(RoundEnvironment.class)
+    );
+    final Registrar registrar = Registrar.of("Reg", Runnable.class, Object.class, "pool");
+
+    final TypeElement target = mock(TypeElement.class);
+    final Name qualified = mock(Name.class);
+    when(qualified.toString()).thenAnswer(invocation -> "app.Multi");
+    when(target.getQualifiedName()).thenAnswer(invocation -> qualified);
+    final DeclaredType declared = mock(DeclaredType.class);
+    when(declared.getKind()).thenAnswer(invocation -> TypeKind.DECLARED);
+    when(declared.asElement()).thenAnswer(invocation -> target);
+    when(declared.getTypeArguments()).thenAnswer(invocation -> List.<TypeMirror>of());
+    when(target.asType()).thenAnswer(invocation -> declared);
+
+    final ExecutableElement selected = mock(ExecutableElement.class);
+    when(selected.getKind()).thenAnswer(invocation -> ElementKind.CONSTRUCTOR);
+    when(selected.getParameters()).thenAnswer(invocation -> List.<VariableElement>of());
+
+    final BeanRegistration resolving = new BeanRegistration(
+      processing,
+      registrar,
+      new java.util.LinkedHashSet<>(),
+      new BeanMetadata(),
+      List.of(),
+      List.of(type -> Optional.of(new ConstructorResolver.Resolution.Resolved(selected)))
+    );
+
+    assertEquals(Optional.of(selected), resolving.findConstructor(target));
+    assertEquals(Optional.of(selected), resolving.resolveConstructor(target));
+    assertInstanceOf(NewExpr.class, resolving.construct(target));
+
+    final BeanRegistration rejecting = new BeanRegistration(
+      processing,
+      registrar,
+      new java.util.LinkedHashSet<>(),
+      new BeanMetadata(),
+      List.of(),
+      List.of(type -> Optional.of(new ConstructorResolver.Resolution.Rejected(type, "ambiguous constructors")))
+    );
+
+    assertTrue(rejecting.findConstructor(target).isEmpty());
+    assertTrue(rejecting.resolveConstructor(target).isEmpty());
+    assertInstanceOf(io.iridium4j.forgery.expr.NullExpr.class, rejecting.construct(target));
+    verify(messager, org.mockito.Mockito.times(2)).printMessage(Diagnostic.Kind.ERROR, "ambiguous constructors", target);
+  }
+
   private static VariableElement parameterWithType(final String rawQualified, final TypeMirror typeArg) {
     final TypeElement rawElement = mock(TypeElement.class);
     final Name rawName = mock(Name.class);

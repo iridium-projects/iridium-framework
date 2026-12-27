@@ -119,6 +119,67 @@ final class BeanProcessorTest {
     assertFalse(source.contains("\"api\""));
   }
 
+  @Test
+  void ordersAndRegistersMultiConstructorBeanUsingInjectConstructor() throws Exception {
+    final Elements elements = mock(Elements.class);
+    final Types types = mock(Types.class);
+    final StringWriter generated = new StringWriter();
+    final ProcessingEnvironment env = environment(elements, types, generated);
+
+    final BeanProcessor processor = new BeanProcessor();
+    processor.init(env);
+
+    final TypeElement dep = type("ClockService", "app.ClockService", "");
+    final ExecutableElement depCtor = mock(ExecutableElement.class);
+    when(depCtor.getKind()).thenAnswer(invocation -> ElementKind.CONSTRUCTOR);
+    when(depCtor.getParameters()).thenAnswer(invocation -> List.of());
+    when(depCtor.getAnnotationMirrors()).thenAnswer(invocation -> List.of());
+    when(dep.getEnclosedElements()).thenAnswer(invocation -> List.<Element>of(depCtor));
+
+    final TypeElement service = type("OrderService", "app.OrderService", "");
+    final ExecutableElement fallbackCtor = mock(ExecutableElement.class);
+    when(fallbackCtor.getKind()).thenAnswer(invocation -> ElementKind.CONSTRUCTOR);
+    when(fallbackCtor.getParameters()).thenAnswer(invocation -> List.of());
+    when(fallbackCtor.getAnnotationMirrors()).thenAnswer(invocation -> List.of());
+
+    final VariableElement depParam = mock(VariableElement.class);
+    when(depParam.asType()).thenAnswer(invocation -> dep.asType());
+    when(depParam.getAnnotationMirrors()).thenAnswer(invocation -> List.of());
+
+    final ExecutableElement injectCtor = mock(ExecutableElement.class);
+    when(injectCtor.getKind()).thenAnswer(invocation -> ElementKind.CONSTRUCTOR);
+    when(injectCtor.getParameters()).thenAnswer(invocation -> List.of(depParam));
+    when(injectCtor.getAnnotationMirrors()).thenAnswer(invocation -> List.of());
+    when(injectCtor.getAnnotation(io.iridium4j.core.component.Inject.class)).thenAnswer(
+      invocation -> new io.iridium4j.core.component.Inject() {
+        @Override
+        public Class<? extends java.lang.annotation.Annotation> annotationType() {
+          return io.iridium4j.core.component.Inject.class;
+        }
+      }
+    );
+    when(service.getEnclosedElements()).thenAnswer(invocation -> List.<Element>of(fallbackCtor, injectCtor));
+
+    pack(elements, service, "app");
+    pack(elements, dep, "app");
+
+    final RoundEnvironment round = mock(RoundEnvironment.class);
+    when(round.processingOver()).thenAnswer(invocation -> false);
+    when(round.getRootElements()).thenAnswer(invocation -> Set.<Element>of(service, dep));
+    when(round.getElementsAnnotatedWith(any(Class.class))).thenAnswer(invocation -> Set.of());
+    assertFalse(processor.process(Set.of(), round));
+
+    when(round.processingOver()).thenAnswer(invocation -> true);
+    assertFalse(processor.process(Set.of(), round));
+
+    final String source = generated.toString();
+    final int depIndex = source.indexOf("\"clockService\"");
+    final int serviceIndex = source.indexOf("\"orderService\"");
+    org.junit.jupiter.api.Assertions.assertTrue(depIndex >= 0);
+    org.junit.jupiter.api.Assertions.assertTrue(serviceIndex > depIndex);
+    org.junit.jupiter.api.Assertions.assertTrue(source.contains("new OrderService(pool.get(ClockService.class))"));
+  }
+
   private static ProcessingEnvironment environment(final Elements elements) throws Exception {
     return environment(elements, mock(Types.class), new StringWriter());
   }

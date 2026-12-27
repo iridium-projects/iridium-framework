@@ -68,36 +68,87 @@ public final class Views {
     return BeanPool.instance().find(Views.class).orElseGet(Default::instance);
   }
 
+  /**
+   * Returns an unmodifiable set of all discovered view names.
+   *
+   * @return the discovered view names
+   */
   public Set<String> names() {
     return Collections.unmodifiableSet(cache.keySet());
   }
 
+  /**
+   * Reports whether a view with the given name exists in this registry.
+   *
+   * @param name the view name
+   * @return {@code true} when the view is present
+   */
   public boolean exists(final String name) {
     return cache.containsKey(ViewPaths.normalize(name));
   }
 
+  /**
+   * Resolves a {@link View} reference after verifying that the view exists.
+   *
+   * @param name the view name
+   * @return the resolved view reference
+   * @throws ViewNotFoundException if no view exists with the given name
+   */
   public View get(final String name) {
     final View view = View.of(name);
     loadBytes(view);
     return view;
   }
 
+  /**
+   * Looks up a view's UTF-8 HTML content by name.
+   *
+   * @param name the view name
+   * @return the view's HTML content, or empty when not found
+   */
   public Optional<String> find(final String name) {
     return findBytes(name).map(bytes -> new String(bytes, StandardCharsets.UTF_8));
   }
 
+  /**
+   * Loads a view's UTF-8 HTML content by name.
+   *
+   * @param name the view name
+   * @return the view's HTML content
+   * @throws ViewNotFoundException if no view exists with the given name
+   */
   public String load(final String name) {
     return new String(loadBytes(name), StandardCharsets.UTF_8);
   }
 
+  /**
+   * Loads a view's UTF-8 HTML content.
+   *
+   * @param view the view reference
+   * @return the view's HTML content
+   * @throws ViewNotFoundException if the view does not exist in this registry
+   */
   public String load(final View view) {
     return load(Objects.requireNonNull(view, "view").name());
   }
 
+  /**
+   * Looks up a view's raw HTML bytes by name.
+   *
+   * @param name the view name
+   * @return the view's raw bytes, or empty when not found
+   */
   public Optional<byte[]> findBytes(final String name) {
     return Optional.ofNullable(cache.get(ViewPaths.normalize(name)));
   }
 
+  /**
+   * Loads a view's raw HTML bytes by name.
+   *
+   * @param name the view name
+   * @return the view's raw bytes
+   * @throws ViewNotFoundException if no view exists with the given name
+   */
   public byte[] loadBytes(final String name) {
     final String normalized = ViewPaths.normalize(name);
     final byte[] bytes = cache.get(normalized);
@@ -107,6 +158,13 @@ public final class Views {
     return bytes;
   }
 
+  /**
+   * Loads a view's raw HTML bytes.
+   *
+   * @param view the view reference
+   * @return the view's raw bytes
+   * @throws ViewNotFoundException if the view does not exist in this registry
+   */
   public byte[] loadBytes(final View view) {
     return loadBytes(Objects.requireNonNull(view, "view").name());
   }

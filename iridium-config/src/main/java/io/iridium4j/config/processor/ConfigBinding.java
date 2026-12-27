@@ -30,25 +30,55 @@ public final class ConfigBinding {
   }
 
   /**
-   * Builds the expression that constructs the configuration type.
+   * Builds the expression that constructs the configuration type using the
+   * static {@link io.iridium4j.config.Config} facade.
    *
    * @param context the processing context
-   * @param type the configuration type
+   * @param type    the configuration type
    * @return the construction expression, or {@code null} on error
    */
   public static Expr bindRoot(final Processing context, final TypeElement type) {
-    return new ConfigWalk(context).bindRoot(type);
+    return bindRoot(context, type, null);
   }
 
   /**
-   * Builds the expression that reads a {@code @Value} constructor parameter.
+   * Builds the expression that constructs the configuration type, resolving
+   * values from the scoped {@link io.iridium4j.config.Environment} in
+   * {@code pool} when non-null.
    *
    * @param context the processing context
+   * @param type    the configuration type
+   * @param pool    expression referring to the active {@code BeanPool}, or {@code null}
+   * @return the construction expression, or {@code null} on error
+   */
+  public static Expr bindRoot(final Processing context, final TypeElement type, final Expr pool) {
+    return new ConfigWalk(context, pool).bindRoot(type);
+  }
+
+  /**
+   * Builds the expression that reads a {@code @Value} constructor parameter
+   * using the static {@link io.iridium4j.config.Config} facade.
+   *
+   * @param context   the processing context
    * @param parameter the annotated parameter
    * @return the value expression, or {@code null} on error
    */
   public static Expr bindValue(final Processing context, final VariableElement parameter) {
-    return new ConfigWalk(context).bindValue(parameter);
+    return bindValue(context, parameter, null);
+  }
+
+  /**
+   * Builds the expression that reads a {@code @Value} constructor parameter,
+   * resolving values from the scoped {@link io.iridium4j.config.Environment} in
+   * {@code pool} when non-null.
+   *
+   * @param context   the processing context
+   * @param parameter the annotated parameter
+   * @param pool      expression referring to the active {@code BeanPool}, or {@code null}
+   * @return the value expression, or {@code null} on error
+   */
+  public static Expr bindValue(final Processing context, final VariableElement parameter, final Expr pool) {
+    return new ConfigWalk(context, pool).bindValue(parameter);
   }
 
   /**

@@ -79,7 +79,7 @@ public final class BeanProcessor extends Processor {
       return;
     }
 
-    final String pkg = Elements.generatedPackage(processing.elements(), roots, "bean");
+    final String pkg = Elements.generatedPackage(processing, this.roots, "bean");
     final Element[] origins = roots.toArray(new Element[0]);
     registrar.write(processing.filer(), pkg, origins);
 

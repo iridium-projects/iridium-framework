@@ -74,7 +74,13 @@ public final class WebSocketModel {
     }
 
     final Registrar registrar = Registrar.of(
-        "WebSocketRegistrarGenerated", WebSocketRegistrar.class, WebSocketRouter.class, "router", "iridium-ws");
+        "WebSocketRegistrarGenerated",
+        WebSocketRegistrar.class,
+        WebSocketRouter.class,
+        "router",
+        BeanPool.class,
+        "pool",
+        "iridium-ws");
 
     for (final TypeElement controller : controllers) {
       final String path = Mirrors.string(controller, WSController.class, "value", "");
@@ -91,7 +97,7 @@ public final class WebSocketModel {
         processing.round(), ElementKind.CLASS, ElementKind.RECORD, ElementKind.INTERFACE);
     registrar.write(
         processing.filer(),
-        Elements.generatedPackage(processing.elements(), roots, "ws"),
+        Elements.generatedPackage(processing, roots, "ws"),
         roots.toArray(new Element[0]));
   }
 
@@ -144,7 +150,7 @@ public final class WebSocketModel {
       return;
     }
 
-    final Expr invocation = invoke(controller, method, arguments);
+    final Expr invocation = invoke(registrar, controller, method, arguments);
     registrar.line(endpoint(registrar, path).invoke(
         "onOpen", Expr.lambda(List.of(SESSION), invocation)));
   }
@@ -175,7 +181,7 @@ public final class WebSocketModel {
       }
     }
 
-    final Expr invocation = invoke(controller, method, arguments);
+    final Expr invocation = invoke(registrar, controller, method, arguments);
     registrar.line(endpoint(registrar, path).invoke(
         "onClose", Expr.lambda(List.of(SESSION, STATUS, REASON), invocation)));
   }
@@ -204,7 +210,7 @@ public final class WebSocketModel {
       }
     }
 
-    final Expr invocation = invoke(controller, method, arguments);
+    final Expr invocation = invoke(registrar, controller, method, arguments);
     registrar.line(endpoint(registrar, path).invoke(
         "onError", Expr.lambda(List.of(SESSION, ERROR), invocation)));
   }
@@ -234,7 +240,7 @@ public final class WebSocketModel {
       }
     }
 
-    final Expr invocation = invoke(controller, method, arguments);
+    final Expr invocation = invoke(registrar, controller, method, arguments);
     final boolean returnsVoid = method.getReturnType().getKind() == TypeKind.VOID;
     final Expr lambda = Expr.lambda(List.of(SESSION, MESSAGE), invocation);
 
@@ -251,11 +257,12 @@ public final class WebSocketModel {
   }
 
   private static Expr invoke(
+      final Registrar registrar,
       final TypeElement controller,
       final ExecutableElement method,
       final List<Expr> arguments
   ) {
-    final Expr bean = Exprs.invokeStatic(BeanPool.class, "instance")
+    final Expr bean = registrar.secondParameter()
         .invoke("get", Exprs.classLit(Types.of(controller.asType())));
 
     return Exprs.invoke(bean, method.getSimpleName().toString(), arguments);

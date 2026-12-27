@@ -1,15 +1,14 @@
-package io.iridium4j.core.html;
+package io.iridium4j.core.util;
 
 import io.iridium4j.core.annotation.Internal;
 
 /**
- * Utility methods for producing HTML-safe text.
+ * HTML escaping utilities.
  */
 @Internal
-public final class Html {
+public final class HtmlUtils {
 
-  private Html() {
-  }
+  private HtmlUtils() {}
 
   /**
    * Escapes the characters that are significant in HTML text and attributes.
@@ -25,10 +24,10 @@ public final class Html {
     }
 
     return value
-        .replace("&", "&amp;")
-        .replace("<", "&lt;")
-        .replace(">", "&gt;")
-        .replace("\"", "&quot;")
-        .replace("'", "&#39;");
+      .replace("&", "&amp;")
+      .replace("<", "&lt;")
+      .replace(">", "&gt;")
+      .replace("\"", "&quot;")
+      .replace("'", "&#39;");
   }
 }

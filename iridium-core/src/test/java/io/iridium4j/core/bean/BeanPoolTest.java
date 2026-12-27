@@ -128,6 +128,46 @@ final class BeanPoolTest {
   }
 
   @Test
+  void replaceRemovesMatchingEntriesAndInsertsReplacement() {
+    final BeanPool pool = BeanPool.instance();
+    pool.register("first", CharSequence.class, () -> "a");
+    pool.put("second", new StringBuilder("b"));
+    pool.put("other", 42);
+
+    pool.replace(CharSequence.class, "replacement");
+    assertEquals("replacement", pool.get(CharSequence.class));
+    assertEquals("replacement", pool.get("first"));
+    assertNull(pool.get("second"));
+    assertEquals(42, pool.get(Integer.class));
+
+    pool.replace(Double.class, 3.5);
+    assertEquals(3.5, pool.get(Double.class));
+    assertEquals(3.5, pool.get("double"));
+
+    pool.replace(Double.class, "customDouble", 7.5);
+    assertEquals(7.5, pool.get(Double.class));
+    assertEquals(7.5, pool.get("customDouble"));
+    assertNull(pool.get("double"));
+  }
+
+  @Test
+  void initializeCustomizerRunsBeforeReady() {
+    final BeanPool.Snapshot previous = BeanPool.instance().snapshot();
+    try {
+      BeanPool.initialize(pool -> {
+        pool.register("consumer", StringBuilder.class, () -> new StringBuilder("got:" + pool.get(String.class)));
+        pool.register("original", String.class, () -> "orig");
+        pool.replace(String.class, "fake");
+      });
+
+      assertEquals("fake", BeanPool.instance().get(String.class));
+      assertEquals("got:fake", BeanPool.instance().get(StringBuilder.class).toString());
+    } finally {
+      BeanPool.instance().restore(previous);
+    }
+  }
+
+  @Test
   void snapshotAndRestorePreserveEntriesAndReadyHooks() {
     final BeanPool pool = BeanPool.instance();
     final StringBuilder log = new StringBuilder();

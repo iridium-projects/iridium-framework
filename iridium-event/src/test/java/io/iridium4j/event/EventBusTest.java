@@ -2,8 +2,10 @@ package io.iridium4j.event;
 
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -44,6 +46,34 @@ final class EventBusTest {
 
     assertTrue(bus.publish(new StartupEvent()).isOk());
     assertTrue(delivered.await(5, TimeUnit.SECONDS));
+
+    bus.stop();
+  }
+
+  @Test
+  void syncModeAndListenersWorkForSyncAndAsyncDispatch() {
+    final EventBus bus = new EventBus(64, 1);
+    final List<Object> observed = new CopyOnWriteArrayList<>();
+    final List<String> order = new ArrayList<>();
+    final java.util.function.Consumer<Object> listener = observed::add;
+
+    bus.addListener(listener);
+    bus.register(EventDefinition.of(0, StartupEvent.class, event -> order.add("handled")));
+    bus.syncMode(true);
+    assertTrue(bus.isSyncMode());
+
+    assertTrue(bus.publish(new StartupEvent()).isOk());
+    assertEquals(List.of("handled"), order);
+    assertEquals(1, observed.size());
+
+    bus.syncMode(false);
+    assertTrue(bus.publish(new StartupEvent()).isOk());
+    assertTrue(bus.awaitIdle(Duration.ofSeconds(5)));
+    assertEquals(2, observed.size());
+
+    bus.removeListener(listener);
+    assertTrue(bus.publishSync(new StartupEvent()).isOk());
+    assertEquals(2, observed.size());
 
     bus.stop();
   }
