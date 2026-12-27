@@ -1,5 +1,7 @@
 package io.iridium4j.event;
 
+import org.slf4j.LoggerFactory;
+
 import java.util.Arrays;
 import java.util.Comparator;
 
@@ -33,15 +35,27 @@ public interface EventDefinition<E> {
   EventHandler<E>[] handlers();
 
   /**
-   * Dispatches the event to every handler in priority order.
+   * Dispatches the event to every handler in priority order, isolating handler
+   * failures so one failing handler never prevents subsequent handlers from
+   * receiving the event.
    *
    * @param event the event to dispatch
    */
   default void dispatch(final E event) {
-    final EventHandler<E>[] handlers = handlers();
+    final EventHandler<E>[] handlers = this.handlers();
 
     for (final EventHandler<E> handler : handlers) {
-      handler.run(event);
+      try {
+        handler.run(event);
+      } catch (final Throwable failure) {
+        final Class<E> eventType = this.type();
+        final String typeName = eventType != null ? eventType.getName() : String.valueOf(event);
+        LoggerFactory.getLogger(EventDefinition.class).error(
+          "Event handler failed for event type {}",
+          typeName,
+          failure
+        );
+      }
     }
   }
 
@@ -54,21 +68,21 @@ public interface EventDefinition<E> {
    */
   @SuppressWarnings("unchecked")
   default EventDefinition<E> merge(final EventDefinition<E> other) {
-    final EventHandler<E>[] left = handlers();
+    final EventHandler<E>[] left = this.handlers();
     final EventHandler<E>[] right = other.handlers();
     final EventHandler<E>[] combined = Arrays.copyOf(left, left.length + right.length);
     System.arraycopy(right, 0, combined, left.length, right.length);
-    return of(id(), type(), combined);
+    return of(this.id(), this.type(), combined);
   }
 
   /**
    * Creates an {@link EventDefinition} backed by the given id, event type and
    * handlers, sorted by ascending {@link EventHandler#priority()}.
    *
-   * @param id the numeric definition id
-   * @param type the event class
+   * @param id       the numeric definition id
+   * @param type     the event class
    * @param handlers the handlers invoked for the event
-   * @param <E> the event type
+   * @param <E>      the event type
    * @return a new event definition
    */
   @SafeVarargs
