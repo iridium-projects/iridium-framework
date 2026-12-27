@@ -18,9 +18,16 @@ import java.util.Map;
 public final class TextChecks implements ConstraintCheck {
 
   /**
-   * The regular expression used to validate email addresses.
+   * The regular expression used to validate email addresses. Uses possessive
+   * quantifiers so matching runs in O(1) stack space without recursive
+   * backtracking.
    */
-  public static final String EMAIL_REGEX = "^[^@\\s]+@[^@\\s.]+(\\.[^@\\s.]+)+$";
+  public static final String EMAIL_REGEX = "^[^@\\s]++@[^@\\s.]++(?:\\.[^@\\s.]++)++$";
+
+  /**
+   * Maximum permitted length of an email address (RFC 5321).
+   */
+  public static final int MAX_EMAIL_LENGTH = 254;
 
   /**
    * {@inheritDoc}
@@ -30,11 +37,11 @@ public final class TextChecks implements ConstraintCheck {
     final List<Stmt> statements = new ArrayList<>();
     final Pattern pattern = field.element().getAnnotation(Pattern.class);
     if (pattern != null) {
-      statements.add(match(field, named(patterns, pattern.regexp()), "must match " + pattern.regexp()));
+      statements.add(this.match(field, this.named(patterns, pattern.regexp()), "must match " + pattern.regexp()));
     }
 
     if (field.element().getAnnotation(Email.class) != null) {
-      statements.add(match(field, named(patterns, EMAIL_REGEX), "must be a valid email address"));
+      statements.add(this.matchEmail(field, this.named(patterns, EMAIL_REGEX)));
     }
 
     return statements;
@@ -43,13 +50,23 @@ public final class TextChecks implements ConstraintCheck {
   private Stmt match(final ValidatedField field, final String pattern, final String message) {
     final Expr acc = field.accessor();
     return Violations.when(
-        acc.ne(Expr.nil()).and(Exprs.name(pattern).invoke("matcher", acc).invoke("matches").not()),
-        field,
-        message,
-        acc);
+      acc.ne(Expr.nil()).and(Exprs.name(pattern).invoke("matcher", acc).invoke("matches").not()),
+      field,
+      message,
+      acc
+    );
   }
 
-  private static String named(final Map<String, String> patterns, final String regexp) {
+  private Stmt matchEmail(final ValidatedField field, final String pattern) {
+    final Expr acc = field.accessor();
+    final Expr condition = acc.ne(Expr.nil()).and(
+      acc.invoke("length").gt(Expr.lit(MAX_EMAIL_LENGTH))
+        .or(Exprs.name(pattern).invoke("matcher", acc).invoke("matches").not())
+    );
+    return Violations.when(condition, field, "must be a valid email address", acc);
+  }
+
+  private String named(final Map<String, String> patterns, final String regexp) {
     for (final Map.Entry<String, String> entry : patterns.entrySet()) {
       if (entry.getValue().equals(regexp)) {
         return entry.getKey();

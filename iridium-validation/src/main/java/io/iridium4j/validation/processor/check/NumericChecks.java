@@ -9,6 +9,7 @@ import io.iridium4j.core.annotation.Internal;
 import io.iridium4j.validation.annotation.*;
 
 import javax.lang.model.element.Element;
+import javax.lang.model.type.TypeKind;
 import javax.lang.model.util.Elements;
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -29,7 +30,7 @@ public final class NumericChecks implements ConstraintCheck {
   /**
    * Creates the check using the given type utilities.
    *
-   * @param types the type utilities
+   * @param types    the type utilities
    * @param elements the element utilities
    */
   public NumericChecks(final javax.lang.model.util.Types types, final Elements elements) {
@@ -48,33 +49,33 @@ public final class NumericChecks implements ConstraintCheck {
     final Min min = element.getAnnotation(Min.class);
 
     if (min != null) {
-      statements.add(bound(field, acc, "must be >= " + min.value(), "<", min.value()));
+      statements.add(this.bound(field, acc, "must be >= " + min.value(), "<", min.value()));
     }
 
     final Max max = element.getAnnotation(Max.class);
     if (max != null) {
-      statements.add(bound(field, acc, "must be <= " + max.value(), ">", max.value()));
+      statements.add(this.bound(field, acc, "must be <= " + max.value(), ">", max.value()));
     }
 
     if (element.getAnnotation(Positive.class) != null) {
-      statements.add(sign(field, acc, "must be positive", "<=", 0));
+      statements.add(this.sign(field, acc, "must be positive", "<=", 0));
     }
 
     if (element.getAnnotation(Negative.class) != null) {
-      statements.add(sign(field, acc, "must be negative", ">=", 0));
+      statements.add(this.sign(field, acc, "must be negative", ">=", 0));
     }
 
     if (element.getAnnotation(PositiveOrZero.class) != null) {
-      statements.add(sign(field, acc, "must be positive or zero", "<", 0));
+      statements.add(this.sign(field, acc, "must be positive or zero", "<", 0));
     }
 
     if (element.getAnnotation(NegativeOrZero.class) != null) {
-      statements.add(sign(field, acc, "must be negative or zero", ">", 0));
+      statements.add(this.sign(field, acc, "must be negative or zero", ">", 0));
     }
 
     final Digits digits = element.getAnnotation(Digits.class);
     if (digits != null) {
-      statements.add(digits(field, acc, digits));
+      statements.add(this.digits(field, acc, digits));
     }
 
     return statements;
@@ -87,17 +88,20 @@ public final class NumericChecks implements ConstraintCheck {
     final String op,
     final long value
   ) {
-    final Expr compared = compare(field, acc, op, Expr.lit(value));
+    final Expr compared = this.compare(field, acc, op, Expr.lit(value));
     final Expr condition = field.type().getKind().isPrimitive() ? compared : acc.ne(Expr.nil()).and(compared);
     return Violations.when(condition, field, message, acc);
   }
 
   private Expr compare(final ValidatedField field, final Expr acc, final String op, final Expr bound) {
-    if (same(field, BigDecimal.class) || same(field, BigInteger.class)) {
-      final Class<?> type = same(field, BigDecimal.class) ? BigDecimal.class : BigInteger.class;
-      return binary(acc.invoke("compareTo", Exprs.invokeStatic(type, "valueOf", bound)), op, Expr.lit(0));
+    if (this.same(field, BigDecimal.class) || this.same(field, BigInteger.class)) {
+      final Class<?> type = this.same(field, BigDecimal.class) ? BigDecimal.class : BigInteger.class;
+      return this.binary(acc.invoke("compareTo", Exprs.invokeStatic(type, "valueOf", bound)), op, Expr.lit(0));
     }
-    return binary(acc, op, bound);
+    if (this.isFloatingPoint(field)) {
+      return this.negatedFloatingComparison(acc, op, bound);
+    }
+    return this.binary(acc, op, bound);
   }
 
   private Stmt sign(
@@ -107,21 +111,79 @@ public final class NumericChecks implements ConstraintCheck {
     final String op,
     final int bound
   ) {
-    final Expr probe = same(field, BigDecimal.class) || same(field, BigInteger.class) ? acc.invoke("signum") : acc;
-    final Expr condition = binary(probe, op, Expr.lit(bound));
+    final Expr probe = this.same(field, BigDecimal.class) || this.same(field, BigInteger.class) ? acc.invoke("signum") : acc;
+    final Expr condition = this.isFloatingPoint(field)
+      ? this.negatedFloatingComparison(probe, op, Expr.lit(bound))
+      : this.binary(probe, op, Expr.lit(bound));
     final Expr full = field.type().getKind().isPrimitive() ? condition : acc.ne(Expr.nil()).and(condition);
     return Violations.when(full, field, message, acc);
   }
 
   private Stmt digits(final ValidatedField field, final Expr acc, final Digits digits) {
     final String message = "numeric value out of bounds (<" + digits.integer() + " digits>.<" + digits.fraction() + " digits>)";
-    final Stmt check = Blocks.block(
-      Blocks.declare(BigDecimal.class, "d", Exprs.new_(BigDecimal.class, Exprs.invokeStatic(String.class, "valueOf", acc))),
-      Violations.when(
-        Exprs.name("d").invoke("precision").minus(Exprs.name("d").invoke("scale")).gt(Expr.lit(digits.integer()))
-          .or(Exprs.name("d").invoke("scale").gt(Expr.lit(digits.fraction()))),
-        field, message, acc));
+    final Expr decimal = this.decimalExpr(field, acc);
+    final Expr d = Exprs.name("d");
+    final Expr integerDigits = d.invoke("precision").cast(long.class).minus(d.invoke("scale").cast(long.class));
+    final Expr outOfBounds = integerDigits.gt(Expr.lit((long) digits.integer()))
+      .or(d.invoke("scale").gt(Expr.lit(digits.fraction())));
+
+    final Stmt check;
+    if (this.isFloatingPoint(field)) {
+      final Class<?> box = this.isFloat(field) ? Float.class : Double.class;
+      final Expr finiteVar = Exprs.name("finite");
+      check = Blocks.block(
+        Blocks.declare(boolean.class, "finite", Exprs.invokeStatic(box, "isFinite", acc)),
+        Violations.when(finiteVar.not(), field, message, acc),
+        Blocks.ifThen(
+          finiteVar,
+          Blocks.declare(BigDecimal.class, "d", decimal),
+          Violations.when(outOfBounds, field, message, acc)
+        )
+      );
+    } else {
+      check = Blocks.block(
+        Blocks.declare(BigDecimal.class, "d", decimal),
+        Violations.when(outOfBounds, field, message, acc)
+      );
+    }
+
     return field.type().getKind().isPrimitive() ? check : Blocks.ifThen(acc.ne(Expr.nil()), check);
+  }
+
+  private Expr decimalExpr(final ValidatedField field, final Expr acc) {
+    if (this.same(field, BigDecimal.class)) {
+      return acc;
+    }
+    if (this.same(field, BigInteger.class)) {
+      return Exprs.new_(BigDecimal.class, acc);
+    }
+    return Exprs.new_(BigDecimal.class, Exprs.invokeStatic(String.class, "valueOf", acc));
+  }
+
+  private Expr negatedFloatingComparison(final Expr probe, final String op, final Expr bound) {
+    return switch (op) {
+      case "<" -> probe.ge(bound).not();
+      case ">" -> probe.le(bound).not();
+      case "<=" -> probe.gt(bound).not();
+      case ">=" -> probe.lt(bound).not();
+      default -> this.binary(probe, op, bound);
+    };
+  }
+
+  private boolean isFloatingPoint(final ValidatedField field) {
+    return this.isFloat(field) || this.isDouble(field);
+  }
+
+  private boolean isFloat(final ValidatedField field) {
+    return field.type().getKind() == TypeKind.FLOAT
+      || this.same(field, Float.class)
+      || Float.class.getCanonicalName().equals(TypeMirrors.qualified(this.types, field.type()));
+  }
+
+  private boolean isDouble(final ValidatedField field) {
+    return field.type().getKind() == TypeKind.DOUBLE
+      || this.same(field, Double.class)
+      || Double.class.getCanonicalName().equals(TypeMirrors.qualified(this.types, field.type()));
   }
 
   private Expr binary(final Expr left, final String op, final Expr right) {
@@ -137,6 +199,6 @@ public final class NumericChecks implements ConstraintCheck {
   }
 
   private boolean same(final ValidatedField field, final Class<?> target) {
-    return TypeMirrors.isSame(types, elements, field.type(), target);
+    return TypeMirrors.isSame(this.types, this.elements, field.type(), target);
   }
 }
