@@ -97,7 +97,7 @@ final class WebServerLifecycleTest {
   void zeroArgStartAndReloadDelegateToGlobalBeanPool() {
     final WebServer server = mock(WebServer.class);
     when(server.port()).thenReturn(9099);
-    final WebServerConfig config = new WebServerConfig("127.0.0.1", 0, false);
+    final WebServerConfig config = WebServerConfig.of("127.0.0.1", 0, false);
     final WebServerLifecycle lifecycle = new WebServerLifecycle(config);
 
     BeanPool.instance().put("webServer", server);
