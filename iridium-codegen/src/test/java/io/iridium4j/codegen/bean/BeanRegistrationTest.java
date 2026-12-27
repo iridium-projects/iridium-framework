@@ -1,5 +1,6 @@
 package io.iridium4j.codegen.bean;
 
+import io.iridium4j.codegen.code.Types;
 import io.iridium4j.forgery.expr.Expr;
 import io.iridium4j.forgery.expr.NewExpr;
 import io.iridium4j.codegen.Processing;
@@ -10,7 +11,6 @@ import javax.annotation.processing.Messager;
 import javax.annotation.processing.RoundEnvironment;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
-import javax.lang.model.element.Name;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Name;
 import javax.lang.model.element.TypeElement;
@@ -20,6 +20,7 @@ import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import javax.tools.Diagnostic;
 import java.lang.annotation.Annotation;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -197,6 +198,106 @@ final class BeanRegistrationTest {
     assertTrue(rejecting.resolveConstructor(target).isEmpty());
     assertInstanceOf(io.iridium4j.forgery.expr.NullExpr.class, rejecting.construct(target));
     verify(messager, org.mockito.Mockito.times(2)).printMessage(Diagnostic.Kind.ERROR, "ambiguous constructors", target);
+  }
+
+  @Test
+  void recordsHttpClientOriginAndSuperinterfaceSupertypesInRoundOne() {
+    final javax.lang.model.util.Types types = mock(javax.lang.model.util.Types.class);
+    final javax.lang.model.util.Elements elements = mock(javax.lang.model.util.Elements.class);
+    final Processing processing = new Processing(
+      types,
+      elements,
+      mock(Messager.class),
+      mock(javax.annotation.processing.Filer.class),
+      mock(RoundEnvironment.class)
+    );
+    final Registrar registrar = Registrar.of("Reg", Runnable.class, Object.class, "pool");
+    final BeanMetadata metadata = new BeanMetadata();
+    final BeanRegistration registration = new BeanRegistration(processing, registrar, new LinkedHashSet<>(), metadata);
+
+    final TypeElement baseApi = mock(TypeElement.class);
+    final Name baseName = mock(Name.class);
+    when(baseName.toString()).thenAnswer(invocation -> "com.acme.BaseApi");
+    when(baseApi.getQualifiedName()).thenAnswer(invocation -> baseName);
+    final DeclaredType baseType = mock(DeclaredType.class);
+    when(baseType.getKind()).thenAnswer(invocation -> TypeKind.DECLARED);
+    when(baseType.asElement()).thenAnswer(invocation -> baseApi);
+
+    final TypeElement objectElement = mock(TypeElement.class);
+    final Name objectName = mock(Name.class);
+    when(objectName.toString()).thenAnswer(invocation -> "java.lang.Object");
+    when(objectElement.getQualifiedName()).thenAnswer(invocation -> objectName);
+    final DeclaredType objectType = mock(DeclaredType.class);
+    when(objectType.getKind()).thenAnswer(invocation -> TypeKind.DECLARED);
+    when(objectType.asElement()).thenAnswer(invocation -> objectElement);
+
+    final TypeElement userApi = mock(TypeElement.class);
+    final Name userApiName = mock(Name.class);
+    when(userApiName.toString()).thenAnswer(invocation -> "com.acme.UserApi");
+    when(userApi.getQualifiedName()).thenAnswer(invocation -> userApiName);
+    final DeclaredType userApiType = mock(DeclaredType.class);
+    when(userApiType.getKind()).thenAnswer(invocation -> TypeKind.DECLARED);
+    when(userApiType.asElement()).thenAnswer(invocation -> userApi);
+    when(userApi.asType()).thenAnswer(invocation -> userApiType);
+
+    when(elements.getTypeElement("com.acme.UserApiClient")).thenAnswer(invocation -> null);
+    when(types.directSupertypes(userApiType)).thenAnswer(invocation -> List.of(baseType, objectType));
+    when(types.directSupertypes(baseType)).thenAnswer(invocation -> List.of(objectType));
+
+    assertTrue(registration.register(userApi, "userApi", Types.of("com.acme.UserApiClient"), Expr.nil()));
+
+    assertEquals(1, metadata.beans().size());
+    final BeanSpec spec = metadata.beans().getFirst();
+    assertEquals("userApi", spec.name());
+    assertEquals("com.acme.UserApiClient", spec.type());
+    assertEquals("component", spec.kind());
+    assertEquals(List.of("com.acme.UserApi", "com.acme.BaseApi"), spec.supertypes());
+  }
+
+  @Test
+  void recordsSyntheticBeanAndFactoryReturnSupertypesWhenElementNotResolved() {
+    final javax.lang.model.util.Types types = mock(javax.lang.model.util.Types.class);
+    final javax.lang.model.util.Elements elements = mock(javax.lang.model.util.Elements.class);
+    final Processing processing = new Processing(
+      types,
+      elements,
+      mock(Messager.class),
+      mock(javax.annotation.processing.Filer.class),
+      mock(RoundEnvironment.class)
+    );
+    final Registrar registrar = Registrar.of("Reg", Runnable.class, Object.class, "pool");
+    final BeanMetadata metadata = new BeanMetadata();
+    final BeanRegistration registration = new BeanRegistration(processing, registrar, new LinkedHashSet<>(), metadata);
+
+    assertTrue(registration.registerSynthetic(null, "eventBus", String.class, Expr.lit("bus")));
+    assertTrue(registration.claimed("eventBus"));
+    assertEquals("synthetic", metadata.beans().getFirst().kind());
+
+    final TypeElement contract = mock(TypeElement.class);
+    final Name contractName = mock(Name.class);
+    when(contractName.toString()).thenAnswer(invocation -> "com.acme.Service");
+    when(contract.getQualifiedName()).thenAnswer(invocation -> contractName);
+    final DeclaredType contractType = mock(DeclaredType.class);
+    when(contractType.asElement()).thenAnswer(invocation -> contract);
+
+    final TypeElement impl = mock(TypeElement.class);
+    final Name implName = mock(Name.class);
+    when(implName.toString()).thenAnswer(invocation -> "com.acme.ServiceImpl");
+    when(impl.getQualifiedName()).thenAnswer(invocation -> implName);
+    final DeclaredType implType = mock(DeclaredType.class);
+    when(implType.asElement()).thenAnswer(invocation -> impl);
+    when(impl.asType()).thenAnswer(invocation -> implType);
+    when(types.directSupertypes(implType)).thenAnswer(invocation -> List.of(contractType));
+    when(types.directSupertypes(contractType)).thenAnswer(invocation -> List.of());
+
+    final ExecutableElement factoryMethod = mock(ExecutableElement.class);
+    when(factoryMethod.getReturnType()).thenAnswer(invocation -> implType);
+    when(elements.getTypeElement("com.acme.ServiceImpl")).thenAnswer(invocation -> null);
+
+    assertTrue(registration.register(factoryMethod, "service", Types.of("com.acme.ServiceImpl"), Expr.nil()));
+    final BeanSpec factorySpec = metadata.beans().get(1);
+    assertEquals("factory", factorySpec.kind());
+    assertEquals(List.of("com.acme.Service"), factorySpec.supertypes());
   }
 
   private static VariableElement parameterWithType(final String rawQualified, final TypeMirror typeArg) {

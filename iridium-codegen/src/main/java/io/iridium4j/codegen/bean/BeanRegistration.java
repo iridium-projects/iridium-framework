@@ -261,6 +261,53 @@ public final class BeanRegistration {
   }
 
   /**
+   * Registers a synthetic framework bean using {@code pool.registerIfAbsent(...)}
+   * so multiple compiled modules may emit the same synthetic registration
+   * without colliding at runtime, and records it with kind {@code "synthetic"}
+   * in the bean graph metadata.
+   *
+   * @param origin  the originating element used for diagnostics (may be {@code null})
+   * @param name    the bean name
+   * @param type    the bean's declared class
+   * @param factory the expression that produces the bean
+   * @return {@code true} if the name was claimed and registered
+   */
+  public boolean registerSynthetic(
+    final Element origin,
+    final String name,
+    final Class<?> type,
+    final Expr factory
+  ) {
+    return this.registerSynthetic(origin, name, TypeRef.of(type), factory);
+  }
+
+  /**
+   * Registers a synthetic framework bean using {@code pool.registerIfAbsent(...)}
+   * and records it with kind {@code "synthetic"} in the bean graph metadata.
+   *
+   * @param origin  the originating element used for diagnostics (may be {@code null})
+   * @param name    the bean name
+   * @param type    the bean's declared type
+   * @param factory the expression that produces the bean
+   * @return {@code true} if the name was claimed and registered
+   */
+  public boolean registerSynthetic(
+    final Element origin,
+    final String name,
+    final TypeRef type,
+    final Expr factory
+  ) {
+    if (!this.claim(origin, name)) {
+      this.pendingDependencies.clear();
+      return false;
+    }
+
+    this.registrar.registerIfAbsent(name, type, factory);
+    this.recordBean(origin, name, type, "synthetic");
+    return true;
+  }
+
+  /**
    * Claims a bean name and registers a lazy bean factory under that name.
    *
    * @param origin  the originating element used for diagnostics
@@ -275,7 +322,7 @@ public final class BeanRegistration {
     final Class<?> type,
     final Expr factory
   ) {
-    return register(origin, name, TypeRef.of(type), factory);
+    return this.register(origin, name, TypeRef.of(type), factory);
   }
 
   /**
@@ -490,11 +537,34 @@ public final class BeanRegistration {
       }
     }
 
-    if (element == null && processing.elements() != null) {
-      element = processing.elements().getTypeElement(qualifiedType);
+    if (element == null && this.processing.elements() != null) {
+      element = this.processing.elements().getTypeElement(qualifiedType);
     }
 
-    if (element == null || element.asType() == null || processing.types() == null) {
+    if (element == null) {
+      if (origin instanceof final TypeElement originType) {
+        final Set<String> collected = new LinkedHashSet<>();
+        final String originName = originType.getQualifiedName() == null
+          ? null
+          : originType.getQualifiedName().toString();
+        if (originName != null && !originName.isEmpty() && !"java.lang.Object".equals(originName)) {
+          collected.add(originName);
+        }
+        if (originType.asType() != null && this.processing.types() != null) {
+          this.collectSupertypes(originType.asType(), collected);
+        }
+        collected.remove("java.lang.Object");
+        return List.copyOf(collected);
+      }
+
+      if (origin instanceof final ExecutableElement method
+        && method.getReturnType() instanceof final DeclaredType declared
+        && declared.asElement() instanceof final TypeElement returnType) {
+        element = returnType;
+      }
+    }
+
+    if (element == null || element.asType() == null || this.processing.types() == null) {
       return List.of();
     }
 

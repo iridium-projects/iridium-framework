@@ -75,4 +75,23 @@ final class RegistrarTest {
     final String source = javaOut.toString();
     assertTrue(source.contains("register(String router, Object pool)"));
   }
+
+  @Test
+  void writesRegisterIfAbsentStatement() throws Exception {
+    final Registrar registrar = Registrar.of("SyntheticRegistrar", Runnable.class, Object.class, "pool", "iridium-test");
+    registrar.registerIfAbsent("eventBus", String.class, Expr.lit("bus"));
+
+    final Filer filer = mock(Filer.class);
+    final JavaFileObject java = mock(JavaFileObject.class);
+    final FileObject service = mock(FileObject.class);
+    final StringWriter javaOut = new StringWriter();
+    when(filer.createSourceFile(eq("app.SyntheticRegistrar"), any(Element[].class))).thenAnswer(invocation -> java);
+    when(java.openWriter()).thenAnswer(invocation -> javaOut);
+    when(filer.createResource(eq(StandardLocation.CLASS_OUTPUT), eq(""), eq("META-INF/services/java.lang.Runnable"), any(Element[].class))).thenAnswer(invocation -> service);
+    when(service.openWriter()).thenAnswer(invocation -> new StringWriter());
+    registrar.write(filer, "app", mock(Element.class));
+
+    final String source = javaOut.toString();
+    assertTrue(source.contains("pool.registerIfAbsent(\"eventBus\", String.class, () -> \"bus\")"), source);
+  }
 }

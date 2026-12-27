@@ -7,7 +7,7 @@ import java.util.List;
  *
  * @param name the registered bean name
  * @param type the declared fully qualified bean type name
- * @param kind creation kind ({@code component}, {@code factory}, {@code config}, {@code shutdownHook}, or {@code custom})
+ * @param kind creation kind ({@code component}, {@code factory}, {@code config}, {@code synthetic}, {@code shutdownHook}, or {@code custom})
  * @param supertypes transitive superclasses (excluding {@link Object}) and implemented interfaces
  * @param dependencies pool dependencies requested when constructing this bean
  */

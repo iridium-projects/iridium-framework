@@ -141,7 +141,8 @@ public final class BeanProcessor extends Processor {
         throw new NullPointerException("register annotation is null for " + type);
       }
 
-      final TypeRef generatedType = Types.of(type.getQualifiedName() + register.suffix());
+      final String ownerPackage = Elements.packageOf(registration.processing.elements(), type);
+      final TypeRef generatedType = Types.of(ownerPackage, type.getSimpleName() + register.suffix());
       registration.register(type, registration.beanName(type), generatedType, Exprs.new_(generatedType));
     }
   }

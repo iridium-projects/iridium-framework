@@ -180,6 +180,35 @@ final class BeanProcessorTest {
     org.junit.jupiter.api.Assertions.assertTrue(source.contains("new OrderService(pool.get(ClockService.class))"));
   }
 
+  @Test
+  void resolvesNestedSuffixedTypeInDeclaringPackage() throws Exception {
+    final Elements elements = mock(Elements.class);
+    final Types types = mock(Types.class);
+    final StringWriter generated = new StringWriter();
+    final ProcessingEnvironment env = environment(elements, types, generated);
+
+    final BeanProcessor processor = new BeanProcessor();
+    processor.init(env);
+
+    final TypeElement nestedClient = type("UserApi", "app.Outer.UserApi", "Client");
+    when(nestedClient.getKind()).thenAnswer(invocation -> ElementKind.INTERFACE);
+    pack(elements, nestedClient, "app");
+
+    final RoundEnvironment round = mock(RoundEnvironment.class);
+    when(round.processingOver()).thenAnswer(invocation -> false);
+    when(round.getRootElements()).thenAnswer(invocation -> Set.<Element>of(nestedClient));
+    when(round.getElementsAnnotatedWith(any(Class.class))).thenAnswer(invocation -> Set.of());
+    assertFalse(processor.process(Set.of(), round));
+
+    when(round.processingOver()).thenAnswer(invocation -> true);
+    assertFalse(processor.process(Set.of(), round));
+
+    final String source = generated.toString();
+    org.junit.jupiter.api.Assertions.assertTrue(source.contains("import app.UserApiClient;"), source);
+    org.junit.jupiter.api.Assertions.assertTrue(source.contains("new UserApiClient()"), source);
+    assertFalse(source.contains("Outer.UserApiClient"), source);
+  }
+
   private static ProcessingEnvironment environment(final Elements elements) throws Exception {
     return environment(elements, mock(Types.class), new StringWriter());
   }

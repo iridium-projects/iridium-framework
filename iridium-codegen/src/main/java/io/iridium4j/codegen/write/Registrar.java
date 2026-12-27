@@ -181,7 +181,40 @@ public final class Registrar {
    * @return this registrar, for chaining
    */
   public Registrar register(final String bean, final Class<?> type, final Expr factory) {
-    return register(bean, TypeRef.of(type), factory);
+    return this.register(bean, TypeRef.of(type), factory);
+  }
+
+  /**
+   * Records a lazy {@code pool.registerIfAbsent(name, type.class, () -> factory)}
+   * call in the generated registrar.
+   *
+   * @param bean    the bean name
+   * @param type    the bean's declared type
+   * @param factory the expression that produces the bean
+   * @return this registrar, for chaining
+   */
+  public Registrar registerIfAbsent(final String bean, final TypeRef type, final Expr factory) {
+    this.statements.add(body -> body.invoke(
+      this.pool(),
+      "registerIfAbsent",
+      Expr.lit(bean),
+      Exprs.classLit(type),
+      Expr.lambda(List.of(), factory)
+    ));
+    return this;
+  }
+
+  /**
+   * Records a lazy {@code pool.registerIfAbsent(name, type.class, () -> factory)}
+   * call in the generated registrar.
+   *
+   * @param bean    the bean name
+   * @param type    the bean's declared class
+   * @param factory the expression that produces the bean
+   * @return this registrar, for chaining
+   */
+  public Registrar registerIfAbsent(final String bean, final Class<?> type, final Expr factory) {
+    return this.registerIfAbsent(bean, TypeRef.of(type), factory);
   }
 
   /**

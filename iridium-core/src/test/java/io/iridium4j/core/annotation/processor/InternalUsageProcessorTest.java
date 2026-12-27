@@ -7,6 +7,7 @@ import com.sun.source.util.JavacTask;
 import com.sun.source.util.TreePath;
 import com.sun.source.util.Trees;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import javax.annotation.processing.Messager;
 import javax.annotation.processing.ProcessingEnvironment;
@@ -19,12 +20,17 @@ import javax.lang.model.util.Elements;
 import javax.tools.*;
 import java.lang.reflect.Field;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.*;
 
 final class InternalUsageProcessorTest {
@@ -103,6 +109,78 @@ final class InternalUsageProcessorTest {
     final InternalUsageProcessor plain = new InternalUsageProcessor();
     plain.init(new Plain());
     assertFalse(plain.process(Set.of(), round));
+  }
+
+  @Test
+  void compilesRecordsWithCompactAndCanonicalConstructorsAndWarnsOnInternalUsage(@TempDir final Path root) throws Exception {
+    final Path src = Files.createDirectories(root.resolve("src/com/example"));
+    final Path classes = Files.createDirectories(root.resolve("classes"));
+
+    final Path compactRecord = src.resolve("CompactRecord.java");
+    Files.writeString(compactRecord, """
+        package com.example;
+
+        public record CompactRecord(String name) {
+          public CompactRecord {
+            if (name == null || name.isBlank()) {
+              throw new IllegalArgumentException("name required");
+            }
+          }
+        }
+        """);
+
+    final Path canonicalRecord = src.resolve("CanonicalRecord.java");
+    Files.writeString(canonicalRecord, """
+        package com.example;
+
+        public record CanonicalRecord(int count) {
+          public CanonicalRecord(final int count) {
+            this.count = Math.max(0, count);
+          }
+        }
+        """);
+
+    final Path internalUsingRecord = src.resolve("InternalUsingRecord.java");
+    Files.writeString(internalUsingRecord, """
+        package com.example;
+
+        import io.iridium4j.core.util.PathUtils;
+
+        public record InternalUsingRecord(String path) {
+          public InternalUsingRecord {
+            path = PathUtils.normalize(path);
+          }
+        }
+        """);
+
+    final JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
+    final DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
+    final String classpath = System.getProperty("java.class.path");
+    final List<String> options = List.of("-classpath", classpath, "-d", classes.toString());
+
+    try (StandardJavaFileManager files = compiler.getStandardFileManager(diagnostics, null, StandardCharsets.UTF_8)) {
+      final Iterable<? extends JavaFileObject> units = files.getJavaFileObjects(
+        compactRecord.toFile(),
+        canonicalRecord.toFile(),
+        internalUsingRecord.toFile()
+      );
+      final JavaCompiler.CompilationTask task = compiler.getTask(null, files, diagnostics, options, null, units);
+      task.setProcessors(List.of(new InternalUsageProcessor()));
+      final boolean succeeded = task.call();
+      assertTrue(succeeded, () -> diagnostics.getDiagnostics().toString());
+    }
+
+    final List<Diagnostic<? extends JavaFileObject>> errors = diagnostics.getDiagnostics().stream()
+      .filter(d -> d.getKind() == Diagnostic.Kind.ERROR)
+      .toList();
+    final List<Diagnostic<? extends JavaFileObject>> warnings = diagnostics.getDiagnostics().stream()
+      .filter(d -> d.getKind() == Diagnostic.Kind.WARNING)
+      .filter(d -> d.getMessage(Locale.ROOT).contains("Usage of internal type"))
+      .toList();
+
+    assertEquals(0, errors.size(), () -> errors.toString());
+    assertEquals(1, warnings.size(), () -> warnings.toString());
+    assertTrue(warnings.getFirst().getMessage(Locale.ROOT).contains("io.iridium4j.core.util.PathUtils"));
   }
 
   private static TreePath parsed(final String source) {
