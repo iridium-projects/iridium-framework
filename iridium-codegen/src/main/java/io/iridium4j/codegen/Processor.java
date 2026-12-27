@@ -9,6 +9,7 @@ import javax.lang.model.SourceVersion;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.util.Elements;
 import javax.lang.model.util.Types;
+import javax.tools.Diagnostic;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
@@ -80,6 +81,7 @@ public abstract class Processor extends AbstractProcessor {
   public Set<String> getSupportedOptions() {
     final Set<String> supported = new LinkedHashSet<>(super.getSupportedOptions());
     supported.add(io.iridium4j.codegen.model.Elements.CODEGEN_SCOPE_OPTION);
+    supported.add(io.iridium4j.codegen.model.Elements.CODEGEN_MODULE_OPTION);
     return Set.copyOf(supported);
   }
 
@@ -88,6 +90,8 @@ public abstract class Processor extends AbstractProcessor {
    * rounds and {@link #finish(Processing)} once processing is over.
    *
    * <p>This method is final so subclasses cannot bypass the round lifecycle.
+   * Uncaught {@link RuntimeException}s are converted into compiler error
+   * diagnostics rather than crashing {@code javac}.
    *
    * @param annotations the annotations requested for this round
    * @param roundEnv    the current round environment
@@ -98,12 +102,34 @@ public abstract class Processor extends AbstractProcessor {
     final Processing processing = new Processing(
       this.types, this.elements, this.messager, this.filer, roundEnv, this.options
     );
-    if (roundEnv.processingOver()) {
-      this.finish(processing);
-      return false;
+    try {
+      if (roundEnv.processingOver()) {
+        this.finish(processing);
+      } else {
+        this.process(processing);
+      }
+    } catch (final RuntimeException failure) {
+      this.reportFailure(failure);
     }
-    this.process(processing);
     return false;
+  }
+
+  private void reportFailure(final RuntimeException failure) {
+    if (this.messager == null) {
+      return;
+    }
+
+    final String simpleName = this.getClass().getSimpleName();
+    final String processorName = simpleName.isEmpty() ? this.getClass().getName() : simpleName;
+    final String message = failure.getMessage();
+    final String detail = message == null || message.isBlank()
+      ? failure.getClass().getName()
+      : failure.getClass().getSimpleName() + ": " + message;
+
+    this.messager.printMessage(
+      Diagnostic.Kind.ERROR,
+      "Iridium annotation processor " + processorName + " failed: " + detail
+    );
   }
 
   /**

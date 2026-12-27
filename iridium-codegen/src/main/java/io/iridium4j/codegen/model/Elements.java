@@ -7,14 +7,24 @@ import javax.lang.model.SourceVersion;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
+import javax.lang.model.element.PackageElement;
 import javax.lang.model.element.TypeElement;
 import java.lang.annotation.Annotation;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Deque;
+import java.util.HexFormat;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 /**
@@ -30,6 +40,13 @@ public final class Elements {
    * shadow main-source-set registrars on the same classpath.
    */
   public static final String CODEGEN_SCOPE_OPTION = "iridium.codegen.scope";
+
+  /**
+   * Compiler option ({@code -Airidium.codegen.module=<module>}) identifying the
+   * Gradle/Maven module being compiled so generated registrars in separate
+   * modules that share a common package prefix never collide on the classpath.
+   */
+  public static final String CODEGEN_MODULE_OPTION = "iridium.codegen.module";
 
   private Elements() {
   }
@@ -119,11 +136,13 @@ public final class Elements {
   /**
    * Chooses a generated subpackage name from a set of originating elements,
    * incorporating {@value #CODEGEN_SCOPE_OPTION} immediately after {@code .gen}
-   * when configured via processor options.
+   * and a deterministic module segment before {@code subpackage} so separate
+   * modules sharing a common package prefix do not emit colliding registrars.
    *
-   * <p>For example, with origins in {@code com.example.app},
-   * {@code -Airidium.codegen.scope=test}, and {@code subpackage = "bean"}, this
-   * returns {@code com.example.app.gen.test.bean}.
+   * <p>When {@value #CODEGEN_MODULE_OPTION} is set, the module segment is
+   * derived from its sanitized value and an 8-character SHA-256 hex suffix.
+   * Otherwise, a deterministic {@code _m<8hex>} segment is hashed from the
+   * sorted canonical origin keys.
    *
    * @param processing the current annotation-processing context
    * @param origins    the originating elements
@@ -136,20 +155,175 @@ public final class Elements {
     final String subpackage
   ) {
     String pkg = generatedPackage(processing.elements(), origins);
-    final String scope = processing.option(CODEGEN_SCOPE_OPTION);
-    if (scope != null && !scope.isBlank()) {
-      final String trimmed = scope.trim();
-      if (!SourceVersion.isName(trimmed)) {
-        throw new IllegalArgumentException(
-          "Invalid " + CODEGEN_SCOPE_OPTION + " value '" + scope + "': must be a valid Java package segment"
-        );
-      }
-      pkg = pkg + "." + trimmed;
+    pkg = appendScope(pkg, processing);
+
+    final String module = moduleSegment(processing, origins);
+    if (module != null && !module.isEmpty()) {
+      pkg = pkg + "." + module;
     }
+
     if (subpackage != null && !subpackage.isBlank()) {
       pkg = pkg + "." + subpackage;
     }
     return pkg;
+  }
+
+  /**
+   * Chooses a per-type generated package name rooted at the declaring package
+   * of {@code type} (falling back to {@link #rootPackage()} for the unnamed
+   * package), followed by {@code .gen}, an optional scope segment from
+   * {@value #CODEGEN_SCOPE_OPTION}, and an optional {@code subpackage}.
+   *
+   * @param processing the current annotation-processing context
+   * @param type       the target element whose package anchors the output
+   * @param subpackage the subpackage segment(s) under {@code .gen} (optional)
+   * @return the generated package name for the type
+   */
+  public static String generatedPackageForType(
+    final Processing processing,
+    final Element type,
+    final String subpackage
+  ) {
+    final String ownerPackage = packageOf(processing.elements(), type);
+    String pkg = (ownerPackage.isEmpty() ? rootPackage() : ownerPackage) + ".gen";
+    pkg = appendScope(pkg, processing);
+
+    if (subpackage != null && !subpackage.isBlank()) {
+      pkg = pkg + "." + subpackage;
+    }
+    return pkg;
+  }
+
+  /**
+   * Builds a collision-free simple-name prefix for a type by joining its
+   * enclosing {@link TypeElement} simple names with {@code "_"}.
+   *
+   * <p>For example, top-level {@code User} yields {@code "User"} and nested
+   * {@code Outer.User} yields {@code "Outer_User"}.
+   *
+   * @param type the type element
+   * @return the joined type-name prefix
+   */
+  public static String generatedNamePrefix(final TypeElement type) {
+    Objects.requireNonNull(type, "type must not be null");
+    final Deque<String> parts = new ArrayDeque<>();
+    Element current = type;
+    while (current instanceof final TypeElement enclosing) {
+      parts.addFirst(enclosing.getSimpleName().toString());
+      current = enclosing.getEnclosingElement();
+    }
+    return String.join("_", parts);
+  }
+
+  private static String appendScope(final String basePkg, final Processing processing) {
+    final String scope = processing.option(CODEGEN_SCOPE_OPTION);
+    if (scope == null || scope.isBlank()) {
+      return basePkg;
+    }
+
+    final String trimmed = scope.trim();
+    if (!SourceVersion.isName(trimmed)) {
+      throw new IllegalArgumentException(
+        "Invalid " + CODEGEN_SCOPE_OPTION + " value '" + scope + "': must be a valid Java package segment"
+      );
+    }
+    return basePkg + "." + trimmed;
+  }
+
+  private static String moduleSegment(
+    final Processing processing,
+    final Collection<? extends Element> origins
+  ) {
+    final String module = processing.option(CODEGEN_MODULE_OPTION);
+    if (module != null && !module.isBlank()) {
+      return sanitizeModuleSegment(module);
+    }
+
+    if (origins == null || origins.isEmpty()) {
+      return null;
+    }
+
+    final Set<String> keys = new TreeSet<>();
+    for (final Element origin : origins) {
+      final String key = canonicalOriginKey(processing.elements(), origin);
+      if (key != null && !key.isEmpty()) {
+        keys.add(key);
+      }
+    }
+
+    if (keys.isEmpty()) {
+      return null;
+    }
+
+    return "_m" + sha256Prefix(String.join("\n", keys));
+  }
+
+  private static String canonicalOriginKey(
+    final javax.lang.model.util.Elements elements,
+    final Element origin
+  ) {
+    if (origin == null) {
+      return null;
+    }
+
+    if (origin instanceof final TypeElement type && type.getQualifiedName() != null) {
+      final String qualified = type.getQualifiedName().toString();
+      if (!qualified.isEmpty()) {
+        return qualified;
+      }
+    }
+
+    if (elements == null) {
+      return null;
+    }
+
+    final PackageElement pkg = elements.getPackageOf(origin);
+    if (pkg == null || pkg.getQualifiedName() == null) {
+      return null;
+    }
+
+    return pkg.getQualifiedName().toString();
+  }
+
+  private static String sanitizeModuleSegment(final String rawModule) {
+    final String hash = sha256Prefix(rawModule);
+    final String lower = rawModule.toLowerCase(Locale.ROOT);
+    final StringBuilder sanitized = new StringBuilder();
+    boolean lastUnderscore = false;
+    for (int i = 0; i < lower.length(); i++) {
+      final char ch = lower.charAt(i);
+      if ((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9')) {
+        sanitized.append(ch);
+        lastUnderscore = false;
+      } else if (!sanitized.isEmpty() && !lastUnderscore) {
+        sanitized.append('_');
+        lastUnderscore = true;
+      }
+    }
+
+    int end = sanitized.length();
+    while (end > 0 && sanitized.charAt(end - 1) == '_') {
+      end--;
+    }
+
+    final String prefix = sanitized.substring(0, end);
+    if (prefix.isEmpty()) {
+      return "_m" + hash;
+    }
+
+    return Character.isDigit(prefix.charAt(0))
+      ? "_" + prefix + "_" + hash
+      : prefix + "_" + hash;
+  }
+
+  private static String sha256Prefix(final String input) {
+    try {
+      final MessageDigest digest = MessageDigest.getInstance("SHA-256");
+      final byte[] hash = digest.digest(input.getBytes(StandardCharsets.UTF_8));
+      return HexFormat.of().formatHex(hash, 0, 4);
+    } catch (final NoSuchAlgorithmException failure) {
+      throw new IllegalStateException("SHA-256 algorithm is unavailable", failure);
+    }
   }
 
   /**

@@ -10,6 +10,7 @@ import io.iridium4j.serialization.Serializable;
 import io.iridium4j.serialization.codegen.SerializationContributor;
 import io.iridium4j.serialization.codegen.SerializationTargetModel;
 
+import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.TypeElement;
 import java.util.LinkedHashSet;
@@ -28,7 +29,6 @@ public final class SerializationProcessor extends Processor {
 
   private final Set<String> processed = new LinkedHashSet<>();
   private List<SerializationContributor> contributors;
-  private String pkg;
 
   /**
    * Returns the {@link Serializable} annotation name.
@@ -48,21 +48,15 @@ public final class SerializationProcessor extends Processor {
   @Override
   protected void process(final Processing processing) {
     final Set<TypeElement> types = new LinkedHashSet<>();
-    for (final TypeElement type : Elements.rootTypes(processing.round(), ElementKind.CLASS, ElementKind.RECORD)) {
-      if (type.getAnnotation(Serializable.class) != null) {
+    for (final Element element : processing.round().getElementsAnnotatedWith(Serializable.class)) {
+      if (element instanceof final TypeElement type
+        && (type.getKind() == ElementKind.CLASS || type.getKind() == ElementKind.RECORD)) {
         types.add(type);
       }
     }
 
     if (types.isEmpty()) {
       return;
-    }
-
-    if (pkg == null) {
-      final List<TypeElement> roots = Elements.rootTypes(
-          processing.round(), ElementKind.CLASS, ElementKind.RECORD, ElementKind.INTERFACE);
-      pkg = Elements.generatedPackage(
-          processing, roots.isEmpty() ? types : roots, "serialization");
     }
 
     final SerializationWriter writer = new SerializationWriter(processing.messager());
@@ -79,31 +73,37 @@ public final class SerializationProcessor extends Processor {
       }
 
       for (final Serializable.Format format : formats) {
-        if (!processed.add(type.getQualifiedName() + "#" + format)) {
+        if (!this.processed.add(type.getQualifiedName() + "#" + format)) {
           continue;
         }
 
-        final String formatPkg = pkg + "." + format.name().toLowerCase(Locale.ROOT);
+        final String formatPkg = Elements.generatedPackageForType(
+          processing,
+          type,
+          "serialization." + format.name().toLowerCase(Locale.ROOT)
+        );
         if (!writer.write(processing.filer(), formatPkg, type, format)) {
           continue;
         }
 
-        final List<SerializationContributor> matching = matching(format);
+        final List<SerializationContributor> matching = this.matching(format);
         if (matching.isEmpty()) {
           Diagnostics.error(
-              processing.messager(),
-              type,
-              "no serialization contributor for format " + format
-                  + "; add the matching iridium format component");
+            processing.messager(),
+            type,
+            "no serialization contributor for format " + format
+              + "; add the matching iridium format component"
+          );
           continue;
         }
 
         final SerializationTargetModel model = new SerializationTargetModel(
-            type,
-            type.asType(),
-            format,
-            formatPkg,
-            SerializationWriter.targetName(type, format));
+          type,
+          type.asType(),
+          format,
+          formatPkg,
+          SerializationWriter.targetName(type, format)
+        );
 
         for (final SerializationContributor contributor : matching) {
           contributor.contribute(processing, model);
@@ -119,26 +119,26 @@ public final class SerializationProcessor extends Processor {
    */
   @Override
   protected void finish(final Processing processing) {
-    if (contributors == null) {
+    if (this.contributors == null) {
       return;
     }
 
-    for (final SerializationContributor contributor : contributors) {
+    for (final SerializationContributor contributor : this.contributors) {
       contributor.finish(processing);
     }
   }
 
   private List<SerializationContributor> matching(final Serializable.Format format) {
-    return contributors().stream()
-        .filter(contributor -> contributor.formats().contains(format))
-        .toList();
+    return this.contributors().stream()
+      .filter(contributor -> contributor.formats().contains(format))
+      .toList();
   }
 
   private List<SerializationContributor> contributors() {
-    if (contributors == null) {
-      contributors = ServiceUtils.loadAll(SerializationContributor.class, SerializationContributor.class.getClassLoader());
+    if (this.contributors == null) {
+      this.contributors = ServiceUtils.loadAll(SerializationContributor.class, SerializationContributor.class.getClassLoader());
     }
 
-    return contributors;
+    return this.contributors;
   }
 }

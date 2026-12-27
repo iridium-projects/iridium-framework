@@ -5,6 +5,7 @@ import io.iridium4j.forgery.model.TypeRef;
 import io.iridium4j.codegen.code.Exprs;
 import io.iridium4j.codegen.code.Types;
 import io.iridium4j.codegen.model.Diagnostics;
+import io.iridium4j.codegen.model.Elements;
 import io.iridium4j.codegen.write.SourceWriter;
 import io.iridium4j.core.annotation.Internal;
 import io.iridium4j.serialization.Serializable;
@@ -13,6 +14,7 @@ import io.iridium4j.serialization.SerializationType;
 
 import javax.annotation.processing.Filer;
 import javax.annotation.processing.Messager;
+import javax.lang.model.element.Element;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
 
@@ -44,13 +46,17 @@ public final class SerializationWriter {
    * @return {@code true} if a target was generated
    */
   public boolean write(
-      final Filer filer,
-      final String pkg,
-      final TypeElement type,
-      final Serializable.Format format
+    final Filer filer,
+    final String pkg,
+    final TypeElement type,
+    final Serializable.Format format
   ) {
-    if (!type.getModifiers().contains(Modifier.PUBLIC)) {
-      Diagnostics.error(messager, type, "@Serializable types must be public to generate a serialization target");
+    if (!this.isPublicHierarchy(type)) {
+      Diagnostics.error(
+        this.messager,
+        type,
+        "@Serializable types and their enclosing types must be public"
+      );
       return false;
     }
 
@@ -58,15 +64,26 @@ public final class SerializationWriter {
     return true;
   }
 
+  private boolean isPublicHierarchy(final TypeElement type) {
+    Element current = type;
+    while (current instanceof final TypeElement enclosing) {
+      if (!enclosing.getModifiers().contains(Modifier.PUBLIC)) {
+        return false;
+      }
+      current = enclosing.getEnclosingElement();
+    }
+    return true;
+  }
+
   /**
    * Returns the generated target class name for a type and format.
    *
-   * @param type the source type
+   * @param type   the source type
    * @param format the serialization format
    * @return the generated simple class name
    */
   public static String targetName(final TypeElement type, final Serializable.Format format) {
-    return type.getSimpleName() + suffix(format) + "SerializationTarget";
+    return Elements.generatedNamePrefix(type) + suffix(format) + "SerializationTarget";
   }
 
   private static String suffix(final Serializable.Format format) {
