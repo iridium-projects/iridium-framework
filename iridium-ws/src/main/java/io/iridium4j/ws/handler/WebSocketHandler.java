@@ -1,5 +1,6 @@
 package io.iridium4j.ws.handler;
 
+import io.iridium4j.session.WebSocketHandshake;
 import io.iridium4j.session.WebSocketSession;
 
 /**
@@ -9,6 +10,17 @@ import io.iridium4j.session.WebSocketSession;
  * responsibility of the implementation, such as {@code WebSocketRouter}.
  */
 public interface WebSocketHandler {
+
+  /**
+   * Evaluates whether an incoming HTTP upgrade request should be accepted or
+   * rejected before establishing the WebSocket connection.
+   *
+   * @param handshake the read-only HTTP upgrade handshake metadata
+   * @return the handshake decision, accepting by default
+   */
+  default WebSocketHandshakeDecision beforeHandshake(final WebSocketHandshake handshake) {
+    return WebSocketHandshakeDecision.accept();
+  }
 
   /**
    * Called when a connection opens.
@@ -21,7 +33,7 @@ public interface WebSocketHandler {
    * Called when a raw frame arrives.
    *
    * @param session the sending session
-   * @param text the raw frame text
+   * @param text    the raw frame text
    */
   void onMessage(final WebSocketSession session, final String text);
 
@@ -29,8 +41,8 @@ public interface WebSocketHandler {
    * Called when a connection closes.
    *
    * @param session the closing session
-   * @param status the close status code
-   * @param reason the close reason
+   * @param status  the close status code
+   * @param reason  the close reason
    */
   void onClose(final WebSocketSession session, final int status, final String reason);
 
@@ -38,7 +50,7 @@ public interface WebSocketHandler {
    * Called when a connection reports an error.
    *
    * @param session the affected session
-   * @param error the failure
+   * @param error   the failure
    */
   void onError(final WebSocketSession session, final Throwable error);
 }

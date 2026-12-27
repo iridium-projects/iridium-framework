@@ -10,6 +10,7 @@ import io.iridium4j.ws.WebSocketFrame;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * A WebSocket conversation with a peer.
@@ -24,9 +25,12 @@ public final class WebSocketSession extends Session {
   public static final int NORMAL = 1000;
   /** WebSocket close status for a policy violation. */
   public static final int POLICY_VIOLATION = 1008;
+  /** WebSocket close status for an unexpected internal server error. */
+  public static final int INTERNAL_ERROR = 1011;
 
   private final WebSocketConnection connection;
   private final Map<String, Object> attributes = new ConcurrentHashMap<>();
+  private final AtomicBoolean closed = new AtomicBoolean(false);
   private volatile WebSocketCodec codec;
 
   /**
@@ -44,7 +48,7 @@ public final class WebSocketSession extends Session {
    * @return the unique connection id
    */
   public String id() {
-    return connection.id();
+    return this.connection.id();
   }
 
   /**
@@ -53,7 +57,7 @@ public final class WebSocketSession extends Session {
    * @return the request path
    */
   public String path() {
-    return connection.path();
+    return this.connection.path();
   }
 
   /**
@@ -62,7 +66,25 @@ public final class WebSocketSession extends Session {
    * @return the subprotocol, or {@code null} if none was negotiated
    */
   public String protocol() {
-    return connection.protocol();
+    return this.connection.protocol();
+  }
+
+  /**
+   * Returns the read-only HTTP upgrade handshake metadata for this session.
+   *
+   * @return the handshake metadata
+   */
+  public WebSocketHandshake handshake() {
+    return this.connection.handshake();
+  }
+
+  /**
+   * Reports whether this session has been closed.
+   *
+   * @return {@code true} if {@link #close()} or {@link #close(int, String)} has been invoked
+   */
+  public boolean isClosed() {
+    return this.closed.get();
   }
 
   /**
@@ -74,7 +96,7 @@ public final class WebSocketSession extends Session {
    * @return the attribute map
    */
   public Map<String, Object> attributes() {
-    return attributes;
+    return this.attributes;
   }
 
   /**
@@ -84,10 +106,10 @@ public final class WebSocketSession extends Session {
    * @return the session codec
    */
   public WebSocketCodec codec() {
-    WebSocketCodec current = codec;
+    WebSocketCodec current = this.codec;
     if (current == null) {
-      current = WebSocketCodecs.select(connection.protocol());
-      codec = current;
+      current = WebSocketCodecs.select(this.connection.protocol());
+      this.codec = current;
     }
 
     return current;
@@ -116,13 +138,13 @@ public final class WebSocketSession extends Session {
       throw new IllegalArgumentException("message must not be null");
     }
 
-    send(MessageNames.of(message.getClass()), message);
+    this.send(MessageNames.of(message.getClass()), message);
   }
 
   /**
    * Encodes and sends a message under an explicit wire type.
    *
-   * @param type the wire message type
+   * @param type    the wire message type
    * @param message the message to send; must not be {@code null}
    * @throws Exception if encoding or sending fails
    */
@@ -131,13 +153,13 @@ public final class WebSocketSession extends Session {
       throw new IllegalArgumentException("message must not be null");
     }
 
-    final WebSocketCodec current = codec();
+    final WebSocketCodec current = this.codec();
     final Result<String, Exception> payload = current.encode(message);
     if (payload.isErr()) {
       throw payload.unwrapErr();
     }
 
-    sendText(new WebSocketFrame(type, payload.unwrap()).encode());
+    this.sendText(new WebSocketFrame(type, payload.unwrap()).encode());
   }
 
   /**
@@ -147,7 +169,7 @@ public final class WebSocketSession extends Session {
    * @throws Exception if sending fails
    */
   public void sendText(final String text) throws Exception {
-    connection.sendText(text);
+    this.connection.sendText(text);
   }
 
   /**
@@ -156,17 +178,20 @@ public final class WebSocketSession extends Session {
    * @throws Exception if closing fails
    */
   public void close() throws Exception {
-    close(NORMAL, "");
+    this.close(NORMAL, "");
   }
 
   /**
-   * Closes the session with an explicit status and reason.
+   * Closes the session with an explicit status and reason. Subsequent calls on
+   * an already-closed session are no-ops.
    *
    * @param status the close status code
    * @param reason the close reason
    * @throws Exception if closing fails
    */
   public void close(final int status, final String reason) throws Exception {
-    connection.close(status, reason);
+    if (this.closed.compareAndSet(false, true)) {
+      this.connection.close(status, reason);
+    }
   }
 }

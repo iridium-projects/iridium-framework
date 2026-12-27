@@ -1,6 +1,5 @@
 package io.iridium4j.processor;
 
-import io.iridium4j.forgery.expr.Expr;
 import io.iridium4j.WSController;
 import io.iridium4j.annotation.OnClose;
 import io.iridium4j.annotation.OnError;
@@ -16,6 +15,8 @@ import io.iridium4j.codegen.model.Mirrors;
 import io.iridium4j.codegen.model.TypeMirrors;
 import io.iridium4j.codegen.write.Registrar;
 import io.iridium4j.core.bean.BeanPool;
+import io.iridium4j.forgery.expr.Expr;
+import io.iridium4j.session.WebSocketHandshake;
 import io.iridium4j.session.WebSocketSession;
 import io.iridium4j.ws.WebSocketRegistrar;
 import io.iridium4j.ws.WebSocketRouter;
@@ -63,7 +64,7 @@ public final class WebSocketModel {
   public static void generate(final Processing processing) {
     final Set<TypeElement> controllers = new LinkedHashSet<>();
     for (final TypeElement type : Elements.rootTypes(
-        processing.round(), ElementKind.CLASS, ElementKind.INTERFACE)) {
+      processing.round(), ElementKind.CLASS, ElementKind.INTERFACE)) {
       if (Mirrors.of(type, WSController.class) != null) {
         controllers.add(type);
       }
@@ -74,13 +75,14 @@ public final class WebSocketModel {
     }
 
     final Registrar registrar = Registrar.of(
-        "WebSocketRegistrarGenerated",
-        WebSocketRegistrar.class,
-        WebSocketRouter.class,
-        "router",
-        BeanPool.class,
-        "pool",
-        "iridium-ws");
+      "WebSocketRegistrarGenerated",
+      WebSocketRegistrar.class,
+      WebSocketRouter.class,
+      "router",
+      BeanPool.class,
+      "pool",
+      "iridium-ws"
+    );
 
     for (final TypeElement controller : controllers) {
       final String path = Mirrors.string(controller, WSController.class, "value", "");
@@ -94,19 +96,20 @@ public final class WebSocketModel {
     }
 
     final var roots = Elements.rootTypes(
-        processing.round(), ElementKind.CLASS, ElementKind.RECORD, ElementKind.INTERFACE);
+      processing.round(), ElementKind.CLASS, ElementKind.RECORD, ElementKind.INTERFACE);
     registrar.write(
-        processing.filer(),
-        Elements.generatedPackage(processing, roots, "ws"),
-        roots.toArray(new Element[0]));
+      processing.filer(),
+      Elements.generatedPackage(processing, roots, "ws"),
+      roots.toArray(new Element[0])
+    );
   }
 
   private static void emit(
-      final Processing processing,
-      final Registrar registrar,
-      final TypeElement controller,
-      final ExecutableElement method,
-      final String path
+    final Processing processing,
+    final Registrar registrar,
+    final TypeElement controller,
+    final ExecutableElement method,
+    final String path
   ) {
     if (Mirrors.of(method, OnOpen.class) != null) {
       open(processing, registrar, controller, method, path);
@@ -130,37 +133,43 @@ public final class WebSocketModel {
   }
 
   private static void open(
-      final Processing processing,
-      final Registrar registrar,
-      final TypeElement controller,
-      final ExecutableElement method,
-      final String path
+    final Processing processing,
+    final Registrar registrar,
+    final TypeElement controller,
+    final ExecutableElement method,
+    final String path
   ) {
     final List<Expr> arguments = new ArrayList<>();
     for (final VariableElement parameter : method.getParameters()) {
-      if (isSession(processing, parameter.asType())) {
-        arguments.add(Exprs.name(SESSION).cast(Types.of(parameter.asType())));
+      final TypeMirror type = parameter.asType();
+      if (isSession(processing, type)) {
+        arguments.add(Exprs.name(SESSION).cast(Types.of(type)));
+        continue;
+      }
+      if (isHandshake(processing, type)) {
+        arguments.add(Exprs.name(SESSION).invoke("handshake"));
         continue;
       }
 
       Diagnostics.error(
-          processing.messager(),
-          parameter,
-          "@OnOpen parameters must be a WebSocketSession, but found " + parameter.asType());
+        processing.messager(),
+        parameter,
+        "@OnOpen parameters must be WebSocketSession or WebSocketHandshake, but found " + type
+      );
       return;
     }
 
     final Expr invocation = invoke(registrar, controller, method, arguments);
     registrar.line(endpoint(registrar, path).invoke(
-        "onOpen", Expr.lambda(List.of(SESSION), invocation)));
+      "onOpen", Expr.lambda(List.of(SESSION), invocation)));
   }
 
   private static void close(
-      final Processing processing,
-      final Registrar registrar,
-      final TypeElement controller,
-      final ExecutableElement method,
-      final String path
+    final Processing processing,
+    final Registrar registrar,
+    final TypeElement controller,
+    final ExecutableElement method,
+    final String path
   ) {
     final List<Expr> arguments = new ArrayList<>();
     for (final VariableElement parameter : method.getParameters()) {
@@ -168,30 +177,33 @@ public final class WebSocketModel {
 
       if (isSession(processing, type)) {
         arguments.add(Exprs.name(SESSION).cast(Types.of(type)));
+      } else if (isHandshake(processing, type)) {
+        arguments.add(Exprs.name(SESSION).invoke("handshake"));
       } else if (isInt(type)) {
         arguments.add(Exprs.name(STATUS));
       } else if (TypeMirrors.isString(processing.types(), type)) {
         arguments.add(Exprs.name(REASON));
       } else {
         Diagnostics.error(
-            processing.messager(),
-            parameter,
-            "@OnClose parameters must be a WebSocketSession, int, or String, but found " + type);
+          processing.messager(),
+          parameter,
+          "@OnClose parameters must be WebSocketSession, WebSocketHandshake, int, or String, but found " + type
+        );
         return;
       }
     }
 
     final Expr invocation = invoke(registrar, controller, method, arguments);
     registrar.line(endpoint(registrar, path).invoke(
-        "onClose", Expr.lambda(List.of(SESSION, STATUS, REASON), invocation)));
+      "onClose", Expr.lambda(List.of(SESSION, STATUS, REASON), invocation)));
   }
 
   private static void error(
-      final Processing processing,
-      final Registrar registrar,
-      final TypeElement controller,
-      final ExecutableElement method,
-      final String path
+    final Processing processing,
+    final Registrar registrar,
+    final TypeElement controller,
+    final ExecutableElement method,
+    final String path
   ) {
     final List<Expr> arguments = new ArrayList<>();
     for (final VariableElement parameter : method.getParameters()) {
@@ -199,29 +211,32 @@ public final class WebSocketModel {
 
       if (isSession(processing, type)) {
         arguments.add(Exprs.name(SESSION).cast(Types.of(type)));
+      } else if (isHandshake(processing, type)) {
+        arguments.add(Exprs.name(SESSION).invoke("handshake"));
       } else if (isThrowable(processing, type)) {
         arguments.add(Exprs.name(ERROR).cast(Types.of(type)));
       } else {
         Diagnostics.error(
-            processing.messager(),
-            parameter,
-            "@OnError parameters must be a WebSocketSession or Throwable, but found " + type);
+          processing.messager(),
+          parameter,
+          "@OnError parameters must be WebSocketSession, WebSocketHandshake, or Throwable, but found " + type
+        );
         return;
       }
     }
 
     final Expr invocation = invoke(registrar, controller, method, arguments);
     registrar.line(endpoint(registrar, path).invoke(
-        "onError", Expr.lambda(List.of(SESSION, ERROR), invocation)));
+      "onError", Expr.lambda(List.of(SESSION, ERROR), invocation)));
   }
 
   private static void message(
-      final Processing processing,
-      final Registrar registrar,
-      final TypeElement controller,
-      final ExecutableElement method,
-      final String path,
-      final TypeMirror message
+    final Processing processing,
+    final Registrar registrar,
+    final TypeElement controller,
+    final ExecutableElement method,
+    final String path,
+    final TypeMirror message
   ) {
     final List<Expr> arguments = new ArrayList<>();
     for (final VariableElement parameter : method.getParameters()) {
@@ -229,13 +244,16 @@ public final class WebSocketModel {
 
       if (isSession(processing, type)) {
         arguments.add(Exprs.name(SESSION).cast(Types.of(type)));
+      } else if (isHandshake(processing, type)) {
+        arguments.add(Exprs.name(SESSION).invoke("handshake"));
       } else if (processing.types().isAssignable(message, type)) {
         arguments.add(Exprs.name(MESSAGE).cast(Types.of(type)));
       } else {
         Diagnostics.error(
-            processing.messager(),
-            parameter,
-            "@OnMessage parameters must be a WebSocketSession or " + message + ", but found " + type);
+          processing.messager(),
+          parameter,
+          "@OnMessage parameters must be WebSocketSession, WebSocketHandshake, or " + message + ", but found " + type
+        );
         return;
       }
     }
@@ -248,8 +266,8 @@ public final class WebSocketModel {
     final String target = sendTo == null ? "" : Mirrors.string(sendTo, "value", "");
 
     registrar.line(endpoint(registrar, path).invoke(
-        returnsVoid ? "onVoidMessage" : "onMessage",
-        Exprs.classLit(Types.of(message)), Exprs.lit(target), lambda));
+      returnsVoid ? "onVoidMessage" : "onMessage",
+      Exprs.classLit(Types.of(message)), Exprs.lit(target), lambda));
   }
 
   private static Expr endpoint(final Registrar registrar, final String path) {
@@ -257,13 +275,13 @@ public final class WebSocketModel {
   }
 
   private static Expr invoke(
-      final Registrar registrar,
-      final TypeElement controller,
-      final ExecutableElement method,
-      final List<Expr> arguments
+    final Registrar registrar,
+    final TypeElement controller,
+    final ExecutableElement method,
+    final List<Expr> arguments
   ) {
     final Expr bean = registrar.secondParameter()
-        .invoke("get", Exprs.classLit(Types.of(controller.asType())));
+      .invoke("get", Exprs.classLit(Types.of(controller.asType())));
 
     return Exprs.invoke(bean, method.getSimpleName().toString(), arguments);
   }
@@ -292,8 +310,8 @@ public final class WebSocketModel {
   }
 
   private static TypeMirror annotationType(
-      final Processing processing,
-      final AnnotationMirror mirror
+    final Processing processing,
+    final AnnotationMirror mirror
   ) {
     final Object value = Mirrors.member(processing.elements(), mirror, "value");
     return value instanceof final TypeMirror type && type.getKind() != TypeKind.VOID ? type : null;
@@ -301,8 +319,11 @@ public final class WebSocketModel {
 
   private static boolean isSession(final Processing processing, final TypeMirror type) {
     final TypeElement session = processing.elements().getTypeElement(WebSocketSession.class.getName());
-    return session != null
-        && processing.types().isAssignable(type, session.asType());
+    return session != null && processing.types().isAssignable(type, session.asType());
+  }
+
+  private static boolean isHandshake(final Processing processing, final TypeMirror type) {
+    return TypeMirrors.isSame(processing.types(), processing.elements(), type, WebSocketHandshake.class);
   }
 
   private static boolean isThrowable(final Processing processing, final TypeMirror type) {
@@ -312,8 +333,8 @@ public final class WebSocketModel {
 
   private static boolean isInt(final TypeMirror type) {
     return type.getKind() == TypeKind.INT || type.getKind() == TypeKind.LONG
-        || "java.lang.Integer".contentEquals(type.toString())
-        || "java.lang.Long".contentEquals(type.toString());
+      || "java.lang.Integer".contentEquals(type.toString())
+      || "java.lang.Long".contentEquals(type.toString());
   }
 
   private static List<ExecutableElement> handlerMethods(final TypeElement controller) {

@@ -32,6 +32,15 @@ public interface WebSocketConnection {
   }
 
   /**
+   * Returns the read-only HTTP upgrade handshake metadata for this connection.
+   *
+   * @return the handshake metadata
+   */
+  default WebSocketHandshake handshake() {
+    return WebSocketHandshake.empty(this.path());
+  }
+
+  /**
    * Sends a text frame.
    *
    * @param text the frame text

@@ -6,6 +6,7 @@ import io.iridium4j.serialization.Serializable;
 import io.iridium4j.serialization.ValueTarget;
 import io.iridium4j.ws.WebSocketCodec;
 
+import java.util.Map;
 import java.util.function.Supplier;
 
 /**
@@ -24,14 +25,14 @@ public abstract class MapperWebSocketCodec implements WebSocketCodec {
   /**
    * Creates a codec that delegates to an object mapper.
    *
-   * @param id the codec's subprotocol id
+   * @param id     the codec's subprotocol id
    * @param format the serialization format passed to the mapper
    * @param mapper supplies the object mapper, resolved lazily per call
    */
   public MapperWebSocketCodec(
-      final String id,
-      final Serializable.Format format,
-      final Supplier<ObjectMapper> mapper
+    final String id,
+    final Serializable.Format format,
+    final Supplier<ObjectMapper> mapper
   ) {
     this.id = id;
     this.format = format;
@@ -45,7 +46,7 @@ public abstract class MapperWebSocketCodec implements WebSocketCodec {
    */
   @Override
   public String id() {
-    return id;
+    return this.id;
   }
 
   /**
@@ -61,19 +62,23 @@ public abstract class MapperWebSocketCodec implements WebSocketCodec {
       return Result.err(new IllegalArgumentException("message must not be null"));
     }
 
-    return (Result) mapper.get().serialize(new ValueTarget(message.getClass(), message, format));
+    if (message instanceof Map<?, ?> || message instanceof Iterable<?>) {
+      return this.mapper.get().serialize(message);
+    }
+
+    return (Result) this.mapper.get().serialize(new ValueTarget(message.getClass(), message, this.format));
   }
 
   /**
    * Deserializes a payload using the configured object mapper.
    *
    * @param payload the encoded text
-   * @param type the target type
-   * @param <T> the target type
+   * @param type    the target type
+   * @param <T>     the target type
    * @return the decoded value, or a failure if decoding fails
    */
   @Override
   public <T> Result<T, Exception> decode(final String payload, final Class<T> type) {
-    return mapper.get().deserialize(payload, type);
+    return this.mapper.get().deserialize(payload, type);
   }
 }

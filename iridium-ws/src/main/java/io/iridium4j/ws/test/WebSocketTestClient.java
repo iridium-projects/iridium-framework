@@ -6,6 +6,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
 import java.time.Duration;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
 
@@ -26,10 +27,10 @@ public final class WebSocketTestClient {
    */
   public WebSocketTestClient(final WebSocketConfig config) {
     Objects.requireNonNull(config, "config must not be null");
-    this.baseUrlSupplier = () -> stripTrailingSlash(config.baseUrl());
+    this.baseUrlSupplier = () -> this.stripTrailingSlash(config.baseUrl());
     this.httpClient = HttpClient.newBuilder()
-        .connectTimeout(Duration.ofSeconds(10))
-        .build();
+      .connectTimeout(Duration.ofSeconds(10))
+      .build();
   }
 
   /**
@@ -40,11 +41,11 @@ public final class WebSocketTestClient {
    */
   public WebSocketTestClient(final String baseUrl) {
     Objects.requireNonNull(baseUrl, "baseUrl must not be null");
-    final String normalized = stripTrailingSlash(baseUrl);
+    final String normalized = this.stripTrailingSlash(baseUrl);
     this.baseUrlSupplier = () -> normalized;
     this.httpClient = HttpClient.newBuilder()
-        .connectTimeout(Duration.ofSeconds(10))
-        .build();
+      .connectTimeout(Duration.ofSeconds(10))
+      .build();
   }
 
   /**
@@ -63,7 +64,7 @@ public final class WebSocketTestClient {
    * @return the connected session
    */
   public WebSocketTestSession connect(final String path) {
-    return this.connect(path, null);
+    return this.connect(path, null, Map.of());
   }
 
   /**
@@ -74,27 +75,52 @@ public final class WebSocketTestClient {
    * @return the connected session
    */
   public WebSocketTestSession connect(final String path, final String subprotocol) {
+    return this.connect(path, subprotocol, Map.of());
+  }
+
+  /**
+   * Connects to {@code path} with an optional WebSocket subprotocol and custom
+   * HTTP upgrade headers (such as {@code Origin}, {@code Cookie}, or
+   * {@code Authorization}).
+   *
+   * @param path        endpoint path
+   * @param subprotocol optional subprotocol header value
+   * @param headers     optional custom HTTP upgrade headers
+   * @return the connected session
+   */
+  public WebSocketTestSession connect(
+    final String path,
+    final String subprotocol,
+    final Map<String, String> headers
+  ) {
     Objects.requireNonNull(path, "path must not be null");
     final String normalizedPath = path.startsWith("/") ? path : "/" + path;
     final URI uri = URI.create(this.baseUrlSupplier.get() + normalizedPath);
     final WebSocketTestSession.BufferingListener listener = new WebSocketTestSession.BufferingListener();
     final WebSocket.Builder builder = this.httpClient.newWebSocketBuilder()
-        .connectTimeout(Duration.ofSeconds(10));
+      .connectTimeout(Duration.ofSeconds(10));
     if (subprotocol != null && !subprotocol.isBlank()) {
       builder.subprotocols(subprotocol);
+    }
+    if (headers != null) {
+      headers.forEach((name, value) -> {
+        if (name != null && value != null) {
+          builder.header(name, value);
+        }
+      });
     }
 
     final WebSocket socket = builder.buildAsync(uri, listener).join();
     final String negotiated = socket.getSubprotocol();
     return new WebSocketTestSession(
-        socket,
-        negotiated == null || negotiated.isBlank() ? subprotocol : negotiated,
-        listener.messages,
-        listener.closed
+      socket,
+      negotiated == null || negotiated.isBlank() ? subprotocol : negotiated,
+      listener.messages,
+      listener.closed
     );
   }
 
-  private static String stripTrailingSlash(final String url) {
+  private String stripTrailingSlash(final String url) {
     return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
   }
 }
