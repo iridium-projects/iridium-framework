@@ -8,11 +8,18 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.jar.JarEntry;
+import java.util.jar.JarOutputStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 final class MigrationSourceTest {
@@ -75,5 +82,54 @@ final class MigrationSourceTest {
 
     assertTrue(result.isOk());
     assertEquals(List.of(m1), result.unwrap());
+  }
+
+  @Test
+  void loadsFromJarWithoutClosingCachedJarFile(@TempDir final Path tempDir) throws IOException {
+    final Path jarPath = tempDir.resolve("migrations.jar");
+    try (final JarOutputStream jarOut = new JarOutputStream(Files.newOutputStream(jarPath))) {
+      jarOut.putNextEntry(new JarEntry("migrations/"));
+      jarOut.closeEntry();
+      jarOut.putNextEntry(new JarEntry("migrations/2026_12_14_001__init.sql"));
+      jarOut.write("-- @up\nCREATE TABLE items (id INT);".getBytes(StandardCharsets.UTF_8));
+      jarOut.closeEntry();
+      jarOut.putNextEntry(new JarEntry("other/"));
+      jarOut.closeEntry();
+      jarOut.putNextEntry(new JarEntry("other/resource.txt"));
+      jarOut.write("hello".getBytes(StandardCharsets.UTF_8));
+      jarOut.closeEntry();
+    }
+
+    try (final URLClassLoader jarLoader = new URLClassLoader(new URL[] { jarPath.toUri().toURL() }, null)) {
+      try (final InputStream before = jarLoader.getResourceAsStream("other/resource.txt")) {
+        assertNotNull(before);
+        assertEquals("hello", new String(before.readAllBytes(), StandardCharsets.UTF_8));
+      }
+
+      final Result<List<Migration>, Exception> result =
+        MigrationSource.classpath("migrations", jarLoader).load();
+
+      assertTrue(result.isOk());
+      final List<Migration> migrations = result.unwrap();
+      assertEquals(1, migrations.size());
+      assertEquals(MigrationVersion.of(2026, 12, 14, 1), migrations.getFirst().version());
+      assertEquals("init", migrations.getFirst().description());
+
+      try (final InputStream after = jarLoader.getResourceAsStream("other/resource.txt")) {
+        assertNotNull(after);
+        assertEquals("hello", new String(after.readAllBytes(), StandardCharsets.UTF_8));
+      }
+    }
+  }
+
+  @Test
+  void returnsErrorWhenClasspathLocationDoesNotExist() {
+    final Result<List<Migration>, Exception> result =
+      MigrationSource.classpath("nonexistent/migrations/path").load();
+
+    assertTrue(result.isErr());
+    final Exception err = result.unwrapErr();
+    assertTrue(err instanceof MigrationException);
+    assertTrue(err.getMessage().contains("nonexistent/migrations/path"));
   }
 }

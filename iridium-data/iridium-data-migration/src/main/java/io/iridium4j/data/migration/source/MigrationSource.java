@@ -125,10 +125,18 @@ public interface MigrationSource {
   }
 
   private static List<Migration> loadFromClasspath(
-      final String location,
-      final ClassLoader classLoader) throws Exception {
+    final String location,
+    final ClassLoader classLoader
+  ) throws Exception {
+    final Enumeration<URL> directResources = classLoader.getResources(location);
+    final Enumeration<URL> resources = directResources.hasMoreElements()
+      ? directResources
+      : classLoader.getResources(location + "/");
+    if (!resources.hasMoreElements()) {
+      throw error("Classpath migration location does not exist: ", location);
+    }
+
     final List<Migration> migrations = new ArrayList<>();
-    final Enumeration<URL> resources = classLoader.getResources(location);
     while (resources.hasMoreElements()) {
       final URL url = resources.nextElement();
       final List<Migration> chunk = switch (url.getProtocol()) {
@@ -144,12 +152,14 @@ public interface MigrationSource {
   }
 
   private static List<Migration> loadFromJar(
-      final URL url,
-      final String location) throws Exception {
+    final URL url,
+    final String location
+  ) throws Exception {
     final String prefix = location.endsWith("/") ? location : location + "/";
     final List<Migration> migrations = new ArrayList<>();
     final JarURLConnection connection = (JarURLConnection) url.openConnection();
-    try (JarFile jarFile = connection.getJarFile()) {
+    connection.setUseCaches(false);
+    try (final JarFile jarFile = connection.getJarFile()) {
       final Enumeration<JarEntry> entries = jarFile.entries();
       while (entries.hasMoreElements()) {
         final JarEntry entry = entries.nextElement();
@@ -162,7 +172,7 @@ public interface MigrationSource {
           continue;
         }
         final String content;
-        try (InputStream stream = jarFile.getInputStream(entry)) {
+        try (final InputStream stream = jarFile.getInputStream(entry)) {
           content = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
         }
         migrations.add(parseOrThrow(relative, content));
