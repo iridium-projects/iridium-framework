@@ -6,6 +6,7 @@ import io.iridium4j.config.Value;
 import io.iridium4j.config.source.Keys;
 import io.iridium4j.config.source.Sources;
 import io.iridium4j.core.bean.Bean;
+import io.iridium4j.core.component.Inject;
 import io.iridium4j.validation.annotation.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -60,6 +61,62 @@ final class ConfigSchemaTest {
     @Bean
     String extra(@Value("${service.extra}") final String extra) {
       return extra;
+    }
+  }
+
+  @ConfigurationProperties("ws")
+  static final class MultiConstructorConfig {
+    public MultiConstructorConfig(
+      @Default("0.0.0.0") final String host,
+      @Default("8081") final int port
+    ) {
+      this(host, port, 1024);
+    }
+
+    @Inject
+    public MultiConstructorConfig(
+      @Default("0.0.0.0") final String host,
+      @Default("8081") final int port,
+      @Default("1024") final int maxConnections
+    ) {
+    }
+  }
+
+  @ConfigurationProperties("ambiguous")
+  static final class AmbiguousConstructorConfig {
+    public AmbiguousConstructorConfig(final String host) {
+    }
+
+    public AmbiguousConstructorConfig(final String host, final int port) {
+    }
+  }
+
+  @ConfigurationProperties("double-inject")
+  static final class DoubleInjectConstructorConfig {
+    @Inject
+    public DoubleInjectConstructorConfig(final String host) {
+    }
+
+    @Inject
+    public DoubleInjectConstructorConfig(final String host, final int port) {
+    }
+  }
+
+  @ConfigurationProperties("private-inject")
+  static final class PrivateInjectConstructorConfig {
+    public PrivateInjectConstructorConfig(final String host) {
+    }
+
+    @Inject
+    private PrivateInjectConstructorConfig(final String host, final int port) {
+    }
+  }
+
+  @ConfigurationProperties("rec")
+  record MultiConstructorRecord(String host, int port) {
+    @Inject
+    public MultiConstructorRecord(@Default("9090") final int port) {
+      this("localhost", port);
     }
   }
 
@@ -118,6 +175,24 @@ final class ConfigSchemaTest {
       assertTrue(sources.fileKeys().contains("app.name"));
       assertFalse(sources.fileKeys().contains("sys.only"));
     }
+  }
+
+  @Test
+  void inspectsMultiConstructorConfigurationPropertiesWithInject() {
+    final ConfigSchema valid = ConfigSchema.inspect(MultiConstructorConfig.class);
+    assertEquals("0.0.0.0", find(valid, "ws.host", null).defaultValue());
+    assertEquals("8081", find(valid, "ws.port", null).defaultValue());
+    assertEquals("1024", find(valid, "ws.maxConnections", null).defaultValue());
+
+    assertTrue(ConfigSchema.inspect(AmbiguousConstructorConfig.class).properties().isEmpty());
+    assertTrue(ConfigSchema.inspect(DoubleInjectConstructorConfig.class).properties().isEmpty());
+    assertTrue(ConfigSchema.inspect(PrivateInjectConstructorConfig.class).properties().isEmpty());
+
+    final ConfigSchema rec = ConfigSchema.inspect(MultiConstructorRecord.class);
+    assertEquals(1, rec.properties().size());
+    final ConfigProperty recPort = find(rec, "rec.port", null);
+    assertEquals(ConfigValueType.INT, recPort.valueType());
+    assertEquals("9090", recPort.defaultValue());
   }
 
   private static ConfigProperty find(final ConfigSchema schema, final String key, final String indexedPrefix) {

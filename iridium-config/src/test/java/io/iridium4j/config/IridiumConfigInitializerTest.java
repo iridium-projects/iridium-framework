@@ -1,5 +1,6 @@
 package io.iridium4j.config;
 
+import io.iridium4j.core.bean.BeanPool;
 import io.iridium4j.core.config.ConfigInitializer;
 import org.junit.jupiter.api.Test;
 
@@ -8,8 +9,10 @@ import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 final class IridiumConfigInitializerTest {
@@ -57,6 +60,25 @@ final class IridiumConfigInitializerTest {
       final Object found = config.getMethod("string", String.class).invoke(null, "missing.key");
       assertEquals(Boolean.FALSE, found.getClass().getMethod("isOk").invoke(found));
     }
+  }
+
+  @Test
+  void initializeRegistersBuiltInEnvironmentAndRejectsConflictingBean() {
+    final IridiumConfigInitializer initializer = new IridiumConfigInitializer();
+    final BeanPool pool = BeanPool.create();
+    initializer.initialize(pool, new String[] { "--app.mode=isolated" }, Map.of("app.override", "yes"));
+
+    final Environment environment = pool.get(Environment.class);
+    assertEquals("isolated", environment.string("app.mode").unwrap());
+    assertEquals("yes", environment.string("app.override").unwrap());
+
+    final BeanPool colliding = BeanPool.create();
+    colliding.put("environment", "user-bean-collision");
+    final IllegalStateException error = assertThrows(
+      IllegalStateException.class,
+      () -> initializer.initialize(colliding, new String[0], Map.of())
+    );
+    assertTrue(error.getMessage().contains("environment"));
   }
 
   private static URLClassLoader isolated() throws Exception {

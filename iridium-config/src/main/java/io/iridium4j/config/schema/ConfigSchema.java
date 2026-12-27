@@ -6,6 +6,7 @@ import io.iridium4j.config.Value;
 import io.iridium4j.config.processor.ConfigBinding;
 import io.iridium4j.config.source.Keys;
 import io.iridium4j.core.bean.Bean;
+import io.iridium4j.core.component.Inject;
 import io.iridium4j.validation.annotation.Nullable;
 
 import java.lang.annotation.Annotation;
@@ -123,12 +124,15 @@ public record ConfigSchema(
       return;
     }
     try {
-      final RecordComponent[] components = type.isRecord() ? type.getRecordComponents() : new RecordComponent[0];
-      final Constructor<?> constructor = configConstructor(type, components.length);
+      final RecordComponent[] recordComponents = type.isRecord() ? type.getRecordComponents() : new RecordComponent[0];
+      final Constructor<?> constructor = configConstructor(type, recordComponents.length);
       if (constructor == null) {
         return;
       }
       final Parameter[] parameters = constructor.getParameters();
+      final RecordComponent[] components = parameters.length == recordComponents.length
+        ? recordComponents
+        : new RecordComponent[0];
       for (int i = 0; i < parameters.length; i++) {
         final Parameter parameter = parameters[i];
         final RecordComponent component = i < components.length ? components[i] : null;
@@ -408,6 +412,22 @@ public record ConfigSchema(
 
   private static Constructor<?> configConstructor(final Class<?> type, final int recordComponentCount) {
     final Constructor<?>[] constructors = type.getDeclaredConstructors();
+    final List<Constructor<?>> injected = new ArrayList<>();
+    for (final Constructor<?> constructor : constructors) {
+      if (constructor.isAnnotationPresent(Inject.class)) {
+        injected.add(constructor);
+      }
+    }
+
+    if (injected.size() > 1) {
+      return null;
+    }
+
+    if (injected.size() == 1) {
+      final Constructor<?> target = injected.getFirst();
+      return Modifier.isPrivate(target.getModifiers()) ? null : target;
+    }
+
     if (type.isRecord()) {
       for (final Constructor<?> constructor : constructors) {
         if (constructor.getParameterCount() == recordComponentCount) {
@@ -416,6 +436,7 @@ public record ConfigSchema(
       }
       return null;
     }
+
     return constructors.length == 1 ? constructors[0] : null;
   }
 

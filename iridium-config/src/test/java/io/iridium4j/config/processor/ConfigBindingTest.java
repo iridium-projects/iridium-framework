@@ -2,6 +2,7 @@ package io.iridium4j.config.processor;
 
 import io.iridium4j.config.Default;
 import io.iridium4j.config.Value;
+import io.iridium4j.core.component.Inject;
 import org.junit.jupiter.api.Test;
 
 import javax.lang.model.element.Element;
@@ -88,10 +89,55 @@ final class ConfigBindingTest {
     assertNull(ConfigBinding.constructorOf(record));
   }
 
+  @Test
+  void selectsSingleNonPrivateInjectConstructorWhenMultipleConstructorsExist() {
+    final TypeElement multiClass = mock(TypeElement.class);
+    when(multiClass.getKind()).thenAnswer(invocation -> ElementKind.CLASS);
+    final ExecutableElement legacy = constructor(4);
+    final ExecutableElement injected = constructor(5, Modifier.PUBLIC, true);
+    when(multiClass.getEnclosedElements()).thenAnswer(invocation -> List.<Element>of(legacy, injected));
+    assertEquals(injected, ConfigBinding.constructorOf(multiClass));
+
+    final ExecutableElement secondInjected = constructor(6, Modifier.PUBLIC, true);
+    when(multiClass.getEnclosedElements()).thenAnswer(invocation -> List.<Element>of(injected, secondInjected));
+    assertNull(ConfigBinding.constructorOf(multiClass));
+
+    final ExecutableElement privateInjected = constructor(5, Modifier.PRIVATE, true);
+    when(multiClass.getEnclosedElements()).thenAnswer(invocation -> List.<Element>of(legacy, privateInjected));
+    assertNull(ConfigBinding.constructorOf(multiClass));
+
+    final TypeElement record = mock(TypeElement.class);
+    when(record.getKind()).thenAnswer(invocation -> ElementKind.RECORD);
+    final RecordComponentElement component = mock(RecordComponentElement.class);
+    when(record.getRecordComponents()).thenAnswer(invocation -> List.of(component));
+    final ExecutableElement canonical = constructor(1);
+    final ExecutableElement injectedRecordCtor = constructor(2, Modifier.PUBLIC, true);
+    when(record.getEnclosedElements()).thenAnswer(invocation -> List.<Element>of(canonical, injectedRecordCtor));
+    assertEquals(injectedRecordCtor, ConfigBinding.constructorOf(record));
+
+    final ExecutableElement privateRecordInjected = constructor(2, Modifier.PRIVATE, true);
+    when(record.getEnclosedElements()).thenAnswer(invocation -> List.<Element>of(canonical, privateRecordInjected));
+    assertNull(ConfigBinding.constructorOf(record));
+
+    when(record.getEnclosedElements()).thenAnswer(invocation -> List.<Element>of(injectedRecordCtor, secondInjected));
+    assertNull(ConfigBinding.constructorOf(record));
+  }
+
   private static ExecutableElement constructor(final int parameters) {
+    return constructor(parameters, Modifier.PUBLIC, false);
+  }
+
+  private static ExecutableElement constructor(
+    final int parameters,
+    final Modifier modifier,
+    final boolean inject
+  ) {
     final ExecutableElement constructor = mock(ExecutableElement.class);
     when(constructor.getKind()).thenAnswer(invocation -> ElementKind.CONSTRUCTOR);
-    when(constructor.getModifiers()).thenAnswer(invocation -> Set.of(Modifier.PUBLIC));
+    when(constructor.getModifiers()).thenAnswer(invocation -> Set.of(modifier));
+    if (inject) {
+      when(constructor.getAnnotation(Inject.class)).thenAnswer(invocation -> mock(Inject.class));
+    }
     final List<VariableElement> values = new java.util.ArrayList<>();
     for (int i = 0; i < parameters; i++) {
       final int index = i;

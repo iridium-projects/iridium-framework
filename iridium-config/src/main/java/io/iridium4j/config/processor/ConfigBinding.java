@@ -4,14 +4,16 @@ import io.iridium4j.forgery.expr.Expr;
 import io.iridium4j.codegen.model.Elements;
 import io.iridium4j.codegen.Processing;
 import io.iridium4j.config.Default;
+import io.iridium4j.core.component.Inject;
 
-import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
+import javax.lang.model.element.Modifier;
 import javax.lang.model.element.RecordComponentElement;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
 import java.lang.annotation.Annotation;
+import java.util.List;
 import java.util.regex.Pattern;
 import io.iridium4j.config.processor.walk.ConfigWalk;
 
@@ -97,21 +99,40 @@ public final class ConfigBinding {
   /**
    * Returns the constructor used to instantiate the configuration type.
    *
+   * <p>When any declared constructor is annotated with {@link Inject}, exactly
+   * one non-{@code private} {@code @Inject} constructor must exist and is
+   * selected. Otherwise, a record selects its canonical constructor and a
+   * regular class must declare a single constructor.
+   *
    * @param type the configuration type
-   * @return the constructor, or {@code null} when none is found
+   * @return the constructor, or {@code null} when none is valid or unambiguous
    */
   public static ExecutableElement constructorOf(final TypeElement type) {
-    if (type.getKind() != ElementKind.RECORD) {
-      return Elements.constructor(type);
+    final List<ExecutableElement> constructors = Elements.constructors(type);
+    final List<ExecutableElement> injected = constructors.stream()
+      .filter(constructor -> constructor.getAnnotation(Inject.class) != null)
+      .toList();
+
+    if (injected.size() > 1) {
+      return null;
     }
-    final int count = type.getRecordComponents().size();
-    for (final Element enclosed : type.getEnclosedElements()) {
-      if (enclosed.getKind() == ElementKind.CONSTRUCTOR
-          && ((ExecutableElement) enclosed).getParameters().size() == count) {
-        return (ExecutableElement) enclosed;
+
+    if (injected.size() == 1) {
+      final ExecutableElement target = injected.getFirst();
+      return target.getModifiers().contains(Modifier.PRIVATE) ? null : target;
+    }
+
+    if (type.getKind() == ElementKind.RECORD) {
+      final int count = type.getRecordComponents().size();
+      for (final ExecutableElement constructor : constructors) {
+        if (constructor.getParameters().size() == count) {
+          return constructor;
+        }
       }
+      return null;
     }
-    return null;
+
+    return constructors.size() == 1 ? constructors.getFirst() : null;
   }
 
   /**

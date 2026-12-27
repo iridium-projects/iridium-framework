@@ -167,8 +167,8 @@ public final class ConfigWalk {
     }
     final ExecutableElement constructor = ConfigBinding.constructorOf(type);
     if (constructor == null) {
-       error(type, "configuration type must have exactly one constructor");
-      visiting.remove(qualified);
+      this.error(type, "configuration type must have a single constructor or one non-private @Inject constructor");
+      this.visiting.remove(qualified);
       return null;
     }
     if (!constructor.getModifiers().contains(Modifier.PUBLIC)) {
@@ -192,19 +192,22 @@ public final class ConfigWalk {
   }
 
   private List<ConfigPiece> arguments(
-      final TypeElement type,
-      final ExecutableElement constructor,
-      final ConfigKey prefix
+    final TypeElement type,
+    final ExecutableElement constructor,
+    final ConfigKey prefix
   ) {
-    final List<? extends RecordComponentElement> components = type.getKind() == ElementKind.RECORD
-        ? type.getRecordComponents()
-        : List.of();
     final List<? extends VariableElement> parameters = constructor.getParameters();
+    final List<? extends RecordComponentElement> recordComponents = type.getKind() == ElementKind.RECORD
+      ? type.getRecordComponents()
+      : List.of();
+    final List<? extends RecordComponentElement> components = parameters.size() == recordComponents.size()
+      ? recordComponents
+      : List.of();
     final List<ConfigPiece> pieces = new ArrayList<>();
     for (int i = 0; i < parameters.size(); i++) {
       final VariableElement parameter = parameters.get(i);
       final RecordComponentElement component = i < components.size() ? components.get(i) : null;
-      final ConfigPiece piece = argument(parameter, component, prefix);
+      final ConfigPiece piece = this.argument(parameter, component, prefix);
       if (piece == null) {
         return null;
       }

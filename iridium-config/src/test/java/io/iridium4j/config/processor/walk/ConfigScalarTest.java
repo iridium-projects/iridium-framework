@@ -37,10 +37,19 @@ final class ConfigScalarTest {
     assertNotNull(ConfigScalar.simple("floatValue", Expr.nil()).read(processing, element, key, "1.25", false));
     assertNotNull(ConfigScalar.simple("shortValue", Expr.nil()).read(processing, element, key, "2", false));
     assertNotNull(ConfigScalar.simple("byteValue", Expr.nil()).read(processing, element, key, "1", false));
-    assertNotNull(ConfigScalar.simple("bool", Expr.nil()).read(processing, element, key, "maybe", false));
+    assertNotNull(ConfigScalar.simple("bool", Expr.nil()).read(processing, element, key, "yes", false));
+    assertNotNull(ConfigScalar.simple("bool", Expr.nil()).read(processing, element, key, "off", false));
+    assertNull(ConfigScalar.simple("bool", Expr.nil()).read(processing, element, key, "maybe", false));
+    assertNull(ConfigScalar.simple("bool", Expr.nil()).read(processing, element, key, "tru", false));
+    assertNull(ConfigScalar.simple("bool", Expr.nil()).read(processing, element, key, "2", false));
+    assertNull(ConfigScalar.simple("bool", Expr.nil()).read(processing, element, key, "enable", false));
     assertNull(ConfigScalar.simple("bool", Expr.nil()).read(processing, element, key, "   ", false));
     assertNull(ConfigScalar.simple("integer", Expr.nil()).read(processing, element, key, "nope", false));
     assertNull(ConfigScalar.simple("other", Expr.nil()).read(processing, element, key, "x", false));
+    verify(processing.messager()).printMessage(
+        javax.tools.Diagnostic.Kind.ERROR,
+        "invalid default 'maybe'",
+        element);
     verify(processing.messager()).printMessage(
         javax.tools.Diagnostic.Kind.ERROR,
         "invalid default 'nope'",

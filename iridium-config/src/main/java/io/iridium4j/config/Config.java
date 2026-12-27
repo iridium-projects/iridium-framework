@@ -332,19 +332,22 @@ public final class Config {
   /**
    * Parses a boolean value.
    *
+   * <p>Recognizes {@code true/yes/on/1} and {@code false/no/off/0},
+   * case-insensitively and ignoring surrounding whitespace.
+   *
    * @param value the raw value
-   * @return the parsed value, or an error when the value is blank
+   * @return the parsed value, or an error when the value is blank or unrecognized
    */
   public static Result<Boolean, ConfigError> parseBool(final String value) {
     if (StringUtils.blank(value)) {
       return Result.err(ConfigError.of("Invalid boolean. Value can't be blank or null"));
     }
 
-    final Boolean parsed = Boolean.valueOf(value);
+    final Boolean parsed = StringUtils.truthy(value);
 
     return parsed == null
-        ? Result.err(ConfigError.of("Invalid boolean '" + value + "'"))
-        : Result.ok(parsed);
+      ? Result.err(ConfigError.of("Invalid boolean '" + value + "'"))
+      : Result.ok(parsed);
   }
 
   /**

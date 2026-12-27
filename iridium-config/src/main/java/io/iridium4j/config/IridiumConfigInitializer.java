@@ -32,11 +32,12 @@ public final class IridiumConfigInitializer implements ConfigInitializer {
    */
   @Override
   public void initialize(
-      final BeanPool pool,
-      final String[] args,
-      final Map<String, String> overrides
+    final BeanPool pool,
+    final String[] args,
+    final Map<String, String> overrides
   ) {
     final ClassLoader loader = ClassLoaderUtils.current(IridiumConfigInitializer.class);
-    pool.put("environment", Environment.load(loader, args, overrides));
+    final Environment environment = Environment.load(loader, args, overrides);
+    pool.putBuiltIn("environment", environment);
   }
 }

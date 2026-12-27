@@ -4,6 +4,7 @@ import io.iridium4j.codegen.Processing;
 import io.iridium4j.config.ConfigurationProperties;
 import io.iridium4j.config.Default;
 import io.iridium4j.config.Value;
+import io.iridium4j.core.component.Inject;
 import io.iridium4j.validation.annotation.Nullable;
 import org.junit.jupiter.api.Test;
 
@@ -409,6 +410,42 @@ final class ConfigWalkTest {
     final VariableElement letter = parameter("letter", primitive(TypeKind.CHAR), null);
     when(charType.getEnclosedElements()).thenAnswer(invocation -> List.<Element>of(constructor(Modifier.PUBLIC, letter)));
     assertNull(new ConfigWalk(fixture.processing).bindRoot(charType));
+  }
+
+  @Test
+  void bindsMultiConstructorTypeUsingInjectAnnotation() {
+    final Fixture fixture = new Fixture();
+    final VariableElement host = parameter("host", fixture.same(String.class), null);
+    final VariableElement port = parameter("port", primitive(TypeKind.INT), null);
+    final VariableElement maxConnections = parameter("maxConnections", primitive(TypeKind.INT), null);
+
+    final TypeElement valid = type("app.WsSettings", ElementKind.CLASS, "iridium.ws");
+    final ExecutableElement legacy = constructor(Modifier.PUBLIC, host, port);
+    final ExecutableElement injected = constructor(Modifier.PUBLIC, host, port, maxConnections);
+    when(injected.getAnnotation(Inject.class)).thenAnswer(invocation -> mock(Inject.class));
+    when(valid.getEnclosedElements()).thenAnswer(invocation -> List.<Element>of(legacy, injected));
+    assertNotNull(new ConfigWalk(fixture.processing).bindRoot(valid));
+
+    final TypeElement noInject = type("app.NoInject", ElementKind.CLASS, "iridium.ws");
+    when(noInject.getEnclosedElements()).thenAnswer(invocation -> List.<Element>of(
+      constructor(Modifier.PUBLIC, host),
+      constructor(Modifier.PUBLIC, host, port)
+    ));
+    assertNull(new ConfigWalk(fixture.processing).bindRoot(noInject));
+
+    final TypeElement twoInject = type("app.TwoInject", ElementKind.CLASS, "iridium.ws");
+    final ExecutableElement firstInjected = constructor(Modifier.PUBLIC, host);
+    final ExecutableElement secondInjected = constructor(Modifier.PUBLIC, host, port);
+    when(firstInjected.getAnnotation(Inject.class)).thenAnswer(invocation -> mock(Inject.class));
+    when(secondInjected.getAnnotation(Inject.class)).thenAnswer(invocation -> mock(Inject.class));
+    when(twoInject.getEnclosedElements()).thenAnswer(invocation -> List.<Element>of(firstInjected, secondInjected));
+    assertNull(new ConfigWalk(fixture.processing).bindRoot(twoInject));
+
+    final TypeElement privateInject = type("app.PrivateInject", ElementKind.CLASS, "iridium.ws");
+    final ExecutableElement hiddenInjected = constructor(Modifier.PRIVATE, host, port);
+    when(hiddenInjected.getAnnotation(Inject.class)).thenAnswer(invocation -> mock(Inject.class));
+    when(privateInject.getEnclosedElements()).thenAnswer(invocation -> List.<Element>of(legacy, hiddenInjected));
+    assertNull(new ConfigWalk(fixture.processing).bindRoot(privateInject));
   }
 
   private static TypeElement type(final String qualified, final ElementKind kind, final String prefix) {
