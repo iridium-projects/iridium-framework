@@ -80,7 +80,16 @@ final class RequestTest {
     assertEquals("1", rebound.pathVariable("id"));
     assertArrayEquals(new byte[] {9}, rebound.body());
     assertEquals("get", rebound.method());
+    assertEquals("/a", rebound.rawPath());
+    assertEquals(java.util.Optional.empty(), rebound.matchedRoute());
     assertSame(query, rebound.queryParameters());
+
+    final Route route = new Route("GET", "/users/{id}", _ -> null);
+    final Request routed = request.withRouting("/users/bob smith", new String[] {"", "users", "bob smith"}, Map.of("id", "bob smith"), route);
+    assertEquals("/users/bob smith", routed.path());
+    assertEquals("/a", routed.rawPath());
+    assertEquals("bob smith", routed.pathVariable("id"));
+    assertSame(route, routed.matchedRoute().orElseThrow());
   }
 
   @Test

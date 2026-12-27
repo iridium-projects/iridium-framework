@@ -89,8 +89,7 @@ final class WebModelGenerateTest {
     assertTrue(source.contains("author = \"iridium-web\""));
     assertTrue(source.contains("date = \""));
     assertTrue(source.contains("register(Router router, BeanPool pool)"));
-    assertTrue(source.contains("router.use("));
-    assertTrue(source.contains(", true, -10)"));
+    assertTrue(source.contains("router.useRegistered(pool.get(\"auth\"), true, -10)"));
     assertFalse(source.contains("Broken"));
 
     when(round.getRootElements()).thenAnswer(invocation -> Set.<Element>of());
@@ -147,9 +146,7 @@ final class WebModelGenerateTest {
     WebModel.generate(new Processing(types, elements, messager, filer, round));
 
     final String source = javaOut.toString();
-    assertTrue(source.contains("router.use("));
-    assertTrue(source.contains("pool.get(TokenVerifier.class)"));
-    assertTrue(source.contains(", false, 5)"));
+    assertTrue(source.contains("router.useRegistered(pool.get(\"multiAuth\"), false, 5)"));
   }
 
   private static void assignable(final Types types, final Elements elements, final TypeMirror type) {

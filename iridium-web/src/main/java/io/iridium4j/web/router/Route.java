@@ -1,9 +1,9 @@
 package io.iridium4j.web.router;
 
+import io.iridium4j.core.util.PathUtils;
+
 import java.util.LinkedHashMap;
 import java.util.Map;
-
-import io.iridium4j.core.util.PathUtils;
 
 /**
  * A registered mapping between an HTTP method and path pattern and its
@@ -13,6 +13,7 @@ public final class Route {
 
   private final String method;
   private final String path;
+  private final String signature;
   private final String[] segments;
   private final String[] names;
   private final boolean[] variables;
@@ -25,69 +26,134 @@ public final class Route {
   /**
    * Creates a route, parsing any {@code {name}} path variables.
    *
-   * @param method the HTTP method
-   * @param path the path pattern
+   * @param method  the HTTP method
+   * @param path    the path pattern
    * @param handler the handler invoked on a match
    */
   public Route(final String method, final String path, final Handler handler) {
     this.method = Request.normalizeMethod(method);
     this.path = path;
     this.segments = Request.split(path);
-    this.names = new String[segments.length];
-    this.variables = new boolean[segments.length];
+    this.names = new String[this.segments.length];
+    this.variables = new boolean[this.segments.length];
     this.handler = handler;
     this.readsBody = handler.readsBody();
     this.blocking = handler.blocking();
     this.exact = !path.contains("{");
 
     int count = 0;
-    for (int i = 0; i < segments.length; i++) {
-      final String variable = PathUtils.variable(segments[i]);
-
+    for (int i = 0; i < this.segments.length; i++) {
+      final String variable = PathUtils.variable(this.segments[i]);
       if (variable == null) {
         continue;
       }
 
-      names[i] = variable;
-      variables[i] = true;
+      this.names[i] = variable;
+      this.variables[i] = true;
       count++;
     }
     this.variableCount = count;
+    this.signature = buildSignature(this.method, this.segments, this.variables);
   }
 
   /**
+   * Computes the canonical route signature ({@code "METHOD /a/{}/b"}) for a
+   * method and path pattern, collapsing every {@code {varName}} placeholder to
+   * {@code {}}.
+   *
+   * @param method the HTTP method
+   * @param path   the route path pattern
+   * @return the canonical route signature
+   */
+  public static String canonicalSignature(final String method, final String path) {
+    final String normalizedMethod = Request.normalizeMethod(method);
+    final String normalizedPath = PathUtils.normalize(path);
+    final String[] parts = PathUtils.segments(normalizedPath);
+    if (parts.length == 1 && parts[0].isEmpty()) {
+      return normalizedMethod + " /";
+    }
+
+    final StringBuilder out = new StringBuilder(normalizedMethod.length() + 1 + normalizedPath.length());
+    out.append(normalizedMethod).append(' ');
+    for (int i = 1; i < parts.length; i++) {
+      out.append('/');
+      out.append(PathUtils.variable(parts[i]) != null ? "{}" : parts[i]);
+    }
+
+    return out.toString();
+  }
+
+  private static String buildSignature(
+    final String method,
+    final String[] segments,
+    final boolean[] variables
+  ) {
+    if (segments.length == 1 && segments[0].isEmpty()) {
+      return method + " /";
+    }
+
+    final StringBuilder out = new StringBuilder();
+    out.append(method).append(' ');
+    for (int i = 1; i < segments.length; i++) {
+      out.append('/');
+      out.append(variables[i] ? "{}" : segments[i]);
+    }
+
+    return out.toString();
+  }
+
+  /**
+   * Returns the normalized HTTP method.
+   *
    * @return the normalized HTTP method
    */
   public String method() {
-    return method;
+    return this.method;
   }
 
   /**
+   * Returns the path pattern.
+   *
    * @return the path pattern
    */
   public String path() {
-    return path;
+    return this.path;
   }
 
   /**
-   * @return the handler invoked on a match
+   * Returns the canonical route signature ({@code "METHOD /a/{}/b"}).
+   *
+   * @return the canonical route signature
+   */
+  public String signature() {
+    return this.signature;
+  }
+
+  /**
+   * Returns the handler invoked on a match.
+   *
+   * @return the handler
    */
   public Handler handler() {
-    return handler;
+    return this.handler;
   }
 
   /**
-   * @return whether the handler consumes the request body
+   * Returns whether the handler consumes the request body.
+   *
+   * @return {@code true} if the handler reads the body
    */
   public boolean readsBody() {
-    return readsBody;
+    return this.readsBody;
   }
 
   /**
-   * @return whether the handler is marked as blocking
+   * Returns whether the handler is marked as blocking.
+   *
+   * @return {@code true} if the handler is blocking
    */
   public boolean blocking() {
-    return blocking;
+    return this.blocking;
   }
 
   /**
@@ -98,12 +164,12 @@ public final class Route {
    * @return {@code true} when the route matches
    */
   public boolean matches(final String[] actual) {
-    if (segments.length != actual.length) {
+    if (this.segments.length != actual.length) {
       return false;
     }
 
-    for (int i = 0; i < segments.length; i++) {
-      if (!variables[i] && !segments[i].equals(actual[i])) {
+    for (int i = 0; i < this.segments.length; i++) {
+      if (!this.variables[i] && !this.segments[i].equals(actual[i])) {
         return false;
       }
     }
@@ -112,53 +178,54 @@ public final class Route {
   }
 
   /**
-   * @return whether the path has no variables and can be matched directly
+   * Returns whether the path has no variables and can be matched directly.
+   *
+   * @return {@code true} for an exact route
    */
   public boolean exact() {
-    return exact;
+    return this.exact;
   }
 
   /**
    * Matches actual path segments against this route and captures variables.
    *
    * @param actual the request path segments
-   * @return the captured variables, or {@code null} when the route does not
-   *     match
+   * @return the captured variables, or {@code null} when the route does not match
    */
   public Map<String, String> match(final String[] actual) {
-    if (segments.length != actual.length) {
+    if (this.segments.length != actual.length) {
       return null;
     }
 
-    if (variableCount == 0) {
-      for (int i = 0; i < segments.length; i++) {
-        if (!segments[i].equals(actual[i])) {
+    if (this.variableCount == 0) {
+      for (int i = 0; i < this.segments.length; i++) {
+        if (!this.segments[i].equals(actual[i])) {
           return null;
         }
       }
       return Router.NO_VARIABLES;
     }
 
-    Map<String, String> captured = variableCount == 1 ? null : new LinkedHashMap<>(variableCount);
+    final Map<String, String> captured = this.variableCount == 1 ? null : new LinkedHashMap<>(this.variableCount);
     int singleIndex = -1;
 
-    for (int i = 0; i < segments.length; i++) {
-      if (variables[i]) {
-        if (variableCount == 1) {
+    for (int i = 0; i < this.segments.length; i++) {
+      if (this.variables[i]) {
+        if (this.variableCount == 1) {
           singleIndex = i;
         } else {
-          captured.put(names[i], actual[i]);
+          captured.put(this.names[i], actual[i]);
         }
         continue;
       }
 
-      if (!segments[i].equals(actual[i])) {
+      if (!this.segments[i].equals(actual[i])) {
         return null;
       }
     }
 
-    return variableCount == 1
-        ? Map.of(names[singleIndex], actual[singleIndex])
-        : captured;
+    return this.variableCount == 1
+      ? Map.of(this.names[singleIndex], actual[singleIndex])
+      : captured;
   }
 }

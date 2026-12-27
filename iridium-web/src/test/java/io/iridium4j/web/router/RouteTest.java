@@ -55,4 +55,13 @@ final class RouteTest {
     assertSame(Router.NO_VARIABLES, route.match(Request.split("/files/{name")));
     assertNull(route.match(Request.split("/files/other")));
   }
+
+  @Test
+  void computesCanonicalRouteSignature() {
+    assertEquals("GET /", Route.canonicalSignature("get", "/"));
+    assertEquals("GET /users", Route.canonicalSignature("GET", "/users/"));
+    assertEquals("GET /users/{}", Route.canonicalSignature("GET", "/users/{id}"));
+    assertEquals("GET /users/{}", Route.canonicalSignature("GET", "/users/{userId}"));
+    assertEquals("DELETE /users/{}/posts/{}", new Route("delete", "/users/{id}/posts/{postId}", _ -> null).signature());
+  }
 }

@@ -6,10 +6,14 @@ import io.iridium4j.core.component.Component;
 import io.iridium4j.core.context.ApplicationContext;
 import io.iridium4j.core.lifecycle.ApplicationLifecycle;
 import io.iridium4j.web.config.WebServerConfig;
+import io.iridium4j.web.middleware.MiddlewareHandler;
+import io.iridium4j.web.router.Router;
 import lombok.NonNull;
 import lombok.extern.slf4j.Slf4j;
 
+import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 /**
  * Starts, stops, and reloads the discovered {@link WebServer} as part of the
@@ -59,6 +63,23 @@ public final class WebServerLifecycle implements ApplicationLifecycle {
     final int boundPort = server.port() > 0 ? server.port() : port;
     this.config.bindPort(boundPort);
     log.info("Iridium application listening on {}:{}", host, boundPort);
+    this.logRouterSummary(pool);
+  }
+
+  private void logRouterSummary(final BeanPool pool) {
+    pool.find(Router.class).ifPresent(router -> {
+      final int routeCount = router.getRoutes().size();
+      final List<MiddlewareHandler> middlewares = router.middlewares();
+      final String chain = middlewares.isEmpty()
+        ? "(none)"
+        : middlewares.stream()
+          .map(handler -> {
+            final String simple = handler.getClass().getSimpleName();
+            return simple.isEmpty() ? handler.getClass().getName() : simple;
+          })
+          .collect(Collectors.joining(" -> "));
+      log.info("Active HTTP router: {} route(s), middleware chain: {}", routeCount, chain);
+    });
   }
 
   /**
