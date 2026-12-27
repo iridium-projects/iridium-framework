@@ -138,6 +138,13 @@ final class RouteWriterGenerateTest {
     when(blockingController.asType()).thenAnswer(invocation -> declared(types, "io.iridium4j.Users"));
     when(blockingController.getAnnotation(Blocking.class)).thenAnswer(invocation -> blocking());
     assertTrue(methodNames(writer, blockingController, method("list", List.of())).contains("blocking"));
+
+    final VariableElement unannotatedBody = parameter("item", declared(types, "io.iridium4j.Item"), List.of(), null);
+    assertTrue(methodNames(writer, controller, method("create", List.of(unannotatedBody))).contains("readsBody"));
+
+    final VariableElement secondBody = parameter("other", declared(types, "io.iridium4j.Item"), List.of(), null);
+    final NestedTypes dummyNested = (name, configure) -> TypeRef.of(name);
+    assertTrue(writer.routeHandler(dummyNested, controller, method("twoBodies", List.of(unannotatedBody, secondBody))).isEmpty());
   }
 
   private static List<String> methodNames(

@@ -1,32 +1,33 @@
 package io.iridium4j.web.processor.route;
 
-import io.iridium4j.forgery.expr.Expr;
-import io.iridium4j.forgery.model.TypeRef;
 import io.iridium4j.codegen.Processing;
 import io.iridium4j.codegen.bean.BeanRegistration;
 import io.iridium4j.codegen.code.Blocks;
+import io.iridium4j.codegen.code.Exprs;
+import io.iridium4j.codegen.code.Names;
+import io.iridium4j.codegen.code.Types;
+import io.iridium4j.codegen.model.Diagnostics;
+import io.iridium4j.codegen.model.Elements;
+import io.iridium4j.codegen.model.Mirrors;
+import io.iridium4j.codegen.model.TypeMirrors;
 import io.iridium4j.codegen.write.Body;
 import io.iridium4j.codegen.write.NestedTypes;
 import io.iridium4j.codegen.write.Registrar;
-import io.iridium4j.codegen.code.Exprs;
-import io.iridium4j.codegen.model.Diagnostics;
-import io.iridium4j.codegen.model.Mirrors;
-import io.iridium4j.codegen.code.Names;
-import io.iridium4j.codegen.code.Types;
 import io.iridium4j.core.annotation.Internal;
 import io.iridium4j.core.bean.BeanPool;
 import io.iridium4j.core.util.PathUtils;
 import io.iridium4j.core.util.ServiceUtils;
 import io.iridium4j.core.util.StringUtils;
+import io.iridium4j.forgery.expr.Expr;
+import io.iridium4j.forgery.model.TypeRef;
 import io.iridium4j.validation.Valid;
 import io.iridium4j.validation.Validation;
+import io.iridium4j.validation.annotation.EscapeHtml;
 import io.iridium4j.web.controller.Blocking;
 import io.iridium4j.web.controller.Produces;
 import io.iridium4j.web.controller.RestController;
 import io.iridium4j.web.controller.mapping.HttpMapping;
-import io.iridium4j.web.controller.parameter.BindingSource;
-import io.iridium4j.web.controller.parameter.RequestBinding;
-import io.iridium4j.web.controller.parameter.RequestBody;
+import io.iridium4j.web.http.HttpClient;
 import io.iridium4j.web.processor.binding.ParameterBinder;
 import io.iridium4j.web.processor.binding.ParameterBinderFactory;
 import io.iridium4j.web.processor.binding.ParameterBinding;
@@ -38,26 +39,69 @@ import io.iridium4j.web.response.ResponseType;
 import io.iridium4j.web.router.Handler;
 import io.iridium4j.web.router.Request;
 
-import javax.annotation.processing.Messager;
 import javax.lang.model.element.AnnotationMirror;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
+import javax.lang.model.element.RecordComponentElement;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
-import javax.lang.model.util.Elements;
+import javax.lang.model.type.ArrayType;
+import javax.lang.model.type.DeclaredType;
+import javax.lang.model.type.TypeKind;
+import javax.lang.model.type.TypeMirror;
+import javax.lang.model.type.WildcardType;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Emits handler classes and registration code for {@link RestController}
- * methods, including parameter binding and response-type handling.
+ * methods, including parameter binding, validation diagnostics, and
+ * response-type handling.
  */
 @Internal
 public final class RouteWriter {
 
   private static final TypeRef RESPONSE = Types.parameterized(Response.class, Types.wildcardExtends(TypeRef.OBJECT));
+
+  private static final Set<String> SCALAR_TYPES = Set.of(
+    "java.lang.String",
+    "java.lang.CharSequence",
+    "java.lang.Object",
+    "java.lang.Boolean",
+    "java.lang.Byte",
+    "java.lang.Short",
+    "java.lang.Integer",
+    "java.lang.Long",
+    "java.lang.Character",
+    "java.lang.Float",
+    "java.lang.Double",
+    "java.math.BigDecimal",
+    "java.math.BigInteger",
+    "java.util.UUID",
+    "java.net.URI",
+    "java.net.URL",
+    "java.time.LocalDate",
+    "java.time.LocalTime",
+    "java.time.LocalDateTime",
+    "java.time.OffsetDateTime",
+    "java.time.OffsetTime",
+    "java.time.ZonedDateTime",
+    "java.time.Instant",
+    "java.time.Duration",
+    "java.time.Period"
+  );
+
+  private static final Set<String> COLLECTION_CONTAINERS = Set.of(
+    "java.util.Optional",
+    "java.util.List",
+    "java.util.Set",
+    "java.util.Collection",
+    "java.lang.Iterable"
+  );
 
   private final ParameterBinding binding;
   private final Processing processing;
@@ -154,7 +198,7 @@ public final class RouteWriter {
    * Joins a controller prefix and a method path.
    *
    * @param prefix the controller prefix
-   * @param path the method path
+   * @param path   the method path
    * @return the resolved route path
    */
   public static String resolvePath(final String prefix, final String path) {
@@ -178,7 +222,7 @@ public final class RouteWriter {
    * @param controller the controller type
    * @param method     the controller method
    * @return the handler instantiation expression, or empty when a parameter
-   *     cannot be bound
+   *         cannot be bound
    */
   public Optional<Expr> routeHandler(
     final NestedTypes nested,
@@ -199,7 +243,7 @@ public final class RouteWriter {
    * @param method     the controller method
    * @param pool       expression referring to the active {@link BeanPool}, or {@code null}
    * @return the handler instantiation expression, or empty when a parameter
-   *     cannot be bound
+   *         cannot be bound
    */
   public Optional<Expr> routeHandler(
     final NestedTypes nested,
@@ -213,32 +257,49 @@ public final class RouteWriter {
 
     final List<Expr> arguments = new ArrayList<>();
     boolean readsBody = false;
+    int bodyCount = 0;
     for (final VariableElement parameter : method.getParameters()) {
-      readsBody |= readsBody(parameter);
+      final boolean isBody = this.readsBody(parameter);
+      if (isBody) {
+        bodyCount++;
+        if (bodyCount > 1) {
+          Diagnostics.error(
+            this.processing.messager(),
+            parameter,
+            "Only one request body parameter is allowed"
+          );
+          return Optional.empty();
+        }
+      }
+      readsBody |= isBody;
 
-      final Optional<Expr> argument = binding.emit(body, parameter);
+      final Optional<Expr> argument = this.binding.emit(body, parameter);
       if (argument.isEmpty()) {
         return Optional.empty();
       }
 
       Expr bound = argument.get();
       if (parameter.getAnnotation(Valid.class) != null) {
-        bound = escapeHtml(body, bound);
+        this.warnIfValidOnScalar(parameter);
+        bound = this.escapeHtml(body, bound);
         this.validate(body, bound);
+      } else {
+        this.warnIfMissingValidForEscapeHtml(parameter);
       }
 
       arguments.add(bound);
     }
 
     final Expr invocation = Exprs.invoke(Exprs.name("_controller"), method.getSimpleName().toString(), arguments);
-    final Optional<ResponseType> produces = responseTypeOf(method);
+    final Optional<ResponseType> produces = this.responseTypeOf(method);
     if (produces.isPresent() && produces.get() == ResponseType.XML) {
-      final String response = names.next("response");
+      final String response = this.names.next("response");
       body.add(Blocks.declare(RESPONSE, response, invocation));
       body.add(Blocks.ifThen(
         Exprs.name(response).invoke("responseType").eq(Exprs.staticField(ResponseType.class, ResponseType.JSON.name())),
         Blocks.ret(Exprs.name(response).invoke(
-          "withResponseType", Exprs.staticField(ResponseType.class, ResponseType.XML.name())))));
+          "withResponseType", Exprs.staticField(ResponseType.class, ResponseType.XML.name())))
+      ));
       body.add(Blocks.ret(Exprs.name(response)));
     } else {
       body.add(Blocks.ret(invocation));
@@ -246,6 +307,10 @@ public final class RouteWriter {
 
     final boolean bodyReader = readsBody;
     final boolean handlerBlocking = isBlocking(controller) || isBlocking(method);
+    if (!handlerBlocking && !bodyReader) {
+      this.warnIfNonBlockingControllerInjectsHttpClient(controller, method);
+    }
+
     final String name = controller.getSimpleName() + StringUtils.capitalize(method.getSimpleName().toString()) + "Handler";
     nested.nest(name, type -> {
       type.implements_(Handler.class);
@@ -287,7 +352,6 @@ public final class RouteWriter {
           blocking.body(block -> block.return_(Expr.lit(true)));
         });
       }
-
     });
 
     for (final var configure : body.nested()) {
@@ -298,17 +362,194 @@ public final class RouteWriter {
       : Exprs.new_(TypeRef.of(name)));
   }
 
+  private void warnIfNonBlockingControllerInjectsHttpClient(
+    final TypeElement controller,
+    final ExecutableElement method
+  ) {
+    final List<ExecutableElement> constructors = Elements.constructors(controller);
+    for (final ExecutableElement constructor : constructors) {
+      final List<? extends VariableElement> params = constructor.getParameters();
+      if (params == null) {
+        continue;
+      }
+
+      for (final VariableElement param : params) {
+        final TypeMirror paramType = param.asType();
+        if (paramType == null) {
+          continue;
+        }
+        final Optional<TypeElement> depElement = TypeMirrors.asTypeElement(this.processing.types(), paramType);
+        if (depElement.isEmpty()) {
+          continue;
+        }
+        final TypeElement dep = depElement.get();
+        if (dep.getAnnotation(HttpClient.class) != null || Mirrors.of(dep, HttpClient.class) != null) {
+          Diagnostics.warning(
+            this.processing.messager(),
+            method,
+            "Non-@Blocking controller '" + controller.getSimpleName()
+              + "' injects @HttpClient '" + dep.getSimpleName()
+              + "' but bodyless handler '" + method.getSimpleName()
+              + "' is not annotated @Blocking; annotate the controller or method with @Blocking to avoid blocking the HTTP I/O thread"
+          );
+          return;
+        }
+      }
+    }
+  }
+
+  private void warnIfValidOnScalar(final VariableElement parameter) {
+    if (this.isScalarOrScalarContainer(parameter.asType())) {
+      Diagnostics.warning(
+        this.processing.messager(),
+        parameter,
+        "@Valid on scalar parameter '" + parameter.getSimpleName()
+          + "' has no registered validator and has no effect"
+      );
+    }
+  }
+
+  private boolean isScalarOrScalarContainer(final TypeMirror type) {
+    if (type == null) {
+      return false;
+    }
+
+    if (type.getKind().isPrimitive()) {
+      return true;
+    }
+
+    if (type instanceof final ArrayType array) {
+      return this.isScalarOrScalarContainer(array.getComponentType());
+    }
+
+    if (type instanceof final WildcardType wildcard) {
+      if (wildcard.getExtendsBound() != null) {
+        return this.isScalarOrScalarContainer(wildcard.getExtendsBound());
+      }
+      if (wildcard.getSuperBound() != null) {
+        return this.isScalarOrScalarContainer(wildcard.getSuperBound());
+      }
+      return true;
+    }
+
+    final String qualified = TypeMirrors.qualified(this.processing.types(), type);
+    if (SCALAR_TYPES.contains(qualified) || TypeMirrors.isEnum(this.processing.types(), type)) {
+      return true;
+    }
+
+    if (type instanceof final DeclaredType declared) {
+      final List<? extends TypeMirror> args = declared.getTypeArguments();
+      if (COLLECTION_CONTAINERS.contains(qualified)) {
+        return args == null || args.isEmpty() || this.isScalarOrScalarContainer(args.getFirst());
+      }
+      if ("java.util.Map".equals(qualified)) {
+        return args == null || args.size() < 2 || this.isScalarOrScalarContainer(args.get(1));
+      }
+    }
+
+    return false;
+  }
+
+  private void warnIfMissingValidForEscapeHtml(final VariableElement parameter) {
+    final TypeMirror type = parameter.asType();
+    if (type == null || type.getKind().isPrimitive()) {
+      return;
+    }
+
+    if (this.referencesEscapeHtml(type, new HashSet<>())) {
+      Diagnostics.warning(
+        this.processing.messager(),
+        parameter,
+        "Parameter '" + parameter.getSimpleName()
+          + "' references a type with @EscapeHtml fields but is missing @Valid; HTML escaping will not run unless @Valid is added"
+      );
+    }
+  }
+
+  private boolean referencesEscapeHtml(final TypeMirror type, final Set<String> visited) {
+    if (type == null || type.getKind().isPrimitive()) {
+      return false;
+    }
+
+    if (type instanceof final ArrayType array) {
+      return this.referencesEscapeHtml(array.getComponentType(), visited);
+    }
+
+    if (type instanceof final WildcardType wildcard) {
+      return this.referencesEscapeHtml(wildcard.getExtendsBound(), visited)
+        || this.referencesEscapeHtml(wildcard.getSuperBound(), visited);
+    }
+
+    final String qualified = TypeMirrors.qualified(this.processing.types(), type);
+    if (SCALAR_TYPES.contains(qualified)) {
+      return false;
+    }
+
+    if (type instanceof final DeclaredType declared) {
+      final List<? extends TypeMirror> args = declared.getTypeArguments();
+      if (COLLECTION_CONTAINERS.contains(qualified)) {
+        return args != null && !args.isEmpty() && this.referencesEscapeHtml(args.getFirst(), visited);
+      }
+      if ("java.util.Map".equals(qualified)) {
+        return args != null && args.size() >= 2 && this.referencesEscapeHtml(args.get(1), visited);
+      }
+    }
+
+    final Optional<TypeElement> maybeElement = TypeMirrors.asTypeElement(this.processing.types(), type);
+    if (maybeElement.isEmpty()) {
+      return false;
+    }
+
+    final TypeElement element = maybeElement.get();
+    final String fqcn = element.getQualifiedName() == null ? qualified : element.getQualifiedName().toString();
+    if (!visited.add(fqcn)) {
+      return false;
+    }
+
+    if (element.getKind() == ElementKind.RECORD) {
+      final List<? extends RecordComponentElement> components = element.getRecordComponents();
+      if (components != null) {
+        for (final RecordComponentElement component : components) {
+          if (this.hasEscapeHtml(component) || this.referencesEscapeHtml(component.asType(), visited)) {
+            return true;
+          }
+        }
+      }
+    }
+
+    final List<? extends Element> enclosed = element.getEnclosedElements();
+    if (enclosed != null) {
+      for (final Element member : enclosed) {
+        if (member.getKind() == ElementKind.FIELD) {
+          if (this.hasEscapeHtml(member) || this.referencesEscapeHtml(member.asType(), visited)) {
+            return true;
+          }
+        }
+      }
+    }
+
+    return false;
+  }
+
+  private boolean hasEscapeHtml(final Element element) {
+    if (element.getAnnotation(EscapeHtml.class) != null) {
+      return true;
+    }
+    return Mirrors.of(element, EscapeHtml.class) != null;
+  }
+
   private void validate(final Body body, final Expr value) {
-    final String checked = names.next("checked");
+    final String checked = this.names.next("checked");
 
     body.add(Blocks.declareVar(checked, Exprs.invokeStatic(Validation.class, "validate", value)));
     body.add(Blocks.ifThen(
       Exprs.name(checked).invoke("isErr"),
-      Blocks.ret(RequestRead.badRequest(Exprs.name(checked).invoke("unwrapErr")))));
+      Blocks.ret(RequestRead.badRequest(Exprs.name(checked).invoke("unwrapErr")))
+    ));
   }
 
   private Expr escapeHtml(final Body body, final Expr value) {
-    final String escaped = names.next("escaped");
+    final String escaped = this.names.next("escaped");
     body.add(Blocks.declareVar(escaped, Exprs.invokeStatic(Validation.class, "escape", value)));
     return Exprs.name(escaped);
   }
@@ -326,7 +567,7 @@ public final class RouteWriter {
       return Optional.empty();
     }
 
-    final Object value = Mirrors.member(processing.elements(), mirror, "value");
+    final Object value = Mirrors.member(this.processing.elements(), mirror, "value");
     final String name = value instanceof final VariableElement element
       ? element.getSimpleName().toString()
       : ResponseType.JSON.name();
@@ -335,12 +576,12 @@ public final class RouteWriter {
     try {
       type = ResponseType.valueOf(name);
     } catch (final IllegalArgumentException invalid) {
-      Diagnostics.error(processing.messager(), method, "@Produces uses an unknown response type '" + name + "'");
+      Diagnostics.error(this.processing.messager(), method, "@Produces uses an unknown response type '" + name + "'");
       return Optional.empty();
     }
 
     if (type != ResponseType.JSON && type != ResponseType.XML) {
-      Diagnostics.error(processing.messager(), method, "@Produces supports only ResponseType.JSON and ResponseType.XML");
+      Diagnostics.error(this.processing.messager(), method, "@Produces supports only ResponseType.JSON and ResponseType.XML");
       return Optional.empty();
     }
 
@@ -363,17 +604,7 @@ public final class RouteWriter {
   }
 
   private boolean readsBody(final VariableElement parameter) {
-    if (parameter.getAnnotation(RequestBody.class) != null) {
-      return true;
-    }
-
-    final AnnotationMirror mirror = Mirrors.withMeta(parameter, RequestBinding.class);
-    if (mirror == null) {
-      return false;
-    }
-
-    final RequestBinding binding = mirror.getAnnotationType().asElement().getAnnotation(RequestBinding.class);
-    return binding != null && binding.value() == BindingSource.BODY;
+    return this.binding.isBodyParameter(parameter);
   }
 
   /**

@@ -56,6 +56,16 @@ public final class RequestRead {
   }
 
   /**
+   * Emits an expression returning a {@code 415 Unsupported Media Type} response.
+   *
+   * @param body the response body expression
+   * @return the response expression
+   */
+  public static Expr unsupportedMediaType(final Expr body) {
+    return Exprs.invokeStatic(Response.class, "unsupportedMediaType").invoke("body", body);
+  }
+
+  /**
    * Returns a human-readable label for a binding source.
    *
    * @param source the binding source

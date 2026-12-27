@@ -1,17 +1,26 @@
 package io.iridium4j.web.support;
 
 import io.iridium4j.core.result.Result;
+import io.iridium4j.serialization.GenericTypes;
 import io.iridium4j.serialization.Serializable;
 import io.iridium4j.serialization.SerializationTarget;
 import io.iridium4j.serialization.SerializationType;
 import io.iridium4j.serialization.json.JsonMapper;
 
 import java.lang.reflect.Array;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.GenericArrayType;
+import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.RecordComponent;
+import java.lang.reflect.Type;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Minimal JSON mapper used by the framework tests. The real JSON support lives
@@ -31,25 +40,28 @@ public final class TestJsonMapper implements JsonMapper {
 
   @Override
   public <T> Result<byte[], Exception> serializeBytes(final SerializationTarget<T> target) {
-    return serialize(target).map(value -> value.getBytes(StandardCharsets.UTF_8));
+    return this.serialize(target).map(value -> value.getBytes(StandardCharsets.UTF_8));
   }
 
   @Override
+  @SuppressWarnings("unchecked")
   public <T> Result<SerializationTarget<T>, Exception> deserialize(
-      final String content,
-      final SerializationType<T> type) {
+    final String content,
+    final SerializationType<T> type
+  ) {
     if (type.format() != Serializable.Format.JSON) {
       return Result.err(new IllegalArgumentException("unsupported format " + type.format()));
     }
 
-    return Result.of(() -> type.wrap(coerce(new Parser(content).parse(), type.type())));
+    return Result.of(() -> type.wrap((T) coerceType(new Parser(content).parse(), type.genericType())));
   }
 
   @Override
   public <T> Result<SerializationTarget<T>, Exception> deserializeBytes(
-      final byte[] content,
-      final SerializationType<T> type) {
-    return deserialize(new String(content, StandardCharsets.UTF_8), type);
+    final byte[] content,
+    final SerializationType<T> type
+  ) {
+    return this.deserialize(new String(content, StandardCharsets.UTF_8), type);
   }
 
   private static String write(final Object value) {
@@ -107,6 +119,24 @@ public final class TestJsonMapper implements JsonMapper {
       return json.append(']').toString();
     }
 
+    if (value.getClass().isRecord()) {
+      final StringBuilder json = new StringBuilder("{");
+      final RecordComponent[] components = value.getClass().getRecordComponents();
+      for (int i = 0; i < components.length; i++) {
+        if (i > 0) {
+          json.append(',');
+        }
+        try {
+          json.append(quote(components[i].getName()))
+            .append(':')
+            .append(write(components[i].getAccessor().invoke(value)));
+        } catch (final ReflectiveOperationException failure) {
+          throw new IllegalStateException(failure);
+        }
+      }
+      return json.append('}').toString();
+    }
+
     return quote(String.valueOf(value));
   }
 
@@ -126,6 +156,65 @@ public final class TestJsonMapper implements JsonMapper {
       }
     }
     return json.append('"').toString();
+  }
+
+  private static Object coerceType(final Object value, final Type targetType) {
+    if (value == null) {
+      return null;
+    }
+
+    if (targetType instanceof final ParameterizedType parameterized) {
+      final Class<?> raw = GenericTypes.rawType(parameterized);
+      final Type[] typeArgs = parameterized.getActualTypeArguments();
+      if (List.class.isAssignableFrom(raw) || Collection.class == raw) {
+        if (!(value instanceof final List<?> list)) {
+          throw new IllegalArgumentException("expected JSON array for " + parameterized);
+        }
+        final List<Object> result = new ArrayList<>(list.size());
+        for (final Object item : list) {
+          result.add(coerceType(item, typeArgs[0]));
+        }
+        return result;
+      }
+
+      if (Set.class.isAssignableFrom(raw)) {
+        if (!(value instanceof final List<?> list)) {
+          throw new IllegalArgumentException("expected JSON array for " + parameterized);
+        }
+        final Set<Object> result = new LinkedHashSet<>(list.size());
+        for (final Object item : list) {
+          result.add(coerceType(item, typeArgs[0]));
+        }
+        return result;
+      }
+
+      if (Map.class.isAssignableFrom(raw)) {
+        if (!(value instanceof final Map<?, ?> map)) {
+          throw new IllegalArgumentException("expected JSON object for " + parameterized);
+        }
+        final Map<Object, Object> result = new LinkedHashMap<>(map.size());
+        for (final Map.Entry<?, ?> entry : map.entrySet()) {
+          result.put(coerceType(entry.getKey(), typeArgs[0]), coerceType(entry.getValue(), typeArgs[1]));
+        }
+        return result;
+      }
+
+      return coerce(value, raw);
+    }
+
+    if (targetType instanceof final GenericArrayType genericArray) {
+      if (!(value instanceof final List<?> list)) {
+        throw new IllegalArgumentException("expected JSON array for " + genericArray);
+      }
+      final Class<?> componentRaw = GenericTypes.rawType(genericArray.getGenericComponentType());
+      final Object array = Array.newInstance(componentRaw, list.size());
+      for (int i = 0; i < list.size(); i++) {
+        Array.set(array, i, coerceType(list.get(i), genericArray.getGenericComponentType()));
+      }
+      return array;
+    }
+
+    return coerce(value, GenericTypes.rawType(targetType));
   }
 
   @SuppressWarnings("unchecked")
@@ -158,6 +247,32 @@ public final class TestJsonMapper implements JsonMapper {
       return (T) value;
     }
 
+    if (type.isArray() && value instanceof final List<?> list) {
+      final Class<?> component = type.getComponentType();
+      final Object array = Array.newInstance(component, list.size());
+      for (int i = 0; i < list.size(); i++) {
+        Array.set(array, i, coerce(list.get(i), component));
+      }
+      return (T) array;
+    }
+
+    if (type.isRecord() && value instanceof final Map<?, ?> map) {
+      try {
+        final RecordComponent[] components = type.getRecordComponents();
+        final Class<?>[] paramTypes = new Class<?>[components.length];
+        final Object[] args = new Object[components.length];
+        for (int i = 0; i < components.length; i++) {
+          paramTypes[i] = components[i].getType();
+          args[i] = coerceType(map.get(components[i].getName()), components[i].getGenericType());
+        }
+        final Constructor<T> ctor = type.getDeclaredConstructor(paramTypes);
+        ctor.setAccessible(true);
+        return ctor.newInstance(args);
+      } catch (final ReflectiveOperationException failure) {
+        throw new IllegalArgumentException("cannot instantiate record " + type.getName(), failure);
+      }
+    }
+
     throw new IllegalArgumentException("cannot convert JSON value to " + type.getName());
   }
 
@@ -171,161 +286,161 @@ public final class TestJsonMapper implements JsonMapper {
     }
 
     private Object parse() {
-      final Object value = value();
-      skipWhitespace();
-      if (index != text.length()) {
-        throw error("trailing content");
+      final Object value = this.value();
+      this.skipWhitespace();
+      if (this.index != this.text.length()) {
+        throw this.error("trailing content");
       }
       return value;
     }
 
     private Object value() {
-      skipWhitespace();
-      if (index >= text.length()) {
-        throw error("unexpected end of input");
+      this.skipWhitespace();
+      if (this.index >= this.text.length()) {
+        throw this.error("unexpected end of input");
       }
 
-      return switch (text.charAt(index)) {
-        case '{' -> object();
-        case '[' -> array();
-        case '"' -> string();
-        case 't' -> literal("true", Boolean.TRUE);
-        case 'f' -> literal("false", Boolean.FALSE);
-        case 'n' -> literal("null", null);
-        default -> number();
+      return switch (this.text.charAt(this.index)) {
+        case '{' -> this.object();
+        case '[' -> this.array();
+        case '"' -> this.string();
+        case 't' -> this.literal("true", Boolean.TRUE);
+        case 'f' -> this.literal("false", Boolean.FALSE);
+        case 'n' -> this.literal("null", null);
+        default -> this.number();
       };
     }
 
     private Map<String, Object> object() {
       final Map<String, Object> map = new LinkedHashMap<>();
-      index++;
-      skipWhitespace();
-      if (peek('}')) {
-        index++;
+      this.index++;
+      this.skipWhitespace();
+      if (this.peek('}')) {
+        this.index++;
         return map;
       }
 
       while (true) {
-        skipWhitespace();
-        final String key = string();
-        skipWhitespace();
-        expect(':');
-        map.put(key, value());
-        skipWhitespace();
-        if (peek('}')) {
-          index++;
+        this.skipWhitespace();
+        final String key = this.string();
+        this.skipWhitespace();
+        this.expect(':');
+        map.put(key, this.value());
+        this.skipWhitespace();
+        if (this.peek('}')) {
+          this.index++;
           return map;
         }
-        expect(',');
+        this.expect(',');
       }
     }
 
     private List<Object> array() {
       final List<Object> list = new ArrayList<>();
-      index++;
-      skipWhitespace();
-      if (peek(']')) {
-        index++;
+      this.index++;
+      this.skipWhitespace();
+      if (this.peek(']')) {
+        this.index++;
         return list;
       }
 
       while (true) {
-        list.add(value());
-        skipWhitespace();
-        if (peek(']')) {
-          index++;
+        list.add(this.value());
+        this.skipWhitespace();
+        if (this.peek(']')) {
+          this.index++;
           return list;
         }
-        expect(',');
+        this.expect(',');
       }
     }
 
     private String string() {
-      expect('"');
-      final StringBuilder text = new StringBuilder();
-      while (index < this.text.length()) {
-        final char character = this.text.charAt(index++);
+      this.expect('"');
+      final StringBuilder out = new StringBuilder();
+      while (this.index < this.text.length()) {
+        final char character = this.text.charAt(this.index++);
         if (character == '"') {
-          return text.toString();
+          return out.toString();
         }
 
         if (character != '\\') {
-          text.append(character);
+          out.append(character);
           continue;
         }
 
-        if (index >= this.text.length()) {
-          throw error("unterminated escape");
+        if (this.index >= this.text.length()) {
+          throw this.error("unterminated escape");
         }
 
-        final char escaped = this.text.charAt(index++);
+        final char escaped = this.text.charAt(this.index++);
         switch (escaped) {
-          case '"' -> text.append('"');
-          case '\\' -> text.append('\\');
-          case '/' -> text.append('/');
-          case 'b' -> text.append('\b');
-          case 'f' -> text.append('\f');
-          case 'n' -> text.append('\n');
-          case 'r' -> text.append('\r');
-          case 't' -> text.append('\t');
+          case '"' -> out.append('"');
+          case '\\' -> out.append('\\');
+          case '/' -> out.append('/');
+          case 'b' -> out.append('\b');
+          case 'f' -> out.append('\f');
+          case 'n' -> out.append('\n');
+          case 'r' -> out.append('\r');
+          case 't' -> out.append('\t');
           case 'u' -> {
-            if (index + 4 > this.text.length()) {
-              throw error("invalid unicode escape");
+            if (this.index + 4 > this.text.length()) {
+              throw this.error("invalid unicode escape");
             }
-            text.append((char) Integer.parseInt(this.text.substring(index, index + 4), 16));
-            index += 4;
+            out.append((char) Integer.parseInt(this.text.substring(this.index, this.index + 4), 16));
+            this.index += 4;
           }
-          default -> throw error("invalid escape");
+          default -> throw this.error("invalid escape");
         }
       }
 
-      throw error("unterminated string");
+      throw this.error("unterminated string");
     }
 
     private Object number() {
-      final int start = index;
-      while (index < text.length() && "-+.eE0123456789".indexOf(text.charAt(index)) >= 0) {
-        index++;
+      final int start = this.index;
+      while (this.index < this.text.length() && "-+.eE0123456789".indexOf(this.text.charAt(this.index)) >= 0) {
+        this.index++;
       }
 
-      final String number = text.substring(start, index);
+      final String number = this.text.substring(start, this.index);
       if (number.isEmpty()) {
-        throw error("invalid value");
+        throw this.error("invalid value");
       }
 
       return number.contains(".") || number.contains("e") || number.contains("E")
-          ? Double.valueOf(number)
-          : Long.valueOf(number);
+        ? Double.valueOf(number)
+        : Long.valueOf(number);
     }
 
     private Object literal(final String literal, final Object value) {
-      if (!text.startsWith(literal, index)) {
-        throw error("invalid literal");
+      if (!this.text.startsWith(literal, this.index)) {
+        throw this.error("invalid literal");
       }
-      index += literal.length();
+      this.index += literal.length();
       return value;
     }
 
     private void expect(final char character) {
-      skipWhitespace();
-      if (index >= text.length() || text.charAt(index) != character) {
-        throw error("expected '" + character + "'");
+      this.skipWhitespace();
+      if (this.index >= this.text.length() || this.text.charAt(this.index) != character) {
+        throw this.error("expected '" + character + "'");
       }
-      index++;
+      this.index++;
     }
 
     private boolean peek(final char character) {
-      return index < text.length() && text.charAt(index) == character;
+      return this.index < this.text.length() && this.text.charAt(this.index) == character;
     }
 
     private void skipWhitespace() {
-      while (index < text.length() && Character.isWhitespace(text.charAt(index))) {
-        index++;
+      while (this.index < this.text.length() && Character.isWhitespace(this.text.charAt(this.index))) {
+        this.index++;
       }
     }
 
     private IllegalArgumentException error(final String message) {
-      return new IllegalArgumentException("Invalid JSON at " + index + ": " + message);
+      return new IllegalArgumentException("Invalid JSON at " + this.index + ": " + message);
     }
   }
 }

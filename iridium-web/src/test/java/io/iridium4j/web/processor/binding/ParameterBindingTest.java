@@ -76,6 +76,11 @@ final class ParameterBindingTest {
     final AnnotationMirror body = requestBinding(Map.of("required", Boolean.FALSE));
     assertTrue(binding.emit(new Body(), parameter("item", custom, List.of(body))).isPresent());
     assertTrue(binding.emit(new Body(), parameter("payload", text, List.of())).isPresent());
+
+    assertFalse(binding.isBodyParameter(parameter("request", request, List.of())));
+    assertFalse(binding.isBodyParameter(parameter("bound", text, List.of())));
+    assertFalse(binding.isBodyParameter(parameter("id", text, List.of(path))));
+    assertTrue(binding.isBodyParameter(parameter("unannotatedBody", custom, List.of())));
   }
 
   private static VariableElement parameter(final String simple, final TypeMirror type, final List<AnnotationMirror> mirrors) {
