@@ -1,5 +1,7 @@
 package io.iridium4j.config;
 
+import io.iridium4j.config.source.Sources;
+import io.iridium4j.core.result.Result;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -104,8 +106,8 @@ final class ConfigTest {
       assertEquals(
           "Invalid value 'nope' for configuration key 'port'",
           isolated.err("byteValue", new Class<?>[] { String.class, byte.class }, "port", (byte) 1));
-      assertEquals(Boolean.FALSE, isolated.ok("bool", new Class<?>[] { String.class }, "flag"));
-      assertEquals(Boolean.FALSE, isolated.ok("bool", new Class<?>[] { String.class, boolean.class }, "flag", true));
+      assertEquals("Invalid value 'maybe' for configuration key 'flag'", isolated.err("bool", new Class<?>[] { String.class }, "flag"));
+      assertEquals("Invalid value 'maybe' for configuration key 'flag'", isolated.err("bool", new Class<?>[] { String.class, boolean.class }, "flag", true));
       assertEquals(
           "Invalid value 'nope' for configuration key 'mode'",
           isolated.err("enumeration", new Class<?>[] { String.class, Class.class }, "mode", isolated.mode));
@@ -126,7 +128,7 @@ final class ConfigTest {
       assertEquals("Invalid boolean. Value can't be blank or null", isolated.parseError("parseBool", null));
       assertEquals(Boolean.TRUE, isolated.parseOk("parseBool", "true"));
       assertEquals(Boolean.FALSE, isolated.parseOk("parseBool", "false"));
-      assertEquals(Boolean.FALSE, isolated.parseOk("parseBool", "nope"));
+      assertEquals("Invalid boolean 'nope'", isolated.parseError("parseBool", "nope"));
       assertEquals("DEV", String.valueOf(isolated.parseEnum("dev")));
       assertTrue(isolated.parseEnumError(" ").contains("No enum constant"));
       assertEquals(12, isolated.parseOk("parseInt", " 12 "));
@@ -141,6 +143,35 @@ final class ConfigTest {
       assertEquals("Invalid value 'x'", isolated.parseError("parseShort", "x"));
       assertEquals((byte) 3, isolated.parseOk("parseByte", "3"));
       assertEquals("Invalid value 'x'", isolated.parseError("parseByte", "x"));
+    }
+  }
+
+  @Test
+  void parseBoolRecognizesTruthyFalsyAndRejectsInvalidValues() throws Exception {
+    Files.writeString(this.temp.resolve("application.properties"), """
+      truthy.yes=yes
+      truthy.padded=true\s
+      falsy.off=OFF
+      invalid.tru=tru
+      """);
+    try (final Isolated isolated = this.isolate(new String[0])) {
+      for (final String truthy : List.of("true", "TRUE", " true ", "yes", "YES", "on", "ON", "1")) {
+        assertEquals(Boolean.TRUE, isolated.parseOk("parseBool", truthy), () -> "Expected true for '" + truthy + "'");
+      }
+      for (final String falsy : List.of("false", "FALSE", " false ", "no", "NO", "off", "OFF", "0")) {
+        assertEquals(Boolean.FALSE, isolated.parseOk("parseBool", falsy), () -> "Expected false for '" + falsy + "'");
+      }
+      for (final String invalid : List.of("tru", "2", "enable", "maybe", "nope")) {
+        assertEquals("Invalid boolean '" + invalid + "'", isolated.parseError("parseBool", invalid));
+      }
+
+      assertEquals(Boolean.TRUE, isolated.ok("bool", new Class<?>[] { String.class }, "truthy.yes"));
+      assertEquals(Boolean.TRUE, isolated.ok("bool", new Class<?>[] { String.class }, "truthy.padded"));
+      assertEquals(Boolean.FALSE, isolated.ok("bool", new Class<?>[] { String.class }, "falsy.off"));
+      assertEquals(
+        "Invalid value 'tru' for configuration key 'invalid.tru'",
+        isolated.err("bool", new Class<?>[] { String.class, boolean.class }, "invalid.tru", true)
+      );
     }
   }
 
@@ -259,6 +290,102 @@ final class ConfigTest {
       } else {
         properties.setProperty("iridium.config.test.token", previous);
       }
+    }
+  }
+
+  @Test
+  void yamlListOverridesReplaceWholeListAcrossProfilesCliEnvAndSystemProperties() throws Exception {
+    Files.writeString(this.temp.resolve("application.yml"), """
+      security:
+        api-keys:
+          - dev-key
+          - ci-key
+      endpoints:
+        - host: dev.local
+          secret: dev-secret
+        - host: ci.local
+      """);
+    Files.writeString(this.temp.resolve("application-dev.yml"), """
+      security:
+        api-keys:
+          - dev-only
+      endpoints:
+        - host: staging.local
+      """);
+    Files.writeString(this.temp.resolve("application-prod.yml"), """
+      security:
+        api-keys:
+          - prod-key
+      endpoints: []
+      """);
+    Files.writeString(this.temp.resolve("application-locked.yml"), """
+      security:
+        api-keys: []
+      """);
+
+    try (final Isolated prodProfile = this.isolate(new String[] { "--iridium.profiles=prod" })) {
+      assertEquals(List.of("prod-key"), prodProfile.list("security.api-keys"));
+      assertEquals(List.of(), prodProfile.indexed("endpoints"));
+    }
+
+    try (final Isolated lockedProfile = this.isolate(new String[] { "--iridium.profiles=locked" })) {
+      assertEquals(List.of(), lockedProfile.list("security.api-keys"));
+    }
+
+    try (final Isolated cliOverride = this.isolate(new String[] { "--security.api-keys=prod-key" })) {
+      assertEquals(List.of("prod-key"), cliOverride.list("security.api-keys"));
+    }
+
+    try (final Isolated cliEmpty = this.isolate(new String[] { "--security.api-keys=" })) {
+      assertEquals(List.of(), cliEmpty.list("security.api-keys"));
+    }
+
+    try (final Isolated chained = this.isolate(new String[] { "--iridium.profiles=dev,prod" })) {
+      assertEquals(List.of("prod-key"), chained.list("security.api-keys"));
+      assertEquals(List.of(), chained.indexed("endpoints"));
+    }
+
+    final Properties properties = System.getProperties();
+    final String previousKey = properties.getProperty("security.api-keys");
+    properties.setProperty("security.api-keys", "prod-key");
+    try (final Isolated sysProp = this.isolate(new String[0])) {
+      assertEquals(List.of("prod-key"), sysProp.list("security.api-keys"));
+    } finally {
+      if (previousKey == null) {
+        properties.remove("security.api-keys");
+      } else {
+        properties.setProperty("security.api-keys", previousKey);
+      }
+    }
+
+    try (final URLClassLoader fileLoader = new URLClassLoader(new URL[] { this.temp.toUri().toURL() }, null)) {
+      final Environment envOverride = Environment.fromSources(Sources.load(
+        fileLoader,
+        new String[0],
+        Map.of("SECURITY_API_KEYS", "prod-key"),
+        Map.of()
+      ));
+      assertEquals(List.of("prod-key"), envOverride.list("security.api-keys", Result::ok).unwrap());
+
+      final Environment envEmpty = Environment.fromSources(Sources.load(
+        fileLoader,
+        new String[0],
+        Map.of("SECURITY_API_KEYS", ""),
+        Map.of()
+      ));
+      assertEquals(List.of(), envEmpty.list("security.api-keys", Result::ok).unwrap());
+
+      final Environment devEnv = Environment.fromSources(Sources.load(
+        fileLoader,
+        new String[] { "--iridium.profiles=dev" },
+        Map.of(),
+        Map.of()
+      ));
+      final List<String> hosts = devEnv.indexed("endpoints", i -> {
+        assertNull(devEnv.find("endpoints[" + i + "].secret"));
+        return devEnv.string("endpoints[" + i + "].host");
+      }).unwrap();
+      assertEquals(List.of("staging.local"), hosts);
     }
   }
 

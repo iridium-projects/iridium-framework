@@ -4,7 +4,6 @@ import io.iridium4j.config.source.Sources;
 import io.iridium4j.core.bean.BeanPool;
 import io.iridium4j.core.result.Result;
 import io.iridium4j.core.util.ClassLoaderUtils;
-import io.iridium4j.core.util.StringUtils;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -343,10 +342,10 @@ public final class Environment {
    * @return the list, or an error
    */
   public <T> Result<List<T>, ConfigError> list(
-      final String key,
-      final Function<String, Result<T, ConfigError>> convert
+    final String key,
+    final Function<String, Result<T, ConfigError>> convert
   ) {
-    return this.loaded.flatMap(sources -> readList(sources, key, convert));
+    return this.loaded.flatMap(sources -> this.readList(sources, key, convert));
   }
 
   /**
@@ -358,15 +357,15 @@ public final class Environment {
    * @return the list, or an error
    */
   public <T> Result<List<T>, ConfigError> indexed(
-      final String prefix,
-      final Function<Integer, Result<T, ConfigError>> factory
+    final String prefix,
+    final Function<Integer, Result<T, ConfigError>> factory
   ) {
     return this.loaded.flatMap(sources -> {
       final List<Result<T, ConfigError>> items = new ArrayList<>();
       for (int i = 0; sources.hasIndex(prefix, i); i++) {
         items.add(factory.apply(i));
       }
-      return sequence(items);
+      return this.sequence(items);
     });
   }
 
@@ -433,10 +432,10 @@ public final class Environment {
     });
   }
 
-  private static <T> Result<List<T>, ConfigError> readList(
-      final Sources sources,
-      final String key,
-      final Function<String, Result<T, ConfigError>> convert
+  private <T> Result<List<T>, ConfigError> readList(
+    final Sources sources,
+    final String key,
+    final Function<String, Result<T, ConfigError>> convert
   ) {
     if (sources.hasIndex(key, 0)) {
       final List<Result<T, ConfigError>> indexed = new ArrayList<>();
@@ -444,25 +443,25 @@ public final class Environment {
         final String indexedKey = key + "[" + i + "]";
         final String raw = sources.get(indexedKey);
         indexed.add(raw == null
-            ? Result.err(ConfigError.missing(indexedKey))
-            : convert.apply(raw).mapErr(error -> ConfigError.invalid(indexedKey, raw)));
+          ? Result.err(ConfigError.missing(indexedKey))
+          : convert.apply(raw).mapErr(error -> ConfigError.invalid(indexedKey, raw)));
       }
-      return sequence(indexed);
+      return this.sequence(indexed);
     }
 
-    final String raw = sources.get(key);
-    if (raw == null || raw.isEmpty()) {
+    final Optional<List<String>> rawList = sources.rawList(key);
+    if (rawList.isEmpty()) {
       return Result.ok(List.of());
     }
 
     final List<Result<T, ConfigError>> items = new ArrayList<>();
-    for (final String trimmed : StringUtils.split(raw, ',')) {
-      items.add(convert.apply(trimmed).mapErr(error -> ConfigError.invalid(key, trimmed)));
+    for (final String item : rawList.get()) {
+      items.add(convert.apply(item).mapErr(error -> ConfigError.invalid(key, item)));
     }
-    return sequence(items);
+    return this.sequence(items);
   }
 
-  private static <T> Result<List<T>, ConfigError> sequence(final List<Result<T, ConfigError>> items) {
+  private <T> Result<List<T>, ConfigError> sequence(final List<Result<T, ConfigError>> items) {
     final List<T> values = new ArrayList<>();
     for (final Result<T, ConfigError> item : items) {
       if (item.isErr()) {

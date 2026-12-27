@@ -1,7 +1,5 @@
 package io.iridium4j.config.source;
 
-import io.iridium4j.config.ConfigError;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -40,8 +38,8 @@ public final class SourceLayer {
     if (key == null || value == null) {
       return;
     }
-    exact.put(key, value);
-    relaxed.put(Keys.canonical(key), value);
+    this.exact.put(key, value);
+    this.relaxed.put(Keys.canonical(key), value);
   }
 
   /**
@@ -51,10 +49,10 @@ public final class SourceLayer {
    * @return the stored value, or {@code null} when absent
    */
   String get(final String key) {
-    if (exact.containsKey(key)) {
-      return exact.get(key);
+    if (this.exact.containsKey(key)) {
+      return this.exact.get(key);
     }
-    return relaxed.get(Keys.canonical(key));
+    return this.relaxed.get(Keys.canonical(key));
   }
 
   /**
@@ -64,7 +62,80 @@ public final class SourceLayer {
    * @return {@code true} when the key exists in this layer
    */
   boolean contains(final String key) {
-    return exact.containsKey(key) || relaxed.containsKey(Keys.canonical(key));
+    return this.exact.containsKey(key) || this.relaxed.containsKey(Keys.canonical(key));
+  }
+
+  /**
+   * Reports whether this layer contains no entries.
+   *
+   * @return {@code true} when empty
+   */
+  boolean isEmpty() {
+    return this.exact.isEmpty();
+  }
+
+  /**
+   * Reports whether this layer defines an indexed entry at {@code index} under
+   * {@code prefix} (either directly or as a nested field/index).
+   *
+   * @param prefix the list key prefix
+   * @param index  the zero-based element index
+   * @return {@code true} when the indexed entry exists in this layer
+   */
+  boolean hasIndex(final String prefix, final int index) {
+    if (index < 0 || this.exact.isEmpty()) {
+      return false;
+    }
+
+    final String token = prefix + "[" + index + "]";
+    if (this.exact.containsKey(token)) {
+      return true;
+    }
+
+    final String canonical = Keys.canonical(token);
+    if (this.relaxed.containsKey(canonical)) {
+      return true;
+    }
+
+    final String canonicalDot = canonical + ".";
+    final String canonicalBracket = canonical + "[";
+    for (final String key : this.relaxed.keySet()) {
+      if (key.startsWith(canonicalDot) || key.startsWith(canonicalBracket)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Reports whether this layer defines any indexed entry under {@code prefix}.
+   *
+   * @param prefix the list key prefix
+   * @return {@code true} when any numeric index entry exists under {@code prefix}
+   */
+  boolean hasAnyIndex(final String prefix) {
+    if (this.relaxed.isEmpty()) {
+      return false;
+    }
+
+    final String bracketPrefix = Keys.canonical(prefix) + "[";
+    for (final String key : this.relaxed.keySet()) {
+      if (this.isIndexedUnder(key, bracketPrefix)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Reports whether this layer defines a list for {@code prefix}, either via a
+   * scalar/empty value or via indexed entries.
+   *
+   * @param prefix the list key prefix
+   * @return {@code true} when this layer owns the list definition
+   */
+  boolean definesList(final String prefix) {
+    return this.contains(prefix) || this.hasAnyIndex(prefix);
   }
 
   /**
@@ -73,6 +144,32 @@ public final class SourceLayer {
    * @return the set of exact keys
    */
   Set<String> keys() {
-    return exact.keySet();
+    return this.exact.keySet();
+  }
+
+  private boolean isIndexedUnder(final String canonicalKey, final String bracketPrefix) {
+    if (!canonicalKey.startsWith(bracketPrefix)) {
+      return false;
+    }
+
+    final int start = bracketPrefix.length();
+    final int close = canonicalKey.indexOf(']', start);
+    if (close <= start) {
+      return false;
+    }
+
+    for (int i = start; i < close; i++) {
+      final char ch = canonicalKey.charAt(i);
+      if (ch < '0' || ch > '9') {
+        return false;
+      }
+    }
+
+    final int next = close + 1;
+    if (next == canonicalKey.length()) {
+      return true;
+    }
+    final char after = canonicalKey.charAt(next);
+    return after == '.' || after == '[';
   }
 }

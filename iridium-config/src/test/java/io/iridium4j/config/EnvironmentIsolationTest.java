@@ -9,8 +9,13 @@ import io.iridium4j.core.context.ApplicationContext;
 import io.iridium4j.core.processor.bean.BeanProcessor;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -77,7 +82,7 @@ final class EnvironmentIsolationTest {
   }
 
   @Test
-  void generatedConfigBindingsResolveFromScopedPoolEnvironment() {
+  void generatedConfigBindingsResolveFromScopedPoolEnvironment() throws IOException {
     final SourceFile configSource = SourceFile.of("sample.AppSettings", """
         package sample;
 
@@ -120,8 +125,20 @@ final class EnvironmentIsolationTest {
 
     try (final CompilationResult result = CompilationTester.compile(new BeanProcessor(), configSource, componentSource)) {
       result.assertSucceeded();
-      final String generated = result.readGeneratedFile("sample/gen/bean/BeanRegistrarGenerated.java");
+      final Path generatedFile = this.findSingleGeneratedJava(result.sourcesDir(), "BeanRegistrarGenerated.java");
+      final String relative = result.sourcesDir().relativize(generatedFile).toString().replace('\\', '/');
+      final String generated = result.readGeneratedFile(relative);
       assertTrue(generated.contains("Environment.resolve(pool)"), () -> "Unexpected registrar:\n" + generated);
+    }
+  }
+
+  private Path findSingleGeneratedJava(final Path sourcesDir, final String fileName) throws IOException {
+    try (final Stream<Path> paths = Files.walk(sourcesDir)) {
+      final List<Path> matches = paths
+        .filter(path -> Files.isRegularFile(path) && path.getFileName().toString().equals(fileName))
+        .toList();
+      assertEquals(1, matches.size(), () -> "Expected one " + fileName + " but found " + matches);
+      return matches.getFirst();
     }
   }
 

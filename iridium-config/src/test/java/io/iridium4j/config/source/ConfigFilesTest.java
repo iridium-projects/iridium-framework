@@ -125,6 +125,35 @@ final class ConfigFilesTest {
     assertEquals(3, out.size());
   }
 
+  @Test
+  void flattenRecordsEmptyListAsEmptyStringWhenPrefixIsNonEmpty() {
+    final Map<String, String> out = new LinkedHashMap<>();
+    final Map<String, Object> root = new LinkedHashMap<>();
+    root.put("keys", List.of());
+    ConfigFiles.flatten("", root, out);
+    ConfigFiles.flatten("", List.of(), out);
+    assertEquals("", out.get("keys"));
+    assertEquals(1, out.size());
+  }
+
+  @Test
+  void loadLayersReturnsSeparateLayersInAscendingPrecedenceOrder() throws Exception {
+    Files.writeString(this.temp.resolve("application.properties"), "source=props\nkeys=a,b\n");
+    Files.writeString(this.temp.resolve("application.yaml"), "source: yaml\nkeys:\n  - c\n");
+    Files.writeString(this.temp.resolve("application.yml"), "source: yml\nkeys: []\n");
+
+    final Result<List<SourceLayer>, ConfigError> loaded = ConfigFiles.loadLayers(new DirectoryLoader(this.temp), "");
+    assertTrue(loaded.isOk());
+    final List<SourceLayer> layers = loaded.unwrap();
+    assertEquals(3, layers.size());
+    assertEquals("props", layers.get(0).get("source"));
+    assertEquals("a,b", layers.get(0).get("keys"));
+    assertEquals("yaml", layers.get(1).get("source"));
+    assertEquals("c", layers.get(1).get("keys[0]"));
+    assertEquals("yml", layers.get(2).get("source"));
+    assertEquals("", layers.get(2).get("keys"));
+  }
+
   private static final class DirectoryLoader extends ClassLoader {
 
     private final Path root;

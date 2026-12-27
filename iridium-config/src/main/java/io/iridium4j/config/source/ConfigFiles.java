@@ -14,6 +14,7 @@ import java.io.InputStreamReader;
 import java.io.Reader;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -49,6 +50,29 @@ public final class ConfigFiles {
   }
 
   /**
+   * Loads {@code application.properties}, {@code application.yaml}, and
+   * {@code application.yml} (or their profile-suffixed variants) from the
+   * classpath as separate {@link SourceLayer} instances in ascending precedence
+   * order.
+   *
+   * @param loader  the class loader used to locate configuration resources
+   * @param profile the profile suffix, or an empty string for base files
+   * @return loaded non-empty layers in ascending precedence order, or an error
+   */
+  static Result<List<SourceLayer>, ConfigError> loadLayers(
+    final ClassLoader loader,
+    final String profile
+  ) {
+    final String suffix = profile.isEmpty() ? "" : "-" + profile;
+    final List<SourceLayer> layers = new ArrayList<>();
+
+    return loadPropertiesLayer(loader, "application" + suffix + ".properties", layers)
+      .flatMap(ignored -> loadYamlLayer(loader, "application" + suffix + ".yaml", layers))
+      .flatMap(ignored -> loadYamlLayer(loader, "application" + suffix + ".yml", layers))
+      .map(ignored -> List.copyOf(layers));
+  }
+
+  /**
    * Recursively flattens a parsed YAML structure of maps, lists, and scalar
    * values into dotted and indexed key/value entries.
    *
@@ -57,9 +81,10 @@ public final class ConfigFiles {
    * @param out    the output map populated with flattened entries
    */
   static void flatten(
-      final String prefix,
-      final Object node,
-      final Map<String, String> out) {
+    final String prefix,
+    final Object node,
+    final Map<String, String> out
+  ) {
     if (node instanceof final Map<?, ?> map) {
       for (final Map.Entry<?, ?> entry : map.entrySet()) {
         flatten(Keys.join(prefix, String.valueOf(entry.getKey())), entry.getValue(), out);
@@ -68,6 +93,12 @@ public final class ConfigFiles {
     }
 
     if (node instanceof final List<?> list) {
+      if (list.isEmpty()) {
+        if (!prefix.isEmpty()) {
+          out.put(prefix, "");
+        }
+        return;
+      }
       for (int i = 0; i < list.size(); i++) {
         flatten(prefix + "[" + i + "]", list.get(i), out);
       }
@@ -77,6 +108,34 @@ public final class ConfigFiles {
     if (node != null && !prefix.isEmpty()) {
       out.put(prefix, String.valueOf(node));
     }
+  }
+
+  private static Result<Unit, ConfigError> loadPropertiesLayer(
+    final ClassLoader loader,
+    final String name,
+    final List<SourceLayer> layers
+  ) {
+    final SourceLayer layer = new SourceLayer();
+    return loadProperties(loader, layer, name).map(ignored -> {
+      if (!layer.isEmpty()) {
+        layers.add(layer);
+      }
+      return Unit.INSTANCE;
+    });
+  }
+
+  private static Result<Unit, ConfigError> loadYamlLayer(
+    final ClassLoader loader,
+    final String name,
+    final List<SourceLayer> layers
+  ) {
+    final SourceLayer layer = new SourceLayer();
+    return loadYaml(loader, layer, name).map(ignored -> {
+      if (!layer.isEmpty()) {
+        layers.add(layer);
+      }
+      return Unit.INSTANCE;
+    });
   }
 
   private static Result<Unit, ConfigError> loadProperties(

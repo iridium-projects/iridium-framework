@@ -50,4 +50,46 @@ final class SourceLayerTest {
     assertEquals("value", layer.get("key"));
     assertTrue(layer.contains("KEY"));
   }
+
+  @Test
+  void tracksEmptyIndexedAndListDefinitions() {
+    final SourceLayer empty = new SourceLayer();
+    assertTrue(empty.isEmpty());
+    assertFalse(empty.hasIndex("items", 0));
+    assertFalse(empty.hasAnyIndex("items"));
+    assertFalse(empty.definesList("items"));
+
+    final SourceLayer indexed = SourceLayer.of(Map.of(
+      "security.api-keys[0]", "dev-key",
+      "endpoints[1].host", "ci.local",
+      "matrix[0][1]", "42",
+      "bad[abc]", "ignored",
+      "items2[0]", "sibling",
+      "items.sub[0]", "nested"
+    ));
+    assertFalse(indexed.isEmpty());
+    assertTrue(indexed.hasIndex("security.api-keys", 0));
+    assertTrue(indexed.hasIndex("security.apiKeys", 0));
+    assertFalse(indexed.hasIndex("security.api-keys", 1));
+    assertFalse(indexed.hasIndex("security.api-keys", -1));
+    assertTrue(indexed.hasAnyIndex("security.apiKeys"));
+    assertTrue(indexed.definesList("security.api-keys"));
+
+    assertFalse(indexed.hasIndex("endpoints", 0));
+    assertTrue(indexed.hasIndex("endpoints", 1));
+    assertTrue(indexed.hasAnyIndex("endpoints"));
+    assertTrue(indexed.definesList("endpoints"));
+
+    assertTrue(indexed.hasIndex("matrix", 0));
+    assertTrue(indexed.hasAnyIndex("matrix"));
+
+    assertFalse(indexed.hasAnyIndex("bad"));
+    assertFalse(indexed.hasAnyIndex("items"));
+    assertFalse(indexed.definesList("items"));
+
+    final SourceLayer emptyListScalar = SourceLayer.of(Map.of("security.api-keys", ""));
+    assertFalse(emptyListScalar.hasIndex("security.api-keys", 0));
+    assertFalse(emptyListScalar.hasAnyIndex("security.api-keys"));
+    assertTrue(emptyListScalar.definesList("security.api-keys"));
+  }
 }

@@ -11,7 +11,9 @@ import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -182,6 +184,184 @@ final class SourcesTest {
     assertEquals("true", sources.get("next"));
     assertEquals("value", sources.get("with"));
     assertEquals("kept", sources.get("spaced"));
+  }
+
+  @Test
+  void profileYamlListReplacesBaseListAsAWhole() throws Exception {
+    Files.writeString(this.temp.resolve("application.yml"), """
+      security:
+        api-keys:
+          - dev-key
+          - ci-key
+      """);
+    Files.writeString(this.temp.resolve("application-prod.yml"), """
+      security:
+        api-keys:
+          - prod-key
+      """);
+
+    final Sources sources = Sources.load(
+      this.loader(),
+      new String[] { "--iridium.profiles=prod" },
+      Map.of(),
+      Map.of()
+    ).unwrap();
+
+    assertEquals(Optional.of(List.of("prod-key")), sources.rawList("security.api-keys"));
+    assertTrue(sources.hasIndex("security.api-keys", 0));
+    assertFalse(sources.hasIndex("security.api-keys", 1));
+    assertEquals("prod-key", sources.get("security.api-keys[0]"));
+    assertNull(sources.get("security.api-keys[1]"));
+    assertFalse(sources.has("security.api-keys[1]"));
+  }
+
+  @Test
+  void emptyProfileYamlListClearsBaseYamlList() throws Exception {
+    Files.writeString(this.temp.resolve("application.yml"), """
+      security:
+        api-keys:
+          - dev-key
+          - ci-key
+      """);
+    Files.writeString(this.temp.resolve("application-prod.yml"), """
+      security:
+        api-keys: []
+      """);
+
+    final Sources sources = Sources.load(
+      this.loader(),
+      new String[] { "--iridium.profiles=prod" },
+      Map.of(),
+      Map.of()
+    ).unwrap();
+
+    assertEquals(Optional.of(List.of()), sources.rawList("security.api-keys"));
+    assertFalse(sources.hasIndex("security.api-keys", 0));
+    assertNull(sources.get("security.api-keys[0]"));
+    assertFalse(sources.has("security.api-keys[0]"));
+  }
+
+  @Test
+  void cliEnvAndSystemPropertyOverrideYamlListAndEmptyClears() throws Exception {
+    Files.writeString(this.temp.resolve("application.yml"), """
+      security:
+        api-keys:
+          - dev-key
+          - ci-key
+      """);
+
+    final Sources cliOverride = Sources.load(
+      this.loader(),
+      new String[] { "--security.api-keys=prod-key" },
+      Map.of(),
+      Map.of()
+    ).unwrap();
+    assertEquals(Optional.of(List.of("prod-key")), cliOverride.rawList("security.api-keys"));
+    assertFalse(cliOverride.hasIndex("security.api-keys", 0));
+
+    final Sources cliEmpty = Sources.load(
+      this.loader(),
+      new String[] { "--security.api-keys=" },
+      Map.of(),
+      Map.of()
+    ).unwrap();
+    assertEquals(Optional.of(List.of()), cliEmpty.rawList("security.api-keys"));
+    assertFalse(cliEmpty.hasIndex("security.api-keys", 0));
+
+    final Sources envOverride = Sources.load(
+      this.loader(),
+      new String[0],
+      Map.of("SECURITY_API_KEYS", "prod-key"),
+      Map.of()
+    ).unwrap();
+    assertEquals(Optional.of(List.of("prod-key")), envOverride.rawList("security.api-keys"));
+    assertFalse(envOverride.hasIndex("security.api-keys", 0));
+
+    final Sources envEmpty = Sources.load(
+      this.loader(),
+      new String[0],
+      Map.of("SECURITY_API_KEYS", ""),
+      Map.of()
+    ).unwrap();
+    assertEquals(Optional.of(List.of()), envEmpty.rawList("security.api-keys"));
+    assertFalse(envEmpty.hasIndex("security.api-keys", 0));
+
+    final Sources sysOverride = Sources.load(
+      this.loader(),
+      new String[0],
+      Map.of(),
+      Map.of("security.api-keys", "prod-key")
+    ).unwrap();
+    assertEquals(Optional.of(List.of("prod-key")), sysOverride.rawList("security.api-keys"));
+    assertFalse(sysOverride.hasIndex("security.api-keys", 0));
+  }
+
+  @Test
+  void multiProfileChainAndNestedObjectListPreventFieldBleedThrough() throws Exception {
+    Files.writeString(this.temp.resolve("application.yml"), """
+      security:
+        api-keys:
+          - base-1
+          - base-2
+      endpoints:
+        - host: dev.local
+          port: 8080
+          secret: leaked-dev-secret
+          tls:
+            cert: dev.pem
+          tags:
+            - base-tag
+          headers:
+            x-dev: "1"
+        - host: ci.local
+          port: 8081
+      """);
+    Files.writeString(this.temp.resolve("application-dev.yml"), """
+      security:
+        api-keys:
+          - dev-1
+          - dev-2
+          - dev-3
+      endpoints:
+        - host: staging.local
+          port: 8443
+      """);
+    Files.writeString(this.temp.resolve("application-prod.yml"), """
+      security:
+        api-keys:
+          - prod-1
+      endpoints: []
+      """);
+
+    final Sources devOnly = Sources.load(
+      this.loader(),
+      new String[] { "--iridium.profiles=dev" },
+      Map.of(),
+      Map.of()
+    ).unwrap();
+    assertEquals(Optional.of(List.of("dev-1", "dev-2", "dev-3")), devOnly.rawList("security.api-keys"));
+    assertTrue(devOnly.hasIndex("endpoints", 0));
+    assertFalse(devOnly.hasIndex("endpoints", 1));
+    assertEquals("staging.local", devOnly.get("endpoints[0].host"));
+    assertEquals("8443", devOnly.get("endpoints[0].port"));
+    assertNull(devOnly.get("endpoints[0].secret"));
+    assertFalse(devOnly.has("endpoints[0].secret"));
+    assertFalse(devOnly.present("endpoints[0].tls"));
+    assertEquals(Optional.empty(), devOnly.rawList("endpoints[0].tags"));
+    assertEquals(Map.of(), devOnly.entries("endpoints[0].headers"));
+    assertEquals(Map.of(), devOnly.children("endpoints[0].headers"));
+    assertNull(devOnly.get("endpoints[1].host"));
+
+    final Sources devProd = Sources.load(
+      this.loader(),
+      new String[] { "--iridium.profiles=dev,prod" },
+      Map.of(),
+      Map.of()
+    ).unwrap();
+    assertEquals(Optional.of(List.of("prod-1")), devProd.rawList("security.api-keys"));
+    assertFalse(devProd.hasIndex("endpoints", 0));
+    assertNull(devProd.get("endpoints[0].host"));
+    assertFalse(devProd.has("endpoints[0].host"));
   }
 
   private URLClassLoader loader() throws IOException {
