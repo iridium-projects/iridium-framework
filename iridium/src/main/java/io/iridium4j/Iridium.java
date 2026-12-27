@@ -4,7 +4,10 @@ import io.iridium4j.core.bean.BeanPool;
 import io.iridium4j.core.config.ConfigInitializer;
 import io.iridium4j.core.context.ApplicationContext;
 import io.iridium4j.core.lifecycle.ApplicationLifecycle;
+import io.iridium4j.core.lifecycle.FatalErrorHandler;
 import io.iridium4j.core.util.ServiceUtils;
+import io.iridium4j.event.EventBus;
+import io.iridium4j.log.LogLevels;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.ArrayList;
@@ -14,7 +17,6 @@ import java.util.List;
 import java.util.ServiceLoader;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 /**
@@ -23,7 +25,7 @@ import java.util.function.Consumer;
  * orchestration, and blocks while any participant requests keep-alive.
  */
 @Slf4j
-public final class Iridium implements AutoCloseable {
+public final class Iridium implements AutoCloseable, FatalErrorHandler {
 
   private final String[] args;
   private final boolean banner;
@@ -31,7 +33,15 @@ public final class Iridium implements AutoCloseable {
   private final Consumer<BeanPool> beanCustomizer;
   private final boolean clearBeansOnStop;
   private final CountDownLatch shutdownLatch = new CountDownLatch(1);
-  private final AtomicBoolean stopped = new AtomicBoolean(false);
+  private final Object lifecycleLock = new Object();
+  private final List<ApplicationLifecycle> activeLifecycles = new ArrayList<>();
+  private boolean stopping = false;
+  private boolean stepStarting = false;
+  private boolean rollingBack = false;
+  private boolean stopClaimed = false;
+  private boolean stopCompleted = false;
+  private Thread startupThread;
+  private Thread stopThread;
   private volatile List<ApplicationLifecycle> started = List.of();
   private volatile Thread shutdownHook;
 
@@ -46,11 +56,12 @@ public final class Iridium implements AutoCloseable {
   }
 
   private Iridium(
-      final String[] args,
-      final boolean banner,
-      final boolean shutdownHookEnabled,
-      final Consumer<BeanPool> beanCustomizer,
-      final boolean clearBeansOnStop) {
+    final String[] args,
+    final boolean banner,
+    final boolean shutdownHookEnabled,
+    final Consumer<BeanPool> beanCustomizer,
+    final boolean clearBeansOnStop
+  ) {
     this.args = args == null ? new String[0] : args.clone();
     this.banner = banner;
     this.shutdownHookEnabled = shutdownHookEnabled;
@@ -82,9 +93,9 @@ public final class Iridium implements AutoCloseable {
 
   /**
    * Prepares configuration, prints the banner, initializes the bean pool,
-   * registers this instance in {@link BeanPool}, starts discovered
-   * {@link ApplicationLifecycle} participants in ascending priority order, and
-   * installs the JVM shutdown hook.
+   * registers this instance in {@link BeanPool}, installs the JVM shutdown hook
+   * (when enabled), and starts discovered {@link ApplicationLifecycle}
+   * participants in ascending priority order.
    */
   public void start() {
     this.prepareConfig();
@@ -93,12 +104,12 @@ public final class Iridium implements AutoCloseable {
     }
     this.initializeBeans();
 
-    final var lifecycles = this.discoverLifecycles();
-    final List<ApplicationLifecycle> running = this.startLifecycles(lifecycles);
-    this.started = List.copyOf(running);
+    final List<ApplicationLifecycle> lifecycles = this.discoverLifecycles();
     if (this.shutdownHookEnabled) {
-      this.registerShutdownHook(running);
+      this.registerShutdownHook();
     }
+
+    this.startLifecycles(lifecycles);
   }
 
   /**
@@ -114,13 +125,15 @@ public final class Iridium implements AutoCloseable {
   }
 
   /**
-   * Reinitializes the bean pool, re-registers this instance, and notifies
-   * active (or discovered) {@link ApplicationLifecycle} participants in
-   * ascending priority order. Restores the previous bean pool state if
-   * reloading fails.
+   * Reinitializes the bean pool, re-registers this instance, notifies active
+   * (or discovered) {@link ApplicationLifecycle} participants in ascending
+   * priority order, and stops any replaced {@link EventBus}. Restores the
+   * previous bean pool state if reloading fails.
    */
   public void reload() {
-    final BeanPool.Snapshot previous = BeanPool.instance().snapshot();
+    final BeanPool pool = BeanPool.instance();
+    final BeanPool.Snapshot previous = pool.snapshot();
+    final EventBus previousBus = pool.find(EventBus.class).orElse(null);
     try {
       this.initializeBeans();
 
@@ -130,9 +143,14 @@ public final class Iridium implements AutoCloseable {
         : this.started;
 
       targets.forEach(lifecycle -> lifecycle.reload(context));
-    } catch (final RuntimeException | Error failure) {
+
+      final EventBus currentBus = BeanPool.instance().find(EventBus.class).orElse(null);
+      if (previousBus != null && previousBus != currentBus) {
+        previousBus.stop();
+      }
+    } catch (final Throwable failure) {
       BeanPool.instance().restore(previous);
-      throw failure;
+      this.<RuntimeException>rethrow(failure);
     }
   }
 
@@ -148,6 +166,19 @@ public final class Iridium implements AutoCloseable {
   @Override
   public void close() {
     this.stop();
+  }
+
+  @Override
+  public void onFatalError(final Throwable error) {
+    log.error("Fatal error detected; initiating application shutdown", error);
+    try {
+      this.removeShutdownHook();
+      this.stopInternal();
+    } catch (final Throwable stopFailure) {
+      log.error("Failed to complete shutdown after fatal error", stopFailure);
+    } finally {
+      this.shutdownLatch.countDown();
+    }
   }
 
   /**
@@ -174,6 +205,18 @@ public final class Iridium implements AutoCloseable {
     return lifecycles;
   }
 
+  void stopFromHook() {
+    synchronized (this.lifecycleLock) {
+      this.shutdownHook = null;
+    }
+
+    try {
+      this.stopInternal();
+    } finally {
+      LogLevels.shutdown();
+    }
+  }
+
   private void prepareConfig() {
     for (final ConfigInitializer initializer : ServiceLoader.load(ConfigInitializer.class)) {
       initializer.prepare(this.args);
@@ -186,29 +229,115 @@ public final class Iridium implements AutoCloseable {
     } else {
       BeanPool.initialize();
     }
-    BeanPool.instance().put("iridium", this);
+    BeanPool.instance().putBuiltIn("iridium", this);
   }
 
-  private List<ApplicationLifecycle> startLifecycles(final List<ApplicationLifecycle> lifecycles) {
+  private void startLifecycles(final List<ApplicationLifecycle> lifecycles) {
     final ApplicationContext context = ApplicationContext.wrap(BeanPool.instance());
-    final List<ApplicationLifecycle> running = new ArrayList<>(lifecycles.size());
-    for (final ApplicationLifecycle lifecycle : lifecycles) {
-      this.startOne(lifecycle, context, running);
+
+    synchronized (this.lifecycleLock) {
+      if (this.stopping) {
+        return;
+      }
+      this.startupThread = Thread.currentThread();
     }
 
-    return running;
+    try {
+      for (final ApplicationLifecycle lifecycle : lifecycles) {
+        if (!this.beginStartupStep()) {
+          return;
+        }
+
+        final Throwable failure = this.invokeStart(lifecycle, context);
+        if (failure != null) {
+          this.rollbackStartupFailure(lifecycle, context, failure);
+          this.<RuntimeException>rethrow(failure);
+        }
+
+        if (!this.completeStartupStep(lifecycle, context)) {
+          return;
+        }
+      }
+    } finally {
+      synchronized (this.lifecycleLock) {
+        this.stepStarting = false;
+        this.startupThread = null;
+        this.lifecycleLock.notifyAll();
+      }
+    }
   }
 
-  private void startOne(
-    final ApplicationLifecycle lifecycle,
-    final ApplicationContext context,
-    final List<ApplicationLifecycle> running) {
+  private boolean beginStartupStep() {
+    synchronized (this.lifecycleLock) {
+      if (this.stopping) {
+        return false;
+      }
+      this.stepStarting = true;
+      return true;
+    }
+  }
+
+  private Throwable invokeStart(final ApplicationLifecycle lifecycle, final ApplicationContext context) {
     try {
       lifecycle.start(context);
-      running.add(lifecycle);
-    } catch (final RuntimeException | Error e) {
-      this.stopAll(running, context, e);
-      throw e;
+      return null;
+    } catch (final Throwable failure) {
+      return failure;
+    }
+  }
+
+  private boolean completeStartupStep(final ApplicationLifecycle lifecycle, final ApplicationContext context) {
+    final boolean stopOrphan;
+    final boolean continueStartup;
+    synchronized (this.lifecycleLock) {
+      this.stepStarting = false;
+      if (this.stopClaimed) {
+        stopOrphan = true;
+        continueStartup = false;
+      } else {
+        this.activeLifecycles.add(lifecycle);
+        this.started = List.copyOf(this.activeLifecycles);
+        stopOrphan = false;
+        continueStartup = !this.stopping;
+      }
+      this.lifecycleLock.notifyAll();
+    }
+
+    if (stopOrphan) {
+      this.stopOne(lifecycle, context, null);
+    }
+    return continueStartup;
+  }
+
+  private void rollbackStartupFailure(
+    final ApplicationLifecycle lifecycle,
+    final ApplicationContext context,
+    final Throwable failure
+  ) {
+    final List<ApplicationLifecycle> rollback;
+    synchronized (this.lifecycleLock) {
+      this.stepStarting = false;
+      this.rollingBack = true;
+      this.stopping = true;
+      this.stopClaimed = true;
+      this.stopThread = Thread.currentThread();
+      rollback = new ArrayList<>(this.activeLifecycles);
+      this.activeLifecycles.clear();
+      this.started = List.of();
+    }
+
+    try {
+      log.error("Failed to start lifecycle participant {}", lifecycle.getClass().getName(), failure);
+      this.removeShutdownHook();
+      this.stopAll(rollback, context, failure);
+    } finally {
+      synchronized (this.lifecycleLock) {
+        this.rollingBack = false;
+        this.stopCompleted = true;
+        this.stopThread = null;
+        this.lifecycleLock.notifyAll();
+      }
+      this.shutdownLatch.countDown();
     }
   }
 
@@ -216,19 +345,24 @@ public final class Iridium implements AutoCloseable {
     return this.started.stream().anyMatch(ApplicationLifecycle::keepAlive);
   }
 
-  private void registerShutdownHook(final List<ApplicationLifecycle> running) {
-    if (running.isEmpty()) {
-      return;
-    }
+  private void registerShutdownHook() {
+    synchronized (this.lifecycleLock) {
+      if (!this.shutdownHookEnabled || this.stopping || this.shutdownHook != null) {
+        return;
+      }
 
-    final Thread hook = new Thread(this::stopFromHook, "iridium-shutdown");
-    this.shutdownHook = hook;
-    Runtime.getRuntime().addShutdownHook(hook);
+      final Thread hook = new Thread(this::stopFromHook, "iridium-shutdown");
+      Runtime.getRuntime().addShutdownHook(hook);
+      this.shutdownHook = hook;
+    }
   }
 
   private void removeShutdownHook() {
-    final Thread hook = this.shutdownHook;
-    this.shutdownHook = null;
+    final Thread hook;
+    synchronized (this.lifecycleLock) {
+      hook = this.shutdownHook;
+      this.shutdownHook = null;
+    }
 
     if (hook == null) {
       return;
@@ -241,29 +375,67 @@ public final class Iridium implements AutoCloseable {
     }
   }
 
-  private void stopFromHook() {
-    this.shutdownHook = null;
-    this.stopInternal();
+  private void stopInternal() {
+    final List<ApplicationLifecycle> running;
+    synchronized (this.lifecycleLock) {
+      this.stopping = true;
+
+      if (this.startupThread != Thread.currentThread()) {
+        while (this.stepStarting || this.rollingBack) {
+          if (!this.waitOnLifecycleLock()) {
+            break;
+          }
+        }
+      }
+
+      if (this.stopClaimed) {
+        if (this.stopThread != Thread.currentThread()) {
+          while (!this.stopCompleted) {
+            if (!this.waitOnLifecycleLock()) {
+              break;
+            }
+          }
+        }
+        return;
+      }
+
+      this.stopClaimed = true;
+      this.stopThread = Thread.currentThread();
+      running = new ArrayList<>(this.activeLifecycles);
+      this.activeLifecycles.clear();
+      this.started = List.of();
+    }
+
+    try {
+      this.stopAll(running, ApplicationContext.wrap(BeanPool.instance()), null);
+      if (this.clearBeansOnStop) {
+        BeanPool.instance().clear();
+      }
+    } finally {
+      synchronized (this.lifecycleLock) {
+        this.stopCompleted = true;
+        this.stopThread = null;
+        this.lifecycleLock.notifyAll();
+      }
+      this.shutdownLatch.countDown();
+    }
   }
 
-  private void stopInternal() {
-    if (!this.stopped.compareAndSet(false, true)) {
-      return;
+  private boolean waitOnLifecycleLock() {
+    try {
+      this.lifecycleLock.wait();
+      return true;
+    } catch (final InterruptedException interrupted) {
+      Thread.currentThread().interrupt();
+      return false;
     }
-
-    final List<ApplicationLifecycle> running = this.started;
-    this.started = List.of();
-    this.stopAll(running, ApplicationContext.wrap(BeanPool.instance()), null);
-    if (this.clearBeansOnStop) {
-      BeanPool.instance().clear();
-    }
-    this.shutdownLatch.countDown();
   }
 
   private void stopAll(
     final List<ApplicationLifecycle> running,
     final ApplicationContext context,
-    final Throwable primary) {
+    final Throwable primary
+  ) {
     for (int i = running.size() - 1; i >= 0; i--) {
       this.stopOne(running.get(i), context, primary);
     }
@@ -272,10 +444,11 @@ public final class Iridium implements AutoCloseable {
   private void stopOne(
     final ApplicationLifecycle lifecycle,
     final ApplicationContext context,
-    final Throwable primary) {
+    final Throwable primary
+  ) {
     try {
       lifecycle.stop(context);
-    } catch (final RuntimeException | Error failure) {
+    } catch (final Throwable failure) {
       this.recordStopFailure(lifecycle, primary, failure);
     }
   }
@@ -283,13 +456,19 @@ public final class Iridium implements AutoCloseable {
   private void recordStopFailure(
     final ApplicationLifecycle lifecycle,
     final Throwable primary,
-    final Throwable failure) {
+    final Throwable failure
+  ) {
     if (primary != null) {
       primary.addSuppressed(failure);
       return;
     }
 
     log.error("Failed to stop lifecycle participant {}", lifecycle.getClass().getName(), failure);
+  }
+
+  @SuppressWarnings("unchecked")
+  private <T extends Throwable> void rethrow(final Throwable failure) throws T {
+    throw (T) failure;
   }
 
   /**
@@ -340,8 +519,8 @@ public final class Iridium implements AutoCloseable {
     }
 
     /**
-     * Registers a callback invoked after {@link BeanRegistrar} loading and
-     * before {@link BeanPool#ready()}.
+     * Registers a callback invoked after {@link io.iridium4j.core.bean.BeanRegistrar}
+     * loading and before {@link BeanPool#ready()}.
      *
      * @param customizer the bean pool customizer
      * @return this builder

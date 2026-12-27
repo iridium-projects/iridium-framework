@@ -8,7 +8,7 @@ import io.iridium4j.core.lifecycle.ApplicationLifecycle;
 
 /**
  * Publishes {@link StartupEvent} and {@link ShutdownEvent} on the
- * {@link EventBus} and drains it during application shutdown.
+ * {@link EventBus} and drains it during application shutdown or hot reload.
  */
 @Internal
 @ServiceProvider
@@ -20,6 +20,8 @@ public final class EventBusLifecycle implements ApplicationLifecycle {
    */
   public static final int PRIORITY = 100;
 
+  private volatile EventBus activeBus;
+
   @Override
   public int priority() {
     return PRIORITY;
@@ -27,29 +29,60 @@ public final class EventBusLifecycle implements ApplicationLifecycle {
 
   @Override
   public void start() {
-    BeanPool.instance().find(EventBus.class)
-        .ifPresent(bus -> bus.publishSync(new StartupEvent()));
+    this.startBus(BeanPool.instance().find(EventBus.class).orElse(null));
   }
 
   @Override
   public void start(final ApplicationContext context) {
-    context.find(EventBus.class)
-        .ifPresent(bus -> bus.publishSync(new StartupEvent()));
+    this.startBus(context.find(EventBus.class).orElse(null));
+  }
+
+  @Override
+  public void reload() {
+    this.reloadBus(BeanPool.instance().find(EventBus.class).orElse(null));
+  }
+
+  @Override
+  public void reload(final ApplicationContext context) {
+    this.reloadBus(context.find(EventBus.class).orElse(null));
   }
 
   @Override
   public void stop() {
-    BeanPool.instance().find(EventBus.class).ifPresent(bus -> {
-      bus.publishSync(new ShutdownEvent());
-      bus.stop();
-    });
+    this.stopBus(BeanPool.instance().find(EventBus.class).orElse(null));
   }
 
   @Override
   public void stop(final ApplicationContext context) {
-    context.find(EventBus.class).ifPresent(bus -> {
-      bus.publishSync(new ShutdownEvent());
-      bus.stop();
-    });
+    this.stopBus(context.find(EventBus.class).orElse(null));
+  }
+
+  private void startBus(final EventBus bus) {
+    this.activeBus = bus;
+    if (bus != null) {
+      bus.publishSync(new StartupEvent());
+    }
+  }
+
+  private void reloadBus(final EventBus next) {
+    final EventBus previous = this.activeBus;
+    this.activeBus = next;
+    if (previous != null && previous != next) {
+      previous.stop();
+    }
+  }
+
+  private void stopBus(final EventBus current) {
+    final EventBus previous = this.activeBus;
+    this.activeBus = null;
+    final EventBus target = current != null ? current : previous;
+    if (target != null) {
+      target.publishSync(new ShutdownEvent());
+      target.stop();
+    }
+
+    if (previous != null && previous != target) {
+      previous.stop();
+    }
   }
 }
