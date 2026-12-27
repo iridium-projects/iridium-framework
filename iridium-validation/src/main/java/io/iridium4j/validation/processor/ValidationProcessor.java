@@ -33,7 +33,7 @@ public final class ValidationProcessor extends Processor {
    */
   @Override
   protected void process(final Processing processing) {
-    model.round(processing);
+    this.model.round(processing);
   }
 
   /**
@@ -43,6 +43,6 @@ public final class ValidationProcessor extends Processor {
    */
   @Override
   protected void finish(final Processing processing) {
-    model.finish(processing.filer());
+    this.model.finish(processing);
   }
 }
