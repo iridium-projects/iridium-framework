@@ -277,24 +277,21 @@ public final class ApplicationContext implements AutoCloseable {
   }
 
   private void initializeBeans() {
-    this.beans.clear();
-    this.beans.loadRegistrars(this.classLoader);
+    this.beans.reinitialize(this.classLoader, staging -> {
+      for (final ConfigInitializer initializer : ServiceLoader.load(ConfigInitializer.class, this.classLoader)) {
+        initializer.initialize(staging, this.args, this.properties);
+      }
 
-    for (final ConfigInitializer initializer : ServiceLoader.load(ConfigInitializer.class, this.classLoader)) {
-      initializer.initialize(this.beans, this.args, this.properties);
-    }
+      staging.putBuiltIn("applicationContext", this);
+      staging.putBuiltIn("beanPool", this.beans);
 
-    this.beans.put("applicationContext", this);
-    this.beans.put("beanPool", this.beans);
-
-    for (final Consumer<BeanPool> customizer : this.beanCustomizers) {
-      customizer.accept(this.beans);
-    }
-    for (final Map.Entry<Class<?>, Object> override : this.overrides.entrySet()) {
-      replaceUnchecked(this.beans, override.getKey(), override.getValue());
-    }
-
-    this.beans.ready();
+      for (final Consumer<BeanPool> customizer : this.beanCustomizers) {
+        customizer.accept(staging);
+      }
+      for (final Map.Entry<Class<?>, Object> override : this.overrides.entrySet()) {
+        replaceUnchecked(staging, override.getKey(), override.getValue());
+      }
+    });
   }
 
   @SuppressWarnings("unchecked")

@@ -9,6 +9,7 @@ import io.iridium4j.codegen.bean.BeanMetadata;
 import io.iridium4j.codegen.bean.BeanRegistration;
 import io.iridium4j.codegen.code.Exprs;
 import io.iridium4j.codegen.code.Types;
+import io.iridium4j.codegen.model.Diagnostics;
 import io.iridium4j.codegen.model.Elements;
 import io.iridium4j.codegen.model.Mirrors;
 import io.iridium4j.codegen.write.Registrar;
@@ -102,32 +103,8 @@ public final class BeanProcessor extends Processor {
     final List<TypeElement> suffixed = new ArrayList<>();
 
     for (final Element element : registration.processing.round().getRootElements()) {
-      if (!(element instanceof final TypeElement type)) {
-        continue;
-      }
-
-      final Register register = Mirrors.meta(type, Register.class);
-      if (register != null) {
-        if (register.suffix().isEmpty()) {
-          if (type.getKind() == ElementKind.INTERFACE || type.getModifiers().contains(Modifier.ABSTRACT)) {
-            continue;
-          }
-          constructed.add(type);
-        } else {
-          suffixed.add(type);
-        }
-        continue;
-      }
-
-      if (type.getKind() == ElementKind.CLASS && !type.getModifiers().contains(Modifier.ABSTRACT)) {
-        final Register inherited = Mirrors.inheritedMeta(
-            registration.processing.types(),
-            type,
-            Register.class,
-            Register::inherited);
-        if (inherited != null) {
-          constructed.add(type);
-        }
+      if (element instanceof final TypeElement type) {
+        this.collectAnnotated(type, false, registration, constructed, suffixed);
       }
     }
 
@@ -144,6 +121,60 @@ public final class BeanProcessor extends Processor {
       final String ownerPackage = Elements.packageOf(registration.processing.elements(), type);
       final TypeRef generatedType = Types.of(ownerPackage, type.getSimpleName() + register.suffix());
       registration.register(type, registration.beanName(type), generatedType, Exprs.new_(generatedType));
+    }
+  }
+
+  private void collectAnnotated(
+    final TypeElement type,
+    final boolean nested,
+    final BeanRegistration registration,
+    final Set<TypeElement> constructed,
+    final List<TypeElement> suffixed
+  ) {
+    final Register register = Mirrors.meta(type, Register.class);
+    if (register != null) {
+      if (nested && type.getKind() == ElementKind.CLASS && !type.getModifiers().contains(Modifier.STATIC)) {
+        Diagnostics.error(
+          registration.processing.messager(),
+          type,
+          "Nested @Register class '" + type.getQualifiedName() + "' must be static"
+        );
+      } else if (register.suffix().isEmpty()) {
+        if (type.getKind() != ElementKind.INTERFACE && !type.getModifiers().contains(Modifier.ABSTRACT)) {
+          constructed.add(type);
+        }
+      } else {
+        suffixed.add(type);
+      }
+    } else if (type.getKind() == ElementKind.CLASS && !type.getModifiers().contains(Modifier.ABSTRACT)) {
+      final Register inherited = Mirrors.inheritedMeta(
+        registration.processing.types(),
+        type,
+        Register.class,
+        Register::inherited
+      );
+      if (inherited != null) {
+        if (nested && !type.getModifiers().contains(Modifier.STATIC)) {
+          Diagnostics.error(
+            registration.processing.messager(),
+            type,
+            "Nested @Register class '" + type.getQualifiedName() + "' must be static"
+          );
+        } else {
+          constructed.add(type);
+        }
+      }
+    }
+
+    final List<? extends Element> enclosed = type.getEnclosedElements();
+    if (enclosed == null || enclosed.isEmpty()) {
+      return;
+    }
+
+    for (final Element member : enclosed) {
+      if (member instanceof final TypeElement nestedType) {
+        this.collectAnnotated(nestedType, true, registration, constructed, suffixed);
+      }
     }
   }
 

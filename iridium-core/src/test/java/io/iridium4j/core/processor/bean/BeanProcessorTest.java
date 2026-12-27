@@ -26,7 +26,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 final class BeanProcessorTest {
@@ -209,6 +212,53 @@ final class BeanProcessorTest {
     assertFalse(source.contains("Outer.UserApiClient"), source);
   }
 
+  @Test
+  void discoversStaticNestedBeansAndRejectsNonStaticNestedBean() throws Exception {
+    final Elements elements = mock(Elements.class);
+    final Types types = mock(Types.class);
+    final StringWriter generated = new StringWriter();
+    final ProcessingEnvironment env = environment(elements, types, generated);
+
+    final BeanProcessor processor = new BeanProcessor();
+    processor.init(env);
+
+    final TypeElement outer = type("Outer", "app.Outer", null);
+    final TypeElement staticInner = type("StaticService", "app.Outer.StaticService", "");
+    when(staticInner.getModifiers()).thenAnswer(invocation -> Set.of(Modifier.PUBLIC, Modifier.STATIC));
+    final ExecutableElement staticCtor = mock(ExecutableElement.class);
+    when(staticCtor.getKind()).thenAnswer(invocation -> ElementKind.CONSTRUCTOR);
+    when(staticCtor.getParameters()).thenAnswer(invocation -> List.of());
+    when(staticInner.getEnclosedElements()).thenAnswer(invocation -> List.<Element>of(staticCtor));
+
+    final TypeElement nonStaticInner = type("InnerService", "app.Outer.InnerService", "");
+    when(nonStaticInner.getModifiers()).thenAnswer(invocation -> Set.of(Modifier.PUBLIC));
+    when(nonStaticInner.getEnclosedElements()).thenAnswer(invocation -> null);
+
+    when(outer.getEnclosedElements()).thenAnswer(invocation -> List.<Element>of(staticInner, nonStaticInner));
+
+    pack(elements, outer, "app");
+    pack(elements, staticInner, "app");
+    pack(elements, nonStaticInner, "app");
+
+    final RoundEnvironment round = mock(RoundEnvironment.class);
+    when(round.processingOver()).thenAnswer(invocation -> false);
+    when(round.getRootElements()).thenAnswer(invocation -> Set.<Element>of(outer));
+    when(round.getElementsAnnotatedWith(any(Class.class))).thenAnswer(invocation -> Set.of());
+    assertFalse(processor.process(Set.of(), round));
+
+    when(round.processingOver()).thenAnswer(invocation -> true);
+    assertFalse(processor.process(Set.of(), round));
+
+    final String source = generated.toString();
+    org.junit.jupiter.api.Assertions.assertTrue(source.contains("\"staticService\""), source);
+    assertFalse(source.contains("\"innerService\""), source);
+    verify(env.getMessager()).printMessage(
+      eq(javax.tools.Diagnostic.Kind.ERROR),
+      contains("must be static"),
+      eq(nonStaticInner)
+    );
+  }
+
   private static ProcessingEnvironment environment(final Elements elements) throws Exception {
     return environment(elements, mock(Types.class), new StringWriter());
   }
@@ -222,10 +272,11 @@ final class BeanProcessorTest {
     final FileObject resource = mock(FileObject.class);
     when(resource.openWriter()).thenAnswer(invocation -> new StringWriter());
     when(filer.createResource(any(StandardLocation.class), anyString(), anyString(), any(Element[].class))).thenAnswer(invocation -> resource);
+    final Messager messager = mock(Messager.class);
     when(environment.getElementUtils()).thenAnswer(invocation -> elements);
     when(environment.getTypeUtils()).thenAnswer(invocation -> types);
     when(environment.getFiler()).thenAnswer(invocation -> filer);
-    when(environment.getMessager()).thenAnswer(invocation -> mock(Messager.class));
+    when(environment.getMessager()).thenAnswer(invocation -> messager);
     when(environment.getLocale()).thenAnswer(invocation -> Locale.ROOT);
     when(environment.getOptions()).thenAnswer(invocation -> Map.of());
     when(environment.getSourceVersion()).thenAnswer(invocation -> SourceVersion.latestSupported());

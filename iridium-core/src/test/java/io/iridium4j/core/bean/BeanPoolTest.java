@@ -5,7 +5,16 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -187,5 +196,151 @@ final class BeanPoolTest {
     assertNull(pool.get("beta"));
     pool.ready();
     assertEquals("hook", log.toString());
+  }
+
+  @Test
+  void registerRejectsDuplicateBeanNameWithDetailedMessage() {
+    final BeanPool pool = BeanPool.create();
+    pool.register("service", String.class, () -> "first");
+
+    final IllegalStateException error = assertThrows(
+      IllegalStateException.class,
+      () -> pool.register("service", Integer.class, () -> 42)
+    );
+    assertEquals(
+      "Duplicate bean name 'service': cannot register 'java.lang.Integer' because 'java.lang.String' is already registered",
+      error.getMessage()
+    );
+    assertEquals("first", pool.get("service"));
+  }
+
+  @Test
+  void registerIfAbsentIsIdempotentForSameClassAndRejectsDifferentClass() {
+    final BeanPool pool = BeanPool.create();
+    final AtomicInteger calls = new AtomicInteger();
+
+    pool.registerIfAbsent("bus", String.class, () -> {
+      calls.incrementAndGet();
+      return "first";
+    });
+    pool.registerIfAbsent("bus", String.class, () -> {
+      calls.incrementAndGet();
+      return "second";
+    });
+
+    assertEquals("first", pool.get("bus"));
+    assertEquals(1, calls.get());
+    assertEquals(2, pool.registeredBeans().size());
+    assertTrue(pool.registeredBeans().stream().allMatch(BeanPool.RegisteredBeanInfo::synthetic));
+
+    final IllegalStateException conflict = assertThrows(
+      IllegalStateException.class,
+      () -> pool.registerIfAbsent("bus", Integer.class, () -> 1)
+    );
+    assertTrue(conflict.getMessage().contains("Duplicate bean name 'bus'"));
+  }
+
+  @Test
+  void putBuiltInRejectsIncompatibleExistingBeanAndAllowsCompatibleType() {
+    final BeanPool pool = BeanPool.create();
+    pool.register("applicationContext", Integer.class, () -> 123);
+
+    assertThrows(IllegalStateException.class, () -> pool.putBuiltIn("applicationContext", "wrong"));
+
+    pool.put("charSeq", "initial");
+    pool.putBuiltIn("charSeq", "updated");
+    assertEquals("updated", pool.get("charSeq"));
+  }
+
+  @Test
+  void reinitializeSwapsStateAtomicallyAndKeepsPreviousStateOnFailure() throws Exception {
+    final BeanPool pool = BeanPool.create();
+    final ClassLoader emptyLoader = new ClassLoader(null) {};
+
+    pool.reinitialize(emptyLoader, staging -> staging.put("version", "v1"));
+    assertEquals("v1", pool.get("version"));
+    assertEquals("v1", pool.get(String.class));
+
+    assertThrows(IllegalStateException.class, () -> pool.reinitialize(emptyLoader, staging -> {
+      staging.put("version", "v2");
+      staging.register("broken", Integer.class, () -> {
+        throw new IllegalStateException("boom");
+      });
+    }));
+    assertEquals("v1", pool.get("version"));
+    assertEquals("v1", pool.get(String.class));
+
+    final AtomicBoolean running = new AtomicBoolean(true);
+    final AtomicReference<Throwable> readerFailure = new AtomicReference<>();
+    final CountDownLatch started = new CountDownLatch(4);
+
+    try (final ExecutorService executor = Executors.newFixedThreadPool(5)) {
+      final List<Future<?>> readers = new ArrayList<>();
+      for (int i = 0; i < 4; i++) {
+        readers.add(executor.submit(() -> {
+          started.countDown();
+          while (running.get()) {
+            try {
+              final String byName = pool.get("version");
+              final String byType = pool.find(String.class).orElse(null);
+              if (byName == null || byType == null) {
+                readerFailure.compareAndSet(null, new AssertionError("Observed missing bean during reload: " + byName + "/" + byType));
+                return;
+              }
+            } catch (final Throwable t) {
+              readerFailure.compareAndSet(null, t);
+              return;
+            }
+          }
+        }));
+      }
+
+      assertTrue(started.await(5, TimeUnit.SECONDS));
+      for (int round = 2; round <= 40; round++) {
+        final String label = "v" + round;
+        pool.reinitialize(emptyLoader, staging -> staging.put("version", label));
+      }
+      running.set(false);
+      for (final Future<?> reader : readers) {
+        reader.get(5, TimeUnit.SECONDS);
+      }
+    }
+
+    assertNull(readerFailure.get(), () -> "Concurrent reader failed: " + readerFailure.get());
+    assertEquals("v40", pool.get("version"));
+  }
+
+  @Test
+  void concurrentFindByTypeIsThreadSafeAndResolvesLazyBeanOnce() throws Exception {
+    final BeanPool pool = BeanPool.create();
+    final AtomicInteger creations = new AtomicInteger();
+    pool.register("only", String.class, () -> {
+      creations.incrementAndGet();
+      return "shared-value";
+    });
+
+    final int threads = 8;
+    final CountDownLatch start = new CountDownLatch(1);
+    final List<Future<String>> futures = new ArrayList<>();
+
+    try (final ExecutorService executor = Executors.newFixedThreadPool(threads)) {
+      for (int i = 0; i < threads; i++) {
+        futures.add(executor.submit(() -> {
+          start.await(5, TimeUnit.SECONDS);
+          String last = null;
+          for (int j = 0; j < 200; j++) {
+            last = pool.find(String.class).orElseThrow();
+          }
+          return last;
+        }));
+      }
+
+      start.countDown();
+      for (final Future<String> future : futures) {
+        assertEquals("shared-value", future.get(5, TimeUnit.SECONDS));
+      }
+    }
+
+    assertEquals(1, creations.get());
   }
 }
