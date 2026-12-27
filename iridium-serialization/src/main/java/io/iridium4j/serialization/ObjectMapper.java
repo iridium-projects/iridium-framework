@@ -2,6 +2,8 @@ package io.iridium4j.serialization;
 
 import io.iridium4j.core.result.Result;
 
+import java.lang.reflect.Type;
+
 /**
  * Serializes and deserializes values in a specific {@link Serializable.Format}.
  * Implementations are contributed as components such as {@link
@@ -118,11 +120,67 @@ public interface ObjectMapper {
    * Deserializes UTF-8 bytes into the given class.
    *
    * @param content the serialized bytes
-   * @param type the target class
-   * @param <T> the value type
+   * @param type    the target class
+   * @param <T>     the value type
    * @return the deserialized value, or an error
    */
   default <T> Result<T, Exception> deserialize(final byte[] content, final Class<T> type) {
+    return this.deserializeBytes(content, type);
+  }
+
+  /**
+   * Deserializes text into the given generic {@link Type} (such as a
+   * {@link java.lang.reflect.ParameterizedType} or
+   * {@link java.lang.reflect.GenericArrayType}).
+   *
+   * @param content the serialized text
+   * @param type    the target generic type
+   * @param <T>     the value type
+   * @return the deserialized value, or an error
+   */
+  @SuppressWarnings("unchecked")
+  default <T> Result<T, Exception> deserialize(final String content, final Type type) {
+    final Class<T> rawType = (Class<T>) GenericTypes.rawType(type);
+    final SerializationType<T> token = SerializationType.of(
+      type,
+      rawType,
+      this.format(),
+      value -> new ValueTarget<>(rawType, value, this.format())
+    );
+
+    return this.deserialize(content, token).map(SerializationTarget::value);
+  }
+
+  /**
+   * Deserializes bytes into the given generic {@link Type}.
+   *
+   * @param content the serialized bytes
+   * @param type    the target generic type
+   * @param <T>     the value type
+   * @return the deserialized value, or an error
+   */
+  @SuppressWarnings("unchecked")
+  default <T> Result<T, Exception> deserializeBytes(final byte[] content, final Type type) {
+    final Class<T> rawType = (Class<T>) GenericTypes.rawType(type);
+    final SerializationType<T> token = SerializationType.of(
+      type,
+      rawType,
+      this.format(),
+      value -> new ValueTarget<>(rawType, value, this.format())
+    );
+
+    return this.deserializeBytes(content, token).map(SerializationTarget::value);
+  }
+
+  /**
+   * Deserializes UTF-8 bytes into the given generic {@link Type}.
+   *
+   * @param content the serialized bytes
+   * @param type    the target generic type
+   * @param <T>     the value type
+   * @return the deserialized value, or an error
+   */
+  default <T> Result<T, Exception> deserialize(final byte[] content, final Type type) {
     return this.deserializeBytes(content, type);
   }
 }
