@@ -44,7 +44,7 @@ final class PagingTest {
     rows.add("c");
 
     assertEquals(2, page.content().size());
-    assertEquals(3, page.totalPages());
+    assertEquals(3L, page.totalPages());
     assertTrue(page.hasNext());
     assertFalse(page.hasPrevious());
     assertFalse(page.isEmpty());
@@ -55,7 +55,27 @@ final class PagingTest {
 
     final Page<String> empty = Page.empty(PageRequest.of(0, 10));
     assertTrue(empty.isEmpty());
-    assertEquals(0, empty.totalPages());
+    assertEquals(0L, empty.totalPages());
     assertFalse(empty.hasNext());
+  }
+
+  @Test
+  void totalPagesAndHasNextHandleCountsExceedingIntMaxAndLongMaxWithoutOverflow() {
+    final Page<String> exceedsIntMax = new Page<>(List.of(), 0, 1, 5_000_000_000L);
+    assertEquals(5_000_000_000L, exceedsIntMax.totalPages());
+    assertTrue(exceedsIntMax.hasNext());
+
+    final Page<String> longMaxTotal = new Page<>(List.of(), 0, 10, Long.MAX_VALUE);
+    assertEquals(922_337_203_685_477_581L, longMaxTotal.totalPages());
+    assertTrue(longMaxTotal.hasNext());
+
+    final Page<String> maxIntPageEmpty = new Page<>(List.of(), Integer.MAX_VALUE, 10, 0L);
+    assertEquals(0L, maxIntPageEmpty.totalPages());
+    assertFalse(maxIntPageEmpty.hasNext());
+
+    final Page<String> maxIntPageWithMorePages = new Page<>(List.of(), Integer.MAX_VALUE, 1, 5_000_000_000L);
+    assertTrue(maxIntPageWithMorePages.hasNext());
+
+    assertThrows(ArithmeticException.class, () -> PageRequest.of(Integer.MAX_VALUE, 10).next());
   }
 }

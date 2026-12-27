@@ -58,8 +58,8 @@ public record Page<T>(
    *
    * @return the total page count
    */
-  public int totalPages() {
-    return total == 0L ? 0 : (int) ((total + size - 1) / size);
+  public long totalPages() {
+    return this.total == 0L ? 0L : (this.total - 1L) / this.size + 1L;
   }
 
   /**
@@ -68,7 +68,7 @@ public record Page<T>(
    * @return {@code true} when another page exists
    */
   public boolean hasNext() {
-    return page + 1 < totalPages();
+    return (long) this.page + 1L < this.totalPages();
   }
 
   /**
@@ -77,7 +77,7 @@ public record Page<T>(
    * @return {@code true} when {@link #page()} is greater than {@code 0}
    */
   public boolean hasPrevious() {
-    return page > 0;
+    return this.page > 0;
   }
 
   /**
@@ -86,7 +86,7 @@ public record Page<T>(
    * @return {@code true} when {@link #content()} is empty
    */
   public boolean isEmpty() {
-    return content.isEmpty();
+    return this.content.isEmpty();
   }
 
   /**
@@ -98,8 +98,8 @@ public record Page<T>(
    * @return a new page with mapped elements
    */
   public <U> Page<U> map(final @NonNull Function<? super T, ? extends U> mapper) {
-    final List<U> mapped = content.stream().<U>map(mapper).toList();
+    final List<U> mapped = this.content.stream().<U>map(mapper).toList();
 
-    return new Page<>(mapped, page, size, total);
+    return new Page<>(mapped, this.page, this.size, this.total);
   }
 }

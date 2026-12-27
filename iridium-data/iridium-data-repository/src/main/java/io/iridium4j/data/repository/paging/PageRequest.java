@@ -57,16 +57,17 @@ public record PageRequest(int page, int size, @NonNull Sort sort) {
    * @return {@code (long) page * size}
    */
   public long offset() {
-    return (long) page * size;
+    return (long) this.page * this.size;
   }
 
   /**
    * Returns a request for the next page with the same size and sort.
    *
    * @return the next page request
+   * @throws ArithmeticException if incrementing {@link #page()} overflows {@code int}
    */
   public PageRequest next() {
-    return new PageRequest(page + 1, size, sort);
+    return new PageRequest(Math.addExact(this.page, 1), this.size, this.sort);
   }
 
   /**
@@ -75,6 +76,6 @@ public record PageRequest(int page, int size, @NonNull Sort sort) {
    * @return the previous page request, or {@code this}
    */
   public PageRequest previous() {
-    return page == 0 ? this : new PageRequest(page - 1, size, sort);
+    return this.page == 0 ? this : new PageRequest(this.page - 1, this.size, this.sort);
   }
 }
