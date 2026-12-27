@@ -43,11 +43,23 @@ public interface MigrationBackend<T> {
   MigrationFormatAdapter<T> adapter();
 
   /**
+   * Returns the history of migrations that have already been applied, including
+   * recorded checksums and execution order.
+   *
+   * @return the applied migration records, or an error if the history cannot be read
+   */
+  Result<List<AppliedMigration>, Exception> appliedMigrations();
+
+  /**
    * Returns the versions of migrations that have already been applied.
    *
    * @return the applied migration versions, or an error if the history cannot be read
    */
-  Result<List<MigrationVersion>, Exception> appliedVersions();
+  default Result<List<MigrationVersion>, Exception> appliedVersions() {
+    return this.appliedMigrations().map(entries -> entries.stream()
+      .map(AppliedMigration::version)
+      .toList());
+  }
 
   /**
    * Applies the given adapted migrations in order, moving the schema forward.
@@ -69,9 +81,9 @@ public interface MigrationBackend<T> {
   default Result<MigrationResult, Exception> revert(final List<AdaptedMigration<T>> migrations) {
     return Result.of(() -> {
       final String message = new StringBuilder("Migration backend '")
-          .append(name())
-          .append("' does not support reverting migrations")
-          .toString();
+        .append(this.name())
+        .append("' does not support reverting migrations")
+        .toString();
       throw new UnsupportedOperationException(message);
     });
   }
