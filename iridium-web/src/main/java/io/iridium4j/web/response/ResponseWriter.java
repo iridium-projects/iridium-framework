@@ -8,7 +8,6 @@ import io.iridium4j.web.view.View;
 import io.iridium4j.web.view.Views;
 
 import java.io.OutputStream;
-import java.util.Map.Entry;
 import java.util.Objects;
 
 /**
@@ -90,10 +89,9 @@ public final class ResponseWriter {
    * @return the content type, or {@code null} when there is no body
    */
   public String contentType(final Response<?> response) {
-    for (final Entry<String, String> header : response.headers().entrySet()) {
-      if (header.getKey().equalsIgnoreCase("Content-Type")) {
-        return header.getValue();
-      }
+    final String explicit = response.header("Content-Type");
+    if (explicit != null) {
+      return explicit;
     }
 
     if (response.body() == null) {

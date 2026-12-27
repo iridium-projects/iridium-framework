@@ -277,7 +277,7 @@ public final class HttpTestRequest {
       }
 
       final Map<String, List<String>> responseHeaders = new LinkedHashMap<>();
-      response.headers().forEach((name, value) -> responseHeaders.put(name, List.of(value)));
+      response.headerMap().forEach((name, values) -> responseHeaders.put(name, List.copyOf(values)));
 
       final String contentType = this.responseWriter.contentType(response);
       if (!StringUtils.blank(contentType)) {
