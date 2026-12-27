@@ -10,9 +10,11 @@ import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.InputStream;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Properties;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -30,8 +32,10 @@ final class LogLevelsTest {
   @AfterEach
   void restoreRootLevel() {
     Configurator.setRootLevel(originalRootLevel);
-    Configurator.setLevel("io.iridium4j.log.sample", originalRootLevel);
-    Configurator.setLevel("io.iridium4j.log.sample.child", originalRootLevel);
+    final LoggerContext context = (LoggerContext) LogManager.getContext(false);
+    context.getConfiguration().removeLogger("io.iridium4j.log.sample");
+    context.getConfiguration().removeLogger("io.iridium4j.log.sample.child");
+    context.updateLoggers();
   }
 
   @Test
@@ -42,6 +46,17 @@ final class LogLevelsTest {
 
     final LoggerContext context = (LoggerContext) LogManager.getContext(false);
     assertTrue(context.getConfiguration().getAppenders().containsKey("Console"));
+    assertFalse(context.getConfiguration().isShutdownHookEnabled());
+  }
+
+  @Test
+  void componentPropertiesDisablesLog4jShutdownHookByDefault() throws Exception {
+    final Properties properties = new Properties();
+    try (InputStream stream = LogLevels.class.getClassLoader().getResourceAsStream("log4j2.component.properties")) {
+      assertTrue(stream != null, "Expected log4j2.component.properties on classpath");
+      properties.load(stream);
+    }
+    assertEquals("false", properties.getProperty("log4j.shutdownHookEnabled"));
   }
 
   @Test

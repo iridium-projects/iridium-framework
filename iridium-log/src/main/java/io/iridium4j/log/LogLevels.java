@@ -1,6 +1,7 @@
 package io.iridium4j.log;
 
 import org.apache.logging.log4j.Level;
+import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.core.config.Configurator;
 
 import java.util.LinkedHashMap;
@@ -107,5 +108,16 @@ public final class LogLevels {
     if (!resolvedLoggers.isEmpty()) {
       Configurator.setLevel(resolvedLoggers);
     }
+  }
+
+  /**
+   * Flushes and shuts down the Log4j 2 logging subsystem.
+   *
+   * <p>Iridium disables Log4j 2's built-in JVM shutdown hook so lifecycle
+   * participants can continue logging during shutdown, and invokes this method
+   * once shutdown orchestration completes.
+   */
+  public static void shutdown() {
+    LogManager.shutdown();
   }
 }

@@ -111,7 +111,8 @@ final class LogConfigTest {
   @Test
   void generatedRegistrarIsDiscoverableViaServiceLoader() {
     final boolean found = ServiceLoader.load(BeanRegistrar.class).stream()
-        .anyMatch(p -> p.type().getName().startsWith("io.iridium4j.log.gen.bean."));
+        .anyMatch(p -> p.type().getName().startsWith("io.iridium4j.log.gen.")
+            && p.type().getName().endsWith(".bean.BeanRegistrarGenerated"));
     assertTrue(found, "Expected generated BeanRegistrar for iridium-log");
   }
 
