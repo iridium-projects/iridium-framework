@@ -3,6 +3,8 @@ package io.iridium4j.web.webserver;
 import io.iridium4j.core.bean.BeanPool;
 import io.iridium4j.core.util.ServiceUtils;
 
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -66,6 +68,28 @@ public interface WebServer {
       final String path,
       final String contentType,
       final byte[] body);
+
+  /**
+   * Performs an outbound HTTP exchange with optional custom request headers.
+   *
+   * @param baseUrl     the base URL
+   * @param method      the HTTP method
+   * @param path        the request path
+   * @param headers     optional request headers, possibly {@code null} or empty
+   * @param contentType the content type, possibly {@code null}
+   * @param body        the request body, possibly {@code null}
+   * @return the response body
+   */
+  default byte[] exchange(
+      final String baseUrl,
+      final String method,
+      final String path,
+      final Map<String, List<String>> headers,
+      final String contentType,
+      final byte[] body
+  ) {
+    return this.exchange(baseUrl, method, path, contentType, body);
+  }
 
   /**
    * Finds the active {@link WebServer} bean in {@link BeanPool#instance()} or

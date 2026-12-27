@@ -39,6 +39,12 @@ final class ClientMethodTest {
     final AnnotationMirror empty = mapping(elements, "", "text/plain", null);
     assertNull(writer.emit(method("missing", type(TypeKind.VOID, "void"), List.of()), empty, "http://host"));
 
+    final AnnotationMirror badWhitespace = mapping(elements, "/items /bad", "", "GET");
+    assertNull(writer.emit(method("badPath", type(TypeKind.VOID, "void"), List.of()), badWhitespace, "http://host"));
+
+    final AnnotationMirror badCrlf = mapping(elements, "/items\r\nX-Injected: 1", "", "GET");
+    assertNull(writer.emit(method("badCrlf", type(TypeKind.VOID, "void"), List.of()), badCrlf, "http://host"));
+
     final VariableElement first = parameter("left", requestBinding(BindingSource.BODY, ""));
     final VariableElement second = parameter("right", requestBinding(BindingSource.BODY, ""));
     final AnnotationMirror post = mapping(elements, "/items", "application/json", "RequestMethod.POST");
@@ -47,10 +53,11 @@ final class ClientMethodTest {
     final VariableElement id = parameter("id", requestBinding(BindingSource.PATH, "id"));
     final VariableElement query = parameter("q", requestBinding(BindingSource.QUERY, ""));
     final VariableElement header = parameter("auth", requestBinding(BindingSource.HEADER, "Authorization"));
+    final VariableElement cookie = parameter("sid", requestBinding(BindingSource.COOKIE, "SID"));
     final VariableElement bare = parameter("page", null);
     final TypeMirror stringType = declared(types, "java.lang.String");
     assertNotNull(writer.emit(
-      method("get", stringType, List.of(id, query, header, bare)),
+      method("get", stringType, List.of(id, query, header, cookie, bare)),
       mapping(elements, "/users/{id}", "", "GET"),
       "http://host").configure());
 
