@@ -16,6 +16,7 @@ dependencies {
         api(project(":iridium-event"))
         api(project(":iridium-ws"))
         api(project(":iridium-messaging"))
+        api(project(":iridium-security"))
         api(project(":iridium-test"))
     }
 }

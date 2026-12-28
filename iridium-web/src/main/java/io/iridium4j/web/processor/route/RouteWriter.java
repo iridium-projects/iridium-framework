@@ -104,11 +104,13 @@ public final class RouteWriter {
   );
 
   private final ParameterBinding binding;
+  private final List<RouteHandlerContributor> contributors;
   private final Processing processing;
   private final Names names = new Names();
 
   /**
-   * Creates a writer, loading parameter binders from the classpath.
+   * Creates a writer, loading parameter binders and route handler contributors
+   * from the classpath.
    *
    * @param processing the annotation-processing context
    */
@@ -120,6 +122,10 @@ public final class RouteWriter {
         processing.types(), processing.elements(), processing.messager(), new WebRequestValues()))
       .toList();
 
+    this.contributors = ServiceUtils.loadAll(
+      RouteHandlerContributor.class,
+      RouteHandlerContributor.class.getClassLoader()
+    );
     this.processing = processing;
     this.binding = new ParameterBinding(
       processing.types(), processing.elements(), new RequestConversion(processing.types()), binders);
@@ -252,7 +258,23 @@ public final class RouteWriter {
     final Expr pool
   ) {
     final TypeRef controllerType = Types.of(controller.asType());
+    final RouteHandlerContext contributorContext = new RouteHandlerContext(
+      this.processing,
+      controller,
+      method,
+      pool,
+      this.names
+    );
+    for (final RouteHandlerContributor contributor : this.contributors) {
+      if (!contributor.contribute(contributorContext)) {
+        return Optional.empty();
+      }
+    }
+
     final Body body = new Body();
+    for (final var before : contributorContext.beforeStatements()) {
+      body.add(before);
+    }
     body.add(Blocks.declare(controllerType, "_controller", Expr.this_().field("controller")));
 
     final List<Expr> arguments = new ArrayList<>();
@@ -292,15 +314,28 @@ public final class RouteWriter {
 
     final Expr invocation = Exprs.invoke(Exprs.name("_controller"), method.getSimpleName().toString(), arguments);
     final Optional<ResponseType> produces = this.responseTypeOf(method);
+    final var transforms = contributorContext.responseTransforms();
     if (produces.isPresent() && produces.get() == ResponseType.XML) {
       final String response = this.names.next("response");
       body.add(Blocks.declare(RESPONSE, response, invocation));
       body.add(Blocks.ifThen(
         Exprs.name(response).invoke("responseType").eq(Exprs.staticField(ResponseType.class, ResponseType.JSON.name())),
-        Blocks.ret(Exprs.name(response).invoke(
+        Blocks.assign(response, Exprs.name(response).invoke(
           "withResponseType", Exprs.staticField(ResponseType.class, ResponseType.XML.name())))
       ));
-      body.add(Blocks.ret(Exprs.name(response)));
+      Expr finalResponse = Exprs.name(response);
+      for (final var transform : transforms) {
+        finalResponse = transform.apply(finalResponse);
+      }
+      body.add(Blocks.ret(finalResponse));
+    } else if (!transforms.isEmpty()) {
+      final String response = this.names.next("response");
+      body.add(Blocks.declare(RESPONSE, response, invocation));
+      Expr finalResponse = Exprs.name(response);
+      for (final var transform : transforms) {
+        finalResponse = transform.apply(finalResponse);
+      }
+      body.add(Blocks.ret(finalResponse));
     } else {
       body.add(Blocks.ret(invocation));
     }
@@ -316,16 +351,29 @@ public final class RouteWriter {
       type.implements_(Handler.class);
 
       type.field(controllerType, "controller", field -> field.private_().final_());
+      for (final var fieldSpec : contributorContext.fields()) {
+        type.field(fieldSpec.type(), fieldSpec.name(), field -> field.private_().final_());
+      }
       type.constructor(constructor -> {
         if (pool != null) {
           constructor.parameter(BeanPool.class, "_pool");
-          constructor.body(init -> init.assign(
-            Exprs.name("controller"),
-            Exprs.name("_pool").invoke("get", Exprs.classLit(controllerType))));
+          constructor.body(init -> {
+            init.assign(
+              Exprs.name("controller"),
+              Exprs.name("_pool").invoke("get", Exprs.classLit(controllerType)));
+            for (final var fieldSpec : contributorContext.fields()) {
+              init.assign(Exprs.name(fieldSpec.name()), fieldSpec.initializer());
+            }
+          });
         } else {
-          constructor.body(init -> init.assign(
-            Exprs.name("controller"),
-            Exprs.invokeStatic(BeanPool.class, "instance").invoke("get", Exprs.classLit(controllerType))));
+          constructor.body(init -> {
+            init.assign(
+              Exprs.name("controller"),
+              Exprs.invokeStatic(BeanPool.class, "instance").invoke("get", Exprs.classLit(controllerType)));
+            for (final var fieldSpec : contributorContext.fields()) {
+              init.assign(Exprs.name(fieldSpec.name()), fieldSpec.initializer());
+            }
+          });
         }
       });
 
