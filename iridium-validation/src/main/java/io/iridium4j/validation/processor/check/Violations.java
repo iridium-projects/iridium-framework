@@ -4,6 +4,7 @@ import io.iridium4j.forgery.expr.Expr;
 import io.iridium4j.forgery.stmt.Stmt;
 import io.iridium4j.codegen.code.Blocks;
 import io.iridium4j.codegen.code.Exprs;
+import io.iridium4j.codegen.model.MergedAnnotations;
 import io.iridium4j.core.annotation.Internal;
 import io.iridium4j.validation.ConstraintViolation;
 import io.iridium4j.validation.annotation.Sensitive;
@@ -98,7 +99,9 @@ public final class Violations {
       return false;
     }
 
-    if (field.element() != null && field.element().getAnnotation(Sensitive.class) != null) {
+    if (field.element() != null
+      && (field.element().getAnnotation(Sensitive.class) != null
+        || MergedAnnotations.from(field.element()).isPresent(Sensitive.class))) {
       return true;
     }
 

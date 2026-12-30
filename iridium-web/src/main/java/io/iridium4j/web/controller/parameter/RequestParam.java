@@ -9,7 +9,7 @@ import java.lang.annotation.Target;
  * Binds a controller parameter to a query-string parameter.
  */
 @RequestBinding(BindingSource.QUERY)
-@Target(ElementType.PARAMETER)
+@Target({ ElementType.PARAMETER, ElementType.ANNOTATION_TYPE })
 @Retention(RetentionPolicy.CLASS)
 public @interface RequestParam {
 

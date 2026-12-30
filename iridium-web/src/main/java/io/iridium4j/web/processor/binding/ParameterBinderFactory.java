@@ -1,6 +1,6 @@
 package io.iridium4j.web.processor.binding;
 
-import io.iridium4j.core.annotation.Internal;
+import io.iridium4j.core.annotation.Spi;
 import io.iridium4j.web.processor.binding.convert.RequestValues;
 
 import javax.annotation.processing.Messager;
@@ -10,7 +10,7 @@ import javax.lang.model.util.Types;
 /**
  * Service-provider factory for {@link ParameterBinder} implementations.
  */
-@Internal
+@Spi
 public interface ParameterBinderFactory {
 
   /**

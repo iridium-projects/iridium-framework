@@ -9,7 +9,7 @@ import java.lang.annotation.Target;
  * Marks a controller method as handling HTTP {@code POST} requests.
  */
 @HttpMapping(method = "POST")
-@Target(ElementType.METHOD)
+@Target({ ElementType.METHOD, ElementType.ANNOTATION_TYPE })
 @Retention(RetentionPolicy.CLASS)
 public @interface POST {
 

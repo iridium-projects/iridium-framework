@@ -48,7 +48,25 @@ public final class Elements {
    */
   public static final String CODEGEN_MODULE_OPTION = "iridium.codegen.module";
 
+  /**
+   * Compiler option ({@code -Airidium.codegen.timestamps=true}) opting into
+   * emitting ISO-8601 timestamps in {@code @Generated(date = ...)} attributes.
+   * Disabled by default for reproducible, deterministic builds.
+   */
+  public static final String CODEGEN_TIMESTAMPS_OPTION = "iridium.codegen.timestamps";
+
   private Elements() {
+  }
+
+  /**
+   * Reports whether {@value #CODEGEN_TIMESTAMPS_OPTION} is enabled on the
+   * current processing context.
+   *
+   * @param processing the annotation-processing context (may be {@code null})
+   * @return {@code true} when timestamps should be emitted in {@code @Generated}
+   */
+  public static boolean includeTimestamps(final Processing processing) {
+    return processing != null && "true".equalsIgnoreCase(processing.option(CODEGEN_TIMESTAMPS_OPTION));
   }
 
   /**
@@ -389,6 +407,82 @@ public final class Elements {
       }
     }
 
+    return result;
+  }
+
+  /**
+   * Returns all root and nested types discovered in a processing round,
+   * filtered by element kind.
+   *
+   * @param roundEnv the current round environment
+   * @param kinds    the accepted element kinds (defaults to class, interface,
+   *                 record, and enum when empty)
+   * @return the matching types in encounter order
+   */
+  public static List<TypeElement> allTypes(final RoundEnvironment roundEnv, final ElementKind... kinds) {
+    final Set<ElementKind> allowed = kinds == null || kinds.length == 0
+      ? Set.of(ElementKind.CLASS, ElementKind.INTERFACE, ElementKind.RECORD, ElementKind.ENUM)
+      : Set.of(kinds);
+    final List<TypeElement> result = new ArrayList<>();
+    if (roundEnv == null) {
+      return result;
+    }
+    final Set<? extends Element> roots = roundEnv.getRootElements();
+    if (roots == null) {
+      return result;
+    }
+    for (final Element root : roots) {
+      collectNestedTypes(root, allowed, result);
+    }
+    return result;
+  }
+
+  private static void collectNestedTypes(
+    final Element element,
+    final Set<ElementKind> allowed,
+    final List<TypeElement> out
+  ) {
+    if (!(element instanceof final TypeElement type)) {
+      return;
+    }
+    if (allowed.contains(type.getKind())) {
+      out.add(type);
+    }
+    final List<? extends Element> enclosed = type.getEnclosedElements();
+    if (enclosed == null) {
+      return;
+    }
+    for (final Element child : enclosed) {
+      if (child instanceof TypeElement) {
+        collectNestedTypes(child, allowed, out);
+      }
+    }
+  }
+
+  /**
+   * Returns all root and nested types in the current round carrying the given
+   * annotation directly or transitively via composed meta-annotations.
+   *
+   * @param processing the current annotation-processing context
+   * @param annotation the annotation type to match transitively
+   * @param kinds      accepted element kinds (defaults to class, interface,
+   *                   record, and enum when empty)
+   * @return matching types in encounter order
+   */
+  public static Set<TypeElement> typesWithAnnotation(
+    final Processing processing,
+    final Class<? extends Annotation> annotation,
+    final ElementKind... kinds
+  ) {
+    final Set<TypeElement> result = new LinkedHashSet<>();
+    if (processing == null || annotation == null) {
+      return result;
+    }
+    for (final TypeElement type : allTypes(processing.round(), kinds)) {
+      if (MergedAnnotations.from(processing, type).isPresent(annotation)) {
+        result.add(type);
+      }
+    }
     return result;
   }
 

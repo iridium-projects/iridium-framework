@@ -1,6 +1,8 @@
 package io.iridium4j.web.http;
 
 import io.iridium4j.core.annotation.Internal;
+import io.iridium4j.core.bean.BeanPool;
+import io.iridium4j.core.config.ConfigLookup;
 import io.iridium4j.core.result.Result;
 import io.iridium4j.core.util.HttpHeaderUtils;
 import io.iridium4j.core.util.StringUtils;
@@ -27,6 +29,20 @@ public final class HttpClients {
   }
 
   /**
+   * Resolves {@code ${key:default}} configuration placeholders in an HTTP
+   * client base URL against the process-wide {@link BeanPool}.
+   *
+   * @param baseUrl the raw base URL (possibly containing placeholders)
+   * @return the resolved base URL
+   */
+  public static String resolveBaseUrl(final String baseUrl) {
+    if (baseUrl == null || !baseUrl.contains("${")) {
+      return baseUrl;
+    }
+    return ConfigLookup.resolvePlaceholders(BeanPool.instance(), baseUrl);
+  }
+
+  /**
    * Performs an HTTP exchange through the loaded {@link WebServer}.
    *
    * @param baseUrl     the base URL
@@ -43,7 +59,7 @@ public final class HttpClients {
     final String contentType,
     final byte[] body
   ) {
-    return WebServer.load().exchange(baseUrl, method, path, contentType, body);
+    return WebServer.load().exchange(resolveBaseUrl(baseUrl), method, path, contentType, body);
   }
 
   /**
@@ -67,7 +83,7 @@ public final class HttpClients {
     final byte[] body
   ) {
     return WebServer.load().exchange(
-      baseUrl,
+      resolveBaseUrl(baseUrl),
       method,
       path,
       headers == null ? Map.of() : headers,

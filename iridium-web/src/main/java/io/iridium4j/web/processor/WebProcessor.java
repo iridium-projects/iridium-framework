@@ -1,27 +1,44 @@
 package io.iridium4j.web.processor;
 
+import io.iridium4j.codegen.AggregatingProcessor;
 import io.iridium4j.codegen.Processing;
-import io.iridium4j.codegen.Processor;
 import io.iridium4j.codegen.ServiceProvider;
 import io.iridium4j.web.controller.RestController;
 import io.iridium4j.web.processor.route.WebModel;
 
+import javax.annotation.processing.ProcessingEnvironment;
+import javax.lang.model.element.ExecutableElement;
+import javax.lang.model.element.TypeElement;
 import java.util.LinkedHashMap;
-import java.util.Map;
+import java.util.LinkedHashSet;
 import java.util.Set;
 
 /**
- * Annotation processor that generates route registration for
- * {@link RestController} types and middleware beans.
+ * Aggregating annotation processor that collects {@link RestController} types
+ * and middleware beans across all processing rounds and emits a single
+ * {@link io.iridium4j.web.webserver.WebRegistrar}.
  */
 @ServiceProvider
-public final class WebProcessor extends Processor {
+public final class WebProcessor extends AggregatingProcessor {
 
-  private final Map<String, String> claimedRoutes = new LinkedHashMap<>();
+  private final Set<TypeElement> controllers = new LinkedHashSet<>();
+  private final Set<TypeElement> typeMiddlewares = new LinkedHashSet<>();
+  private final Set<ExecutableElement> beanMiddlewares = new LinkedHashSet<>();
+  private final Set<TypeElement> roots = new LinkedHashSet<>();
+
+  @Override
+  public synchronized void init(final ProcessingEnvironment processingEnv) {
+    super.init(processingEnv);
+    this.controllers.clear();
+    this.typeMiddlewares.clear();
+    this.beanMiddlewares.clear();
+    this.roots.clear();
+  }
 
   /**
-   * Returns the wildcard annotation pattern so custom {@code @Register}
-   * stereotypes and {@code @Bean} middleware factories are always discovered.
+   * Returns the wildcard annotation pattern so custom {@code @Register} and
+   * composed {@code @RestController} stereotypes as well as {@code @Bean}
+   * middleware factories are always discovered across rounds.
    *
    * @return a set containing {@code "*"}
    */
@@ -30,14 +47,29 @@ public final class WebProcessor extends Processor {
     return Set.of("*");
   }
 
-  /**
-   * Delegates route and middleware generation to {@link WebModel}, tracking
-   * claimed canonical route signatures across processing rounds.
-   *
-   * @param processing the annotation-processing context
-   */
   @Override
-  protected void process(final Processing processing) {
-    WebModel.generate(processing, this.claimedRoutes);
+  protected void collect(final Processing processing) {
+    WebModel.collectRound(
+      processing,
+      this.controllers,
+      this.typeMiddlewares,
+      this.beanMiddlewares,
+      this.roots
+    );
+    for (final TypeElement root : this.roots) {
+      this.addOrigin(root);
+    }
+  }
+
+  @Override
+  protected void write(final Processing processing) {
+    WebModel.emit(
+      processing,
+      this.controllers,
+      this.typeMiddlewares,
+      this.beanMiddlewares,
+      this.roots,
+      new LinkedHashMap<>()
+    );
   }
 }

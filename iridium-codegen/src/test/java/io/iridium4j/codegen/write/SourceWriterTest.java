@@ -14,6 +14,7 @@ import java.io.StringWriter;
 import java.io.Writer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -34,7 +35,7 @@ final class SourceWriterTest {
     final String source = type.build().toString();
     assertTrue(source.contains(Generated.class.getCanonicalName()) || source.contains("Generated"));
     assertTrue(source.contains("iridium-test"));
-    assertTrue(source.contains("date"));
+    assertFalse(source.contains("date"));
   }
 
   @Test
@@ -43,6 +44,7 @@ final class SourceWriterTest {
     final JavaFileObject file = mock(JavaFileObject.class);
     final StringWriter defaultWriter = new StringWriter();
     final StringWriter customWriter = new StringWriter();
+    final StringWriter timestampedWriter = new StringWriter();
     when(filer.createSourceFile(eq("app.Widget"), any(Element[].class))).thenAnswer(invocation -> file);
     when(file.openWriter()).thenAnswer(invocation -> defaultWriter);
     final Element origin = mock(Element.class);
@@ -52,7 +54,7 @@ final class SourceWriterTest {
     final String defaultSource = defaultWriter.toString();
     assertTrue(defaultSource.contains("class Widget"));
     assertTrue(defaultSource.contains("author = \"Iridium\""));
-    assertTrue(defaultSource.contains("date = \""));
+    assertFalse(defaultSource.contains("date = \""));
 
     when(file.openWriter()).thenAnswer(invocation -> customWriter);
     SourceWriter.writeJava(filer, "app", "Widget", "iridium-test", builder -> {
@@ -60,7 +62,14 @@ final class SourceWriterTest {
     final String customSource = customWriter.toString();
     assertTrue(customSource.contains("class Widget"));
     assertTrue(customSource.contains("author = \"iridium-test\""));
-    assertTrue(customSource.contains("date = \""));
+    assertFalse(customSource.contains("date = \""));
+
+    when(file.openWriter()).thenAnswer(invocation -> timestampedWriter);
+    SourceWriter.writeJava(filer, "app", "Widget", "iridium-test", true, builder -> {
+    }, origin);
+    final String timestampedSource = timestampedWriter.toString();
+    assertTrue(timestampedSource.contains("author = \"iridium-test\""));
+    assertTrue(timestampedSource.contains("date = \""));
   }
 
   @Test

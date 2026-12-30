@@ -11,6 +11,6 @@ import java.lang.annotation.Target;
  * io.iridium4j.validation.ConstraintViolation} reports.
  */
 @Retention(RetentionPolicy.RUNTIME)
-@Target({ ElementType.FIELD, ElementType.PARAMETER, ElementType.RECORD_COMPONENT })
+@Target({ ElementType.FIELD, ElementType.PARAMETER, ElementType.RECORD_COMPONENT, ElementType.ANNOTATION_TYPE })
 public @interface Sensitive {
 }

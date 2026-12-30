@@ -9,8 +9,16 @@ import java.lang.annotation.Target;
  * Meta-annotation marking an annotation whose usages should be registered.
  */
 @Target(ElementType.ANNOTATION_TYPE)
-@Retention(RetentionPolicy.CLASS)
+@Retention(RetentionPolicy.RUNTIME)
 public @interface Register {
+
+  /**
+   * Optional explicit bean name, aliasable via {@link AliasFor} on composed
+   * stereotypes. When empty, the bean name is derived from the annotated type.
+   *
+   * @return explicit bean name, or empty string for the default name
+   */
+  String value() default "";
 
   /**
    * The suffix appended to generated registrar or metadata names.
@@ -18,6 +26,14 @@ public @interface Register {
    * @return the suffix, empty if unspecified
    */
   String suffix() default "";
+
+  /**
+   * Optional subpackage segment under {@code .gen} for generated companion
+   * sources produced for types carrying this stereotype.
+   *
+   * @return generated subpackage name, or empty string if unspecified
+   */
+  String generatedSubpackage() default "";
 
   /**
    * Whether concrete classes implementing an interface or extending a

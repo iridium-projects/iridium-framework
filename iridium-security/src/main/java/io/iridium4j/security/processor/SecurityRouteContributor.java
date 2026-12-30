@@ -4,6 +4,8 @@ import io.iridium4j.codegen.Processing;
 import io.iridium4j.codegen.ServiceProvider;
 import io.iridium4j.codegen.code.Blocks;
 import io.iridium4j.codegen.code.Exprs;
+import io.iridium4j.codegen.code.Literals;
+import io.iridium4j.codegen.code.Reifiable;
 import io.iridium4j.codegen.code.Types;
 import io.iridium4j.codegen.model.Diagnostics;
 import io.iridium4j.codegen.model.TypeMirrors;
@@ -175,21 +177,30 @@ public final class SecurityRouteContributor implements RouteHandlerContributor {
       context.constructorPool().invoke("get", Exprs.classLit(SecurityHeaderApplier.class))
     );
 
-    final Expr specExpr = spec.isEmpty()
-      ? Exprs.staticField(SecurityHeaderSpec.class, "EMPTY")
-      : Exprs.new_(
-        SecurityHeaderSpec.class,
-        Exprs.lit(spec.contentSecurityPolicy()),
-        Exprs.lit(spec.frameOptions()),
-        Exprs.lit(spec.contentTypeOptions()),
-        Exprs.lit(spec.referrerPolicy()),
-        Exprs.lit(spec.strictTransportSecurity()),
-        Exprs.lit(spec.permissionsPolicy())
-      );
+    final Expr specExpr = Literals.reify(new ReifiableHeaderSpec(spec));
 
     context.addResponseTransform(response ->
       Expr.this_().field(HEADERS_FIELD).invoke("apply", response, specExpr)
     );
+  }
+
+  private record ReifiableHeaderSpec(SecurityHeaderSpec spec) implements Reifiable {
+
+    @Override
+    public Expr toExpr() {
+      if (this.spec.isEmpty()) {
+        return Exprs.staticField(SecurityHeaderSpec.class, "EMPTY");
+      }
+      return Exprs.new_(
+        SecurityHeaderSpec.class,
+        Literals.reify(this.spec.contentSecurityPolicy()),
+        Literals.reify(this.spec.frameOptions()),
+        Literals.reify(this.spec.contentTypeOptions()),
+        Literals.reify(this.spec.referrerPolicy()),
+        Literals.reify(this.spec.strictTransportSecurity()),
+        Literals.reify(this.spec.permissionsPolicy())
+      );
+    }
   }
 
   private ParameterInspection inspectParameters(final Processing processing, final ExecutableElement method) {

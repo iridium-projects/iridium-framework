@@ -4,6 +4,8 @@ import io.iridium4j.codegen.code.Blocks;
 import io.iridium4j.codegen.code.Exprs;
 import io.iridium4j.codegen.code.Types;
 import io.iridium4j.codegen.model.Diagnostics;
+import io.iridium4j.codegen.model.MergedAnnotation;
+import io.iridium4j.codegen.model.MergedAnnotations;
 import io.iridium4j.codegen.model.Mirrors;
 import io.iridium4j.codegen.model.TypeMirrors;
 import io.iridium4j.core.annotation.Internal;
@@ -26,6 +28,7 @@ import javax.lang.model.util.Elements;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Emits generated client method implementations from {@link RequestMapping}
@@ -67,7 +70,33 @@ public final class ClientMethod {
    */
   public GeneratedMethod emit(final ExecutableElement method, final AnnotationMirror mapping, final String url) {
     final String path = Mirrors.string(mapping, "value", "");
-    if (path.isEmpty()) {
+    final String httpMethod = this.methodName(mapping);
+    final String contentType = this.contentType(mapping);
+    return this.emit(method, httpMethod, path, contentType, url, true);
+  }
+
+  /**
+   * Emits a generated implementation for one client method from resolved
+   * HTTP mapping metadata (either {@link RequestMapping} or a verb annotation
+   * such as {@code @GET}/{@code @POST}).
+   *
+   * @param method                the interface method
+   * @param httpMethod            the HTTP verb name (e.g. {@code "GET"})
+   * @param path                  the request path template
+   * @param contentType           the declared request content type (may be empty)
+   * @param url                   the client base URL (may contain {@code ${...}} placeholders)
+   * @param requireNonEmptyPath   whether an empty path is an error
+   * @return the generated method, or {@code null} when the method is invalid
+   */
+  public GeneratedMethod emit(
+    final ExecutableElement method,
+    final String httpMethod,
+    final String path,
+    final String contentType,
+    final String url,
+    final boolean requireNonEmptyPath
+  ) {
+    if (requireNonEmptyPath && path.isEmpty()) {
       Diagnostics.error(this.messager, method, "@RequestMapping value must not be empty");
       return null;
     }
@@ -121,7 +150,7 @@ public final class ClientMethod {
     }
 
     final Expr pathExpr = ClientPath.expression(path, pathArgs, query);
-    final List<Stmt> statements = this.exchange(mapping, url, pathExpr, headerArgs, cookieArgs, body);
+    final List<Stmt> statements = this.exchange(httpMethod, contentType, url, pathExpr, headerArgs, cookieArgs, body);
     final Stmt returned = this.returning(method.getReturnType());
     if (returned != null) {
       statements.add(returned);
@@ -153,7 +182,8 @@ public final class ClientMethod {
   }
 
   private List<Stmt> exchange(
-    final AnnotationMirror mapping,
+    final String httpMethod,
+    final String contentType,
     final String url,
     final Expr path,
     final List<String> headerArgs,
@@ -161,7 +191,7 @@ public final class ClientMethod {
     final VariableElement body
   ) {
     final List<Stmt> statements = new ArrayList<>();
-    final Expr method = Exprs.lit(this.methodName(mapping));
+    final Expr method = Exprs.lit(httpMethod);
     final boolean hasHeaders = !headerArgs.isEmpty() || !cookieArgs.isEmpty();
 
     if (hasHeaders) {
@@ -195,7 +225,7 @@ public final class ClientMethod {
           method,
           path,
           Exprs.name("_headers"),
-          Exprs.lit(this.contentType(mapping)),
+          Exprs.lit(contentType),
           Expr.nil()
         )
         : Exprs.invokeStatic(
@@ -204,7 +234,7 @@ public final class ClientMethod {
           Expr.lit(url),
           method,
           path,
-          Exprs.lit(this.contentType(mapping)),
+          Exprs.lit(contentType),
           Expr.nil()
         );
       statements.add(Blocks.declare(byte[].class, "_body", call));
@@ -215,7 +245,7 @@ public final class ClientMethod {
     statements.add(Blocks.declare(
       String.class,
       "_contentType",
-      Exprs.invokeStatic(ClientPath.CLIENTS, "contentTypeOf", Exprs.lit(this.contentType(mapping)), bodyName)
+      Exprs.invokeStatic(ClientPath.CLIENTS, "contentTypeOf", Exprs.lit(contentType), bodyName)
     ));
     statements.add(Blocks.declare(
       byte[].class,
@@ -274,6 +304,11 @@ public final class ClientMethod {
   }
 
   private BindingSource source(final VariableElement parameter) {
+    final Optional<MergedAnnotation> mergedBinding = MergedAnnotations.from(this.elements, parameter).get(RequestBinding.class);
+    if (mergedBinding.isPresent()) {
+      return mergedBinding.get().enumValue("value", BindingSource.class).orElse(BindingSource.QUERY);
+    }
+
     final AnnotationMirror mirror = Mirrors.withMeta(parameter, RequestBinding.class);
     if (mirror == null) {
       return BindingSource.QUERY;
@@ -284,6 +319,13 @@ public final class ClientMethod {
   }
 
   private String bindingName(final VariableElement parameter, final String fallback) {
+    final Optional<MergedAnnotation> mergedBinding = MergedAnnotations.from(this.elements, parameter).get(RequestBinding.class);
+    if (mergedBinding.isPresent()) {
+      final MergedAnnotation source = mergedBinding.get().metaSource();
+      final String value = source != null ? source.string("value", "") : "";
+      return value.isEmpty() ? fallback : value;
+    }
+
     final AnnotationMirror mirror = Mirrors.withMeta(parameter, RequestBinding.class);
     final String value = Mirrors.string(mirror, "value", "");
     return value.isEmpty() ? fallback : value;

@@ -22,11 +22,11 @@ final class HttpClientProcessorTest {
   void processesAndFinishes() {
     final HttpClientProcessor processor = new HttpClientProcessor();
     processor.init(WebProcessorTest.environment());
-    assertEquals(Set.of(HttpClient.class.getCanonicalName()), processor.getSupportedAnnotationTypes());
+    assertEquals(Set.of("*"), processor.getSupportedAnnotationTypes());
 
     final RoundEnvironment idle = mock(RoundEnvironment.class);
     when(idle.processingOver()).thenAnswer(invocation -> false);
-    when(idle.getElementsAnnotatedWith(HttpClient.class)).thenAnswer(invocation -> Set.of());
+    when(idle.getRootElements()).thenAnswer(invocation -> Set.of());
     assertFalse(processor.process(Set.<TypeElement>of(), idle));
 
     final RoundEnvironment done = mock(RoundEnvironment.class);

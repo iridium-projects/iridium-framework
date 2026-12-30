@@ -3,7 +3,7 @@ package io.iridium4j.web.processor.route;
 import io.iridium4j.codegen.Processing;
 import io.iridium4j.codegen.code.Exprs;
 import io.iridium4j.codegen.code.Names;
-import io.iridium4j.core.annotation.Internal;
+import io.iridium4j.core.annotation.Spi;
 import io.iridium4j.core.bean.BeanPool;
 import io.iridium4j.forgery.expr.Expr;
 import io.iridium4j.forgery.model.TypeRef;
@@ -20,7 +20,7 @@ import java.util.function.Function;
  * Mutable compile-time context passed to {@link RouteHandlerContributor}
  * implementations while {@link RouteWriter} builds a route handler class.
  */
-@Internal
+@Spi
 public final class RouteHandlerContext {
 
   private final Processing processing;

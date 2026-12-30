@@ -3,6 +3,8 @@ package io.iridium4j.web.processor.binding;
 import io.iridium4j.codegen.code.Blocks;
 import io.iridium4j.codegen.code.Exprs;
 import io.iridium4j.codegen.code.Types;
+import io.iridium4j.codegen.model.MergedAnnotation;
+import io.iridium4j.codegen.model.MergedAnnotations;
 import io.iridium4j.codegen.model.Mirrors;
 import io.iridium4j.codegen.model.TypeMirrors;
 import io.iridium4j.codegen.write.Body;
@@ -82,8 +84,14 @@ public final class ParameterBinding {
       }
     }
 
-    if (parameter.getAnnotation(RequestBody.class) != null) {
+    final MergedAnnotations merged = MergedAnnotations.from(this.elements, parameter);
+    if (merged.isPresent(RequestBody.class) || parameter.getAnnotation(RequestBody.class) != null) {
       return true;
+    }
+
+    final Optional<MergedAnnotation> mergedBinding = merged.get(RequestBinding.class);
+    if (mergedBinding.isPresent()) {
+      return mergedBinding.get().enumValue("value", BindingSource.class).orElse(BindingSource.BODY) == BindingSource.BODY;
     }
 
     final AnnotationMirror mirror = Mirrors.withMeta(parameter, RequestBinding.class);
@@ -124,22 +132,43 @@ public final class ParameterBinding {
     final TypeMirror type
   ) {
     final String name = parameter.getSimpleName().toString();
-    final AnnotationMirror mirror = Mirrors.withMeta(parameter, RequestBinding.class);
-    final RequestBinding binding = mirror == null
-      ? null
-      : mirror.getAnnotationType().asElement().getAnnotation(RequestBinding.class);
+    final MergedAnnotations merged = MergedAnnotations.from(this.elements, parameter);
+    final Optional<MergedAnnotation> mergedBinding = merged.get(RequestBinding.class);
 
-    final BindingSource source = binding == null ? BindingSource.BODY : binding.value();
+    final BindingSource source;
+    final boolean hasExplicitBinding;
+    final boolean rawRequired;
+    final String rawDefaultValue;
+    final String explicitName;
+
+    if (mergedBinding.isPresent()) {
+      hasExplicitBinding = true;
+      source = mergedBinding.get().enumValue("value", BindingSource.class).orElse(BindingSource.BODY);
+      final MergedAnnotation bindingSourceAnn = mergedBinding.get().metaSource();
+      rawRequired = bindingSourceAnn == null || bindingSourceAnn.bool("required", true);
+      rawDefaultValue = bindingSourceAnn == null ? "" : bindingSourceAnn.string("defaultValue", "");
+      explicitName = bindingSourceAnn == null ? name : bindingSourceAnn.string("value", name);
+    } else {
+      final AnnotationMirror mirror = Mirrors.withMeta(parameter, RequestBinding.class);
+      final RequestBinding binding = mirror == null
+        ? null
+        : mirror.getAnnotationType().asElement().getAnnotation(RequestBinding.class);
+      hasExplicitBinding = binding != null;
+      source = binding == null ? BindingSource.BODY : binding.value();
+      rawRequired = Mirrors.bool(mirror, "required", true);
+      rawDefaultValue = Mirrors.string(mirror, "defaultValue", "");
+      explicitName = Mirrors.string(mirror, "value", name);
+    }
+
     final Optional<TypeMirror> optionalValue = TypeMirrors.optionalValue(this.types, type);
     final boolean optional = optionalValue.isPresent();
-    final boolean required = !optional && Mirrors.bool(mirror, "required", true);
-    final String defaultValue = optional ? "" : Mirrors.string(mirror, "defaultValue", "");
-    final String explicitName = Mirrors.string(mirror, "value", name);
+    final boolean required = !optional && rawRequired;
+    final String defaultValue = optional ? "" : rawDefaultValue;
     final String bindingName = StringUtils.blank(explicitName) ? name : explicitName;
     final TypeRef declared = Types.of(type);
 
     if (source == BindingSource.BODY) {
-      return this.emitBody(body, type, declared, name, optionalValue, binding == null || required);
+      return this.emitBody(body, type, declared, name, optionalValue, !hasExplicitBinding || required);
     }
 
     final String rawName = name + "Raw";

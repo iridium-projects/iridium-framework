@@ -87,7 +87,7 @@ final class WebModelGenerateTest {
     WebModel.generate(new Processing(types, elements, messager, filer, round));
     final String source = javaOut.toString();
     assertTrue(source.contains("author = \"iridium-web\""));
-    assertTrue(source.contains("date = \""));
+    assertFalse(source.contains("date = \""));
     assertTrue(source.contains("register(Router router, BeanPool pool)"));
     assertTrue(source.contains("router.useRegistered(pool.get(\"auth\"), true, -10)"));
     assertFalse(source.contains("Broken"));

@@ -8,6 +8,8 @@ import io.iridium4j.codegen.code.Names;
 import io.iridium4j.codegen.code.Types;
 import io.iridium4j.codegen.model.Diagnostics;
 import io.iridium4j.codegen.model.Elements;
+import io.iridium4j.codegen.model.MergedAnnotation;
+import io.iridium4j.codegen.model.MergedAnnotations;
 import io.iridium4j.codegen.model.Mirrors;
 import io.iridium4j.codegen.model.TypeMirrors;
 import io.iridium4j.codegen.write.Body;
@@ -181,6 +183,17 @@ public final class RouteWriter {
    * @return the mapping, or empty when the method is not mapped
    */
   public Optional<MethodMapping> mappingOf(final ExecutableElement method) {
+    final MergedAnnotations merged = MergedAnnotations.from(this.processing, method);
+    final Optional<MergedAnnotation> httpMapping = merged.get(HttpMapping.class);
+    if (httpMapping.isPresent()) {
+      final String httpMethod = httpMapping.get().string("method", "");
+      final MergedAnnotation source = httpMapping.get().metaSource();
+      final String path = source != null ? source.string("value", "") : "";
+      if (!httpMethod.isEmpty()) {
+        return Optional.of(new MethodMapping(httpMethod, path));
+      }
+    }
+
     final HttpMapping mapping = Mirrors.meta(method, HttpMapping.class);
     if (mapping == null) {
       return Optional.empty();
@@ -197,6 +210,16 @@ public final class RouteWriter {
    * @return the prefix, empty when none is declared
    */
   public String prefixOf(final TypeElement controller) {
+    final Optional<MergedAnnotation> merged = MergedAnnotations.from(this.processing, controller).get(RestController.class);
+    if (merged.isPresent()) {
+      return merged.get().string("value", "");
+    }
+
+    final RestController direct = controller.getAnnotation(RestController.class);
+    if (direct != null) {
+      return direct.value();
+    }
+
     return Mirrors.string(controller, RestController.class, "value", "");
   }
 
@@ -301,7 +324,7 @@ public final class RouteWriter {
       }
 
       Expr bound = argument.get();
-      if (parameter.getAnnotation(Valid.class) != null) {
+      if (this.hasValid(parameter)) {
         this.warnIfValidOnScalar(parameter);
         bound = this.escapeHtml(body, bound);
         this.validate(body, bound);
@@ -341,7 +364,7 @@ public final class RouteWriter {
     }
 
     final boolean bodyReader = readsBody;
-    final boolean handlerBlocking = isBlocking(controller) || isBlocking(method);
+    final boolean handlerBlocking = isBlocking(controller, this.processing) || isBlocking(method, this.processing);
     if (!handlerBlocking && !bodyReader) {
       this.warnIfNonBlockingControllerInjectsHttpClient(controller, method);
     }
@@ -431,7 +454,9 @@ public final class RouteWriter {
           continue;
         }
         final TypeElement dep = depElement.get();
-        if (dep.getAnnotation(HttpClient.class) != null || Mirrors.of(dep, HttpClient.class) != null) {
+        if (MergedAnnotations.from(this.processing, dep).isPresent(HttpClient.class)
+          || dep.getAnnotation(HttpClient.class) != null
+          || Mirrors.of(dep, HttpClient.class) != null) {
           Diagnostics.warning(
             this.processing.messager(),
             method,
@@ -579,7 +604,16 @@ public final class RouteWriter {
     return false;
   }
 
+  private boolean hasValid(final Element element) {
+    return MergedAnnotations.from(this.processing, element).isPresent(Valid.class)
+      || element.getAnnotation(Valid.class) != null
+      || Mirrors.of(element, Valid.class) != null;
+  }
+
   private boolean hasEscapeHtml(final Element element) {
+    if (MergedAnnotations.from(this.processing, element).isPresent(EscapeHtml.class)) {
+      return true;
+    }
     if (element.getAnnotation(EscapeHtml.class) != null) {
       return true;
     }
@@ -610,15 +644,20 @@ public final class RouteWriter {
    * @return the declared response type, or empty when absent or invalid
    */
   Optional<ResponseType> responseTypeOf(final ExecutableElement method) {
-    final AnnotationMirror mirror = Mirrors.of(method, Produces.class);
-    if (mirror == null) {
-      return Optional.empty();
+    final String name;
+    final Optional<MergedAnnotation> merged = MergedAnnotations.from(this.processing, method).get(Produces.class);
+    if (merged.isPresent()) {
+      name = merged.get().enumName("value").orElse(ResponseType.JSON.name());
+    } else {
+      final AnnotationMirror mirror = Mirrors.of(method, Produces.class);
+      if (mirror == null) {
+        return Optional.empty();
+      }
+      final Object value = Mirrors.member(this.processing.elements(), mirror, "value");
+      name = value instanceof final VariableElement element
+        ? element.getSimpleName().toString()
+        : ResponseType.JSON.name();
     }
-
-    final Object value = Mirrors.member(this.processing.elements(), mirror, "value");
-    final String name = value instanceof final VariableElement element
-      ? element.getSimpleName().toString()
-      : ResponseType.JSON.name();
 
     final ResponseType type;
     try {
@@ -644,6 +683,14 @@ public final class RouteWriter {
    * @return {@code true} if the element should execute on a blocking thread
    */
   static boolean isBlocking(final Element element) {
+    return isBlocking(element, null);
+  }
+
+  static boolean isBlocking(final Element element, final Processing processing) {
+    if (MergedAnnotations.from(processing, element).isPresent(Blocking.class)) {
+      return true;
+    }
+
     if (element.getAnnotation(Blocking.class) != null) {
       return true;
     }

@@ -1,6 +1,9 @@
 package io.iridium4j.ws;
 
 import io.iridium4j.codegen.Generated;
+import io.iridium4j.codegen.test.CompilationResult;
+import io.iridium4j.codegen.test.CompilationTester;
+import io.iridium4j.codegen.test.SourceFile;
 import io.iridium4j.core.bean.BeanPool;
 import io.iridium4j.processor.WebSocketProcessor;
 import io.iridium4j.session.WebSocketHandshake;
@@ -18,7 +21,6 @@ import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
@@ -99,7 +101,7 @@ final class WebSocketCodegenTest {
       final Generated annotation = generated.getAnnotation(Generated.class);
       assertNotNull(annotation);
       assertEquals("iridium-ws", annotation.author());
-      assertNotNull(Instant.parse(annotation.date()));
+      assertEquals("", annotation.date());
       assertTrue(WebSocketRegistrar.class.isAssignableFrom(generated));
 
       final WebSocketRegistrar instance = (WebSocketRegistrar) generated.getDeclaredConstructor().newInstance();
@@ -123,6 +125,70 @@ final class WebSocketCodegenTest {
       router.onOpen(session);
 
       assertEquals("https://app.example.com", chatClass.getField("seenOrigin").get(chat));
+    }
+  }
+
+  @Test
+  void supportsComposedNestedWsControllerWithPlaceholderPathAndRequiresProperty() throws Exception {
+    try (CompilationResult result = CompilationTester.compile(
+      new WebSocketProcessor(),
+      SourceFile.of("app.WsEndpoint", """
+        package app;
+
+        import io.iridium4j.WSController;
+        import io.iridium4j.codegen.AliasFor;
+        import java.lang.annotation.ElementType;
+        import java.lang.annotation.Retention;
+        import java.lang.annotation.RetentionPolicy;
+        import java.lang.annotation.Target;
+
+        @WSController
+        @Target(ElementType.TYPE)
+        @Retention(RetentionPolicy.CLASS)
+        public @interface WsEndpoint {
+          @AliasFor(annotation = WSController.class, attribute = "value")
+          String path() default "";
+        }
+        """),
+      SourceFile.of("app.Container", """
+        package app;
+
+        import io.iridium4j.annotation.OnOpen;
+        import io.iridium4j.core.condition.RequiresProperty;
+        import io.iridium4j.session.WebSocketSession;
+
+        public final class Container {
+          @WsEndpoint(path = "${ws.feed.path:/feed}")
+          @RequiresProperty(name = "ws.feed.enabled", havingValue = "true", matchIfMissing = true)
+          public static final class FeedSocket {
+            public boolean opened;
+
+            @OnOpen
+            public void open(final WebSocketSession session) {
+              this.opened = true;
+            }
+          }
+        }
+        """)
+    )) {
+      result.assertSucceeded();
+      final String generated = result.readGeneratedSourceByName("WebSocketRegistrarGenerated");
+      assertTrue(generated.contains("ConfigLookup.resolvePlaceholders(pool, \"${ws.feed.path:/feed}\")"), generated);
+      assertTrue(generated.contains("BeanConditions.matchesProperty(pool, \"ws.feed.enabled\", \"true\", true)"), generated);
+
+      final List<WebSocketRegistrar> registrars = result.loadServices(WebSocketRegistrar.class);
+      assertEquals(1, registrars.size());
+      final Class<?> socketClass = result.loadClass("app.Container$FeedSocket");
+      final Object socket = socketClass.getDeclaredConstructor().newInstance();
+
+      final BeanPool pool = BeanPool.create();
+      pool.put("feedSocket", socket);
+      final WebSocketRouter router = new WebSocketRouter();
+      registrars.getFirst().register(router, pool);
+
+      final RecordingConnection conn = new RecordingConnection("1", "/feed", null, null);
+      router.onOpen(new WebSocketSession(conn).codec(new TestCodec()));
+      assertEquals(true, socketClass.getField("opened").get(socket));
     }
   }
 

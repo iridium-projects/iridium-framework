@@ -1,6 +1,9 @@
 package io.iridium4j.serialization;
 
 import io.iridium4j.codegen.Generated;
+import io.iridium4j.codegen.test.CompilationResult;
+import io.iridium4j.codegen.test.CompilationTester;
+import io.iridium4j.codegen.test.SourceFile;
 import io.iridium4j.core.annotation.Internal;
 import io.iridium4j.serialization.codegen.SerializationTargetModel;
 import io.iridium4j.serialization.processor.SerializationProcessor;
@@ -96,7 +99,7 @@ final class SerializationCodegenTest {
       final Generated annotation = jsonWrapper.getAnnotation(Generated.class);
       assertNotNull(annotation);
       assertEquals("iridium-serialization", annotation.author());
-      assertNotNull(Instant.parse(annotation.date()));
+      assertEquals("", annotation.date());
       final Object value = jsonOnly.getConstructor(int.class).newInstance(7);
       @SuppressWarnings("unchecked")
       final SerializationTarget<Object> target = (SerializationTarget<Object>) jsonWrapper
@@ -236,6 +239,36 @@ final class SerializationCodegenTest {
         .anyMatch(d -> d.getMessage(Locale.ROOT).contains("@Serializable types and their enclosing types must be public")),
       () -> diagnostics.getDiagnostics().toString()
     );
+  }
+
+  @Test
+  void supportsComposedSerializableStereotypeWithAliasFor() {
+    try (final CompilationResult result = CompilationTester.compile(
+      new SerializationProcessor(),
+      SourceFile.of("app.ApiPayload", """
+        package app;
+        import io.iridium4j.codegen.AliasFor;
+        import io.iridium4j.serialization.Serializable;
+        import java.lang.annotation.*;
+        @Target(ElementType.TYPE)
+        @Retention(RetentionPolicy.RUNTIME)
+        @Serializable
+        public @interface ApiPayload {
+          @AliasFor(annotation = Serializable.class, attribute = "value")
+          Serializable.Format[] formats() default { Serializable.Format.JSON };
+        }
+        """),
+      SourceFile.of("app.InvoiceDto", """
+        package app;
+        import io.iridium4j.serialization.Serializable;
+        @ApiPayload(formats = { Serializable.Format.JSON, Serializable.Format.XML })
+        public record InvoiceDto(String code) {}
+        """)
+    )) {
+      result.assertSucceeded();
+      assertTrue(result.findGeneratedSource("InvoiceDtoJsonSerializationTarget").isPresent());
+      assertTrue(result.findGeneratedSource("InvoiceDtoXmlSerializationTarget").isPresent());
+    }
   }
 
   private static String key(final SerializationTargetModel model) {

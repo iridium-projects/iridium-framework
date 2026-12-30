@@ -9,7 +9,7 @@ import java.lang.annotation.Target;
  * Injects a configuration value into a constructor parameter using a
  * placeholder such as {@code ${key}} or {@code ${key:default}}.
  */
-@Target(ElementType.PARAMETER)
+@Target({ ElementType.PARAMETER, ElementType.ANNOTATION_TYPE })
 @Retention(RetentionPolicy.RUNTIME)
 public @interface Value {
 

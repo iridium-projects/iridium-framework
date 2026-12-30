@@ -9,7 +9,7 @@ import java.lang.annotation.Target;
  * Marks a controller method invoked when a WebSocket connection reports an
  * error.
  */
-@Target(ElementType.METHOD)
+@Target({ ElementType.METHOD, ElementType.ANNOTATION_TYPE })
 @Retention(RetentionPolicy.CLASS)
 public @interface OnError {
 }

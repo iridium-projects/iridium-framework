@@ -32,6 +32,8 @@ import io.iridium4j.codegen.code.Types;
 import io.iridium4j.codegen.code.Exprs;
 import io.iridium4j.codegen.model.Elements;
 import io.iridium4j.codegen.model.Diagnostics;
+import io.iridium4j.codegen.model.MergedAnnotation;
+import io.iridium4j.codegen.model.MergedAnnotations;
 import io.iridium4j.codegen.model.Mirrors;
 
 /**
@@ -52,8 +54,7 @@ public final class BeanRegistration {
    * The registrar receiving generated bean definitions.
    */
   public final Registrar registrar;
-  private final List<ArgumentBinder> binders;
-  private final List<ConstructorResolver> constructorResolvers;
+  private final InjectionModel injection;
   private final Set<String> names;
   private final BeanMetadata metadata;
   private final List<BeanDependencySpec> pendingDependencies = new ArrayList<>();
@@ -104,14 +105,7 @@ public final class BeanRegistration {
       registrar,
       names,
       metadata,
-      ServiceLoader.load(ArgumentBinder.class, ArgumentBinder.class.getClassLoader())
-        .stream()
-        .map(ServiceLoader.Provider::get)
-        .toList(),
-      ServiceLoader.load(ConstructorResolver.class, ConstructorResolver.class.getClassLoader())
-        .stream()
-        .map(ServiceLoader.Provider::get)
-        .toList()
+      processing != null && processing.injection() != null ? processing.injection() : InjectionModel.load()
     );
   }
 
@@ -134,12 +128,21 @@ public final class BeanRegistration {
     final List<ArgumentBinder> binders,
     final List<ConstructorResolver> constructorResolvers
   ) {
+    this(processing, registrar, names, metadata, InjectionModel.of(binders, constructorResolvers));
+  }
+
+  private BeanRegistration(
+    final Processing processing,
+    final Registrar registrar,
+    final Set<String> names,
+    final BeanMetadata metadata,
+    final InjectionModel injection
+  ) {
     this.processing = processing;
     this.registrar = registrar;
     this.names = names;
     this.metadata = metadata;
-    this.binders = List.copyOf(binders);
-    this.constructorResolvers = List.copyOf(constructorResolvers);
+    this.injection = injection;
   }
 
   /**
@@ -168,12 +171,25 @@ public final class BeanRegistration {
   }
 
   /**
-   * Derives a bean name from a type's simple name, decapitalized.
+   * Derives a bean name for {@code type}, honoring an explicit
+   * {@link Register#value()} (including via {@link io.iridium4j.codegen.AliasFor})
+   * when present, otherwise decapitalizing the type's simple name.
    *
    * @param type the type whose name is used
    * @return the candidate bean name
    */
   public String beanName(final TypeElement type) {
+    final Optional<MergedAnnotation> register = MergedAnnotations.from(this.processing, type).get(Register.class);
+    if (register.isPresent()) {
+      final String explicit = register.get().string("value");
+      if (!explicit.isBlank()) {
+        return explicit.trim();
+      }
+    }
+    final Register meta = Mirrors.meta(type, Register.class);
+    if (meta != null && meta.value() != null && !meta.value().isBlank()) {
+      return meta.value().trim();
+    }
     return Elements.decapitalize(type.getSimpleName().toString());
   }
 
@@ -256,8 +272,107 @@ public final class BeanRegistration {
     final Expr factory,
     final String kind
   ) {
-    registrar.register(name, type, factory);
-    recordBean(origin, name, type, kind);
+    this.registrar.register(name, type, factory);
+    this.recordBean(origin, name, type, kind);
+  }
+
+  /**
+   * Claims a bean name and registers a fallback default bean factory under that
+   * name, recording kind {@code "default"} in bean graph metadata.
+   *
+   * @param origin  the originating element used for diagnostics
+   * @param name    the bean name
+   * @param type    the bean's declared type
+   * @param factory the expression that produces the bean
+   * @return {@code true} if the name was claimed and registered
+   */
+  public boolean registerDefault(
+    final Element origin,
+    final String name,
+    final TypeRef type,
+    final Expr factory
+  ) {
+    if (!this.claim(origin, name)) {
+      this.pendingDependencies.clear();
+      return false;
+    }
+
+    this.registrar.registerDefault(name, type, factory);
+    this.recordBean(origin, name, type, "default");
+    return true;
+  }
+
+  /**
+   * Registers a fallback default bean factory for an already-claimed bean name,
+   * recording kind {@code "default"} in bean graph metadata.
+   *
+   * @param origin  the originating element
+   * @param name    the already-claimed bean name
+   * @param type    the bean's declared type
+   * @param factory the expression that produces the bean
+   */
+  public void registerClaimedDefault(
+    final Element origin,
+    final String name,
+    final TypeRef type,
+    final Expr factory
+  ) {
+    this.registrar.registerDefault(name, type, factory);
+    this.recordBean(origin, name, type, "default");
+  }
+
+  /**
+   * Claims a bean name and registers a conditional lazy bean factory under that
+   * name.
+   *
+   * @param origin      the originating element used for diagnostics
+   * @param name        the bean name
+   * @param type        the bean's declared type
+   * @param defaultBean whether this bean acts as a fallback default bean
+   * @param condition   a {@code Predicate<BeanPool>} expression evaluated lazily
+   * @param factory     the expression that produces the bean
+   * @return {@code true} if the name was claimed and registered
+   */
+  public boolean registerConditional(
+    final Element origin,
+    final String name,
+    final TypeRef type,
+    final boolean defaultBean,
+    final Expr condition,
+    final Expr factory
+  ) {
+    if (!this.claim(origin, name)) {
+      this.pendingDependencies.clear();
+      return false;
+    }
+
+    this.registrar.registerConditional(name, type, defaultBean, condition, factory);
+    this.recordBean(origin, name, type, defaultBean ? "default" : inferKind(origin));
+    return true;
+  }
+
+  /**
+   * Registers a conditional lazy bean factory for an already-claimed bean name.
+   *
+   * @param origin      the originating element
+   * @param name        the already-claimed bean name
+   * @param type        the bean's declared type
+   * @param defaultBean whether this bean acts as a fallback default bean
+   * @param condition   a {@code Predicate<BeanPool>} expression evaluated lazily
+   * @param factory     the expression that produces the bean
+   * @param kind        the bean creation kind recorded in bean graph metadata
+   */
+  public void registerClaimedConditional(
+    final Element origin,
+    final String name,
+    final TypeRef type,
+    final boolean defaultBean,
+    final Expr condition,
+    final Expr factory,
+    final String kind
+  ) {
+    this.registrar.registerConditional(name, type, defaultBean, condition, factory);
+    this.recordBean(origin, name, type, defaultBean ? "default" : kind);
   }
 
   /**
@@ -475,38 +590,7 @@ public final class BeanRegistration {
    * @return the argument expressions in declaration order
    */
   public List<Expr> args(final ExecutableElement executable, final Expr pool) {
-    final List<Expr> args = new ArrayList<>();
-    if (executable == null) {
-      return args;
-    }
-
-    for (final VariableElement parameter : executable.getParameters()) {
-      args.add(this.bind(parameter, pool).orElseGet(() -> this.resolvePoolArg(parameter.asType(), pool)));
-    }
-
-    return args;
-  }
-
-  private Expr resolvePoolArg(final TypeMirror type, final Expr pool) {
-    if (type instanceof final DeclaredType declared
-      && declared.asElement() instanceof final TypeElement element
-      && declared.getTypeArguments().size() == 1) {
-      final String qualified = element.getQualifiedName().toString();
-      final TypeMirror argument = declared.getTypeArguments().getFirst();
-      if ("java.util.List".equals(qualified)) {
-        final TypeRef raw = Types.raw(argument);
-        pendingDependencies.add(new BeanDependencySpec("ALL", typeName(raw)));
-        return pool.invoke("all", Exprs.classLit(raw));
-      }
-      if ("java.util.Optional".equals(qualified)) {
-        final TypeRef raw = Types.raw(argument);
-        pendingDependencies.add(new BeanDependencySpec("OPTIONAL", typeName(raw)));
-        return pool.invoke("find", Exprs.classLit(raw));
-      }
-    }
-    final TypeRef raw = Types.raw(type);
-    pendingDependencies.add(new BeanDependencySpec("SINGLE", typeName(raw)));
-    return pool.invoke("get", Exprs.classLit(raw));
+    return this.injection.args(executable, this.processing, pool, this.pendingDependencies::add);
   }
 
   private void recordBean(final Element origin, final String name, final TypeRef type, final String kind) {
@@ -639,13 +723,7 @@ public final class BeanRegistration {
    * @return the first binder result, or empty if none applies
    */
   public Optional<Expr> bind(final VariableElement parameter, final Expr pool) {
-    for (final ArgumentBinder binder : this.binders) {
-      final Optional<Expr> bound = binder.bind(parameter, this.processing, pool);
-      if (bound.isPresent()) {
-        return bound;
-      }
-    }
-    return Optional.empty();
+    return this.injection.bind(parameter, this.processing, pool);
   }
 
   /**
@@ -656,17 +734,7 @@ public final class BeanRegistration {
    * @return the selected constructor, or empty if none can be selected
    */
   public Optional<ExecutableElement> findConstructor(final TypeElement type) {
-    for (final ConstructorResolver resolver : this.constructorResolvers) {
-      final Optional<ConstructorResolver.Resolution> outcome = resolver.resolve(type);
-      if (outcome.isPresent()) {
-        return switch (outcome.get()) {
-          case ConstructorResolver.Resolution.Resolved(final ExecutableElement constructor) -> Optional.of(constructor);
-          case ConstructorResolver.Resolution.Rejected _ -> Optional.empty();
-        };
-      }
-    }
-
-    return Optional.ofNullable(Elements.constructor(type));
+    return this.injection.findConstructor(type);
   }
 
   /**
@@ -677,26 +745,7 @@ public final class BeanRegistration {
    * @return the selected constructor, or empty when invalid
    */
   public Optional<ExecutableElement> resolveConstructor(final TypeElement type) {
-    for (final ConstructorResolver resolver : this.constructorResolvers) {
-      final Optional<ConstructorResolver.Resolution> outcome = resolver.resolve(type);
-      if (outcome.isPresent()) {
-        return switch (outcome.get()) {
-          case ConstructorResolver.Resolution.Resolved(final ExecutableElement constructor) -> Optional.of(constructor);
-          case ConstructorResolver.Resolution.Rejected(final Element target, final String message) -> {
-            this.error(target, message);
-            yield Optional.empty();
-          }
-        };
-      }
-    }
-
-    final ExecutableElement constructor = Elements.constructor(type);
-    if (constructor == null) {
-      this.error(type, "type must have exactly one constructor");
-      return Optional.empty();
-    }
-
-    return Optional.of(constructor);
+    return this.injection.resolveConstructor(type, this.processing.messager());
   }
 
   /**
@@ -710,8 +759,6 @@ public final class BeanRegistration {
    * @return an expression that constructs the type
    */
   public Expr construct(final TypeElement type) {
-    return this.resolveConstructor(type)
-      .map(constructor -> Exprs.new_(Types.of(type.asType()), this.args(constructor)))
-      .orElseGet(Expr::nil);
+    return this.injection.construct(type, this.processing, this.pool(), this.pendingDependencies::add);
   }
 }

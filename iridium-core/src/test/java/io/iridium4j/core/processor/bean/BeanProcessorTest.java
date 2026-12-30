@@ -116,7 +116,7 @@ final class BeanProcessorTest {
 
     final String source = generated.toString();
     org.junit.jupiter.api.Assertions.assertTrue(source.contains("author = \"iridium-core\""));
-    org.junit.jupiter.api.Assertions.assertTrue(source.contains("date = \""));
+    assertFalse(source.contains("date = \""));
     org.junit.jupiter.api.Assertions.assertTrue(source.contains("\"apiImpl\""));
     assertFalse(source.contains("\"abstractApi\""));
     assertFalse(source.contains("\"api\""));
@@ -323,8 +323,18 @@ final class BeanProcessorTest {
   private static Register register(final String suffix, final boolean inherited) {
     return new Register() {
       @Override
+      public String value() {
+        return "";
+      }
+
+      @Override
       public String suffix() {
         return suffix;
+      }
+
+      @Override
+      public String generatedSubpackage() {
+        return "";
       }
 
       @Override

@@ -9,7 +9,7 @@ import java.lang.annotation.Target;
  * Binds a controller parameter to a cookie value.
  */
 @RequestBinding(BindingSource.COOKIE)
-@Target(ElementType.PARAMETER)
+@Target({ ElementType.PARAMETER, ElementType.ANNOTATION_TYPE })
 @Retention(RetentionPolicy.CLASS)
 public @interface CookieValue {
 

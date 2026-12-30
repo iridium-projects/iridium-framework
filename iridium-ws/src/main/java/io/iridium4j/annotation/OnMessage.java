@@ -12,7 +12,7 @@ import java.lang.annotation.Target;
  * <p>When placed on a method the message type may be declared with
  * {@link #value()} or inferred from the parameter.
  */
-@Target({ ElementType.METHOD, ElementType.PARAMETER })
+@Target({ ElementType.METHOD, ElementType.PARAMETER, ElementType.ANNOTATION_TYPE })
 @Retention(RetentionPolicy.CLASS)
 public @interface OnMessage {
 

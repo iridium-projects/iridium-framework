@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -67,7 +68,7 @@ final class HttpClientModelGenerateTest {
     HttpClientModel.generate(new Processing(types, elements, messager, filer, round));
     final String source = javaOut.toString();
     assertTrue(source.contains("author = \"iridium-web\""));
-    assertTrue(source.contains("date = \""));
+    assertFalse(source.contains("date = \""));
 
     when(round.getElementsAnnotatedWith(HttpClient.class)).thenAnswer(invocation -> Set.<Element>of());
     HttpClientModel.generate(new Processing(types, elements, messager, filer, round));

@@ -11,12 +11,15 @@ import io.iridium4j.codegen.code.Exprs;
 import io.iridium4j.codegen.code.Types;
 import io.iridium4j.codegen.model.Diagnostics;
 import io.iridium4j.codegen.model.Elements;
+import io.iridium4j.codegen.model.MergedAnnotation;
+import io.iridium4j.codegen.model.MergedAnnotations;
 import io.iridium4j.codegen.model.Mirrors;
 import io.iridium4j.codegen.write.Registrar;
 import io.iridium4j.core.bean.BeanPool;
 import io.iridium4j.core.bean.BeanRegistrar;
 import io.iridium4j.core.util.ListUtils;
 import io.iridium4j.core.util.ServiceUtils;
+import io.iridium4j.forgery.expr.Expr;
 
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
@@ -81,8 +84,8 @@ public final class BeanProcessor extends Processor {
     }
 
     final String pkg = Elements.generatedPackage(processing, this.roots, "bean");
-    final Element[] origins = roots.toArray(new Element[0]);
-    registrar.write(processing.filer(), pkg, origins);
+    final Element[] origins = this.roots.toArray(new Element[0]);
+    this.registrar.write(processing, pkg, origins);
 
     final String registrarFqcn = pkg == null || pkg.isEmpty()
         ? "BeanRegistrarGenerated"
@@ -109,18 +112,51 @@ public final class BeanProcessor extends Processor {
     }
 
     for (final TypeElement type : BeanOrder.sort(constructed)) {
-      registration.register(type);
+      final String name = registration.beanName(type);
+      final TypeRef beanType = Types.of(type);
+      final boolean defaultBean = ConditionExpressions.isDefaultBean(registration.processing, type);
+      final Optional<Expr> condition = ConditionExpressions.buildConditionPredicate(registration.processing, type);
+      final Expr factory = InterceptorProxyGenerator.generateIfNeeded(registration.processing, registration, type)
+        .orElseGet(() -> registration.construct(type));
+
+      if (condition.isPresent()) {
+        registration.registerConditional(type, name, beanType, defaultBean, condition.get(), factory);
+      } else if (defaultBean) {
+        registration.registerDefault(type, name, beanType, factory);
+      } else {
+        registration.register(type, name, beanType, factory);
+      }
     }
 
     for (final TypeElement type : suffixed) {
-      final Register register = Mirrors.meta(type, Register.class);
-      if (register == null) {
+      final MergedAnnotations merged = MergedAnnotations.from(registration.processing, type);
+      final Optional<MergedAnnotation> mergedRegister = merged.get(Register.class);
+      final Register directRegister = Mirrors.meta(type, Register.class);
+      final String suffix = mergedRegister.map(ann -> ann.string("suffix")).filter(s -> !s.isEmpty())
+        .orElseGet(() -> directRegister != null ? directRegister.suffix() : "");
+      if (suffix.isEmpty()) {
         throw new NullPointerException("register annotation is null for " + type);
       }
+      final String subpackage = mergedRegister.map(ann -> ann.string("generatedSubpackage")).filter(s -> !s.isEmpty())
+        .orElseGet(() -> directRegister != null && directRegister.generatedSubpackage() != null ? directRegister.generatedSubpackage() : "");
 
       final String ownerPackage = Elements.packageOf(registration.processing.elements(), type);
-      final TypeRef generatedType = Types.of(ownerPackage, type.getSimpleName() + register.suffix());
-      registration.register(type, registration.beanName(type), generatedType, Exprs.new_(generatedType));
+      final String targetPackage = subpackage.isEmpty()
+        ? ownerPackage
+        : (ownerPackage.isEmpty() ? subpackage : ownerPackage + "." + subpackage);
+      final TypeRef generatedType = Types.of(targetPackage, type.getSimpleName() + suffix);
+      final String name = registration.beanName(type);
+      final boolean defaultBean = ConditionExpressions.isDefaultBean(registration.processing, type);
+      final Optional<Expr> condition = ConditionExpressions.buildConditionPredicate(registration.processing, type);
+      final Expr factory = Exprs.new_(generatedType);
+
+      if (condition.isPresent()) {
+        registration.registerConditional(type, name, generatedType, defaultBean, condition.get(), factory);
+      } else if (defaultBean) {
+        registration.registerDefault(type, name, generatedType, factory);
+      } else {
+        registration.register(type, name, generatedType, factory);
+      }
     }
   }
 

@@ -7,14 +7,20 @@ import io.iridium4j.annotation.OnMessage;
 import io.iridium4j.annotation.OnOpen;
 import io.iridium4j.annotation.SendTo;
 import io.iridium4j.codegen.Processing;
+import io.iridium4j.codegen.code.Blocks;
 import io.iridium4j.codegen.code.Exprs;
 import io.iridium4j.codegen.code.Types;
 import io.iridium4j.codegen.model.Diagnostics;
 import io.iridium4j.codegen.model.Elements;
+import io.iridium4j.codegen.model.MergedAnnotation;
+import io.iridium4j.codegen.model.MergedAnnotations;
 import io.iridium4j.codegen.model.Mirrors;
 import io.iridium4j.codegen.model.TypeMirrors;
 import io.iridium4j.codegen.write.Registrar;
 import io.iridium4j.core.bean.BeanPool;
+import io.iridium4j.core.condition.BeanConditions;
+import io.iridium4j.core.condition.RequiresProperty;
+import io.iridium4j.core.config.ConfigLookup;
 import io.iridium4j.forgery.expr.Expr;
 import io.iridium4j.session.WebSocketHandshake;
 import io.iridium4j.session.WebSocketSession;
@@ -25,13 +31,17 @@ import javax.lang.model.element.AnnotationMirror;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
+import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -39,8 +49,9 @@ import java.util.Set;
  * types.
  *
  * <p>It maps {@code @OnOpen}, {@code @OnClose}, {@code @OnError} and
- * {@code @OnMessage} methods to endpoint handler registrations, reporting
- * diagnostics for unsupported signatures.
+ * {@code @OnMessage} methods (including composed stereotypes) to endpoint
+ * handler registrations, supporting dynamic {@code ${...}} paths and
+ * {@link RequiresProperty} guards.
  */
 public final class WebSocketModel {
 
@@ -63,13 +74,70 @@ public final class WebSocketModel {
    */
   public static void generate(final Processing processing) {
     final Set<TypeElement> controllers = new LinkedHashSet<>();
-    for (final TypeElement type : Elements.rootTypes(
-      processing.round(), ElementKind.CLASS, ElementKind.INTERFACE)) {
-      if (Mirrors.of(type, WSController.class) != null) {
-        controllers.add(type);
+    final Set<TypeElement> roots = new LinkedHashSet<>();
+    collectRound(processing, controllers, roots);
+    emit(processing, controllers, roots);
+  }
+
+  /**
+   * Collects {@link WSController} types (including composed stereotypes and
+   * nested static classes) and root types from the current round.
+   *
+   * @param processing  the current processing context
+   * @param controllers accumulator for discovered controllers
+   * @param roots       accumulator for originating root types
+   */
+  public static void collectRound(
+    final Processing processing,
+    final Set<TypeElement> controllers,
+    final Set<TypeElement> roots
+  ) {
+    roots.addAll(Elements.rootTypes(
+      processing.round(),
+      ElementKind.CLASS,
+      ElementKind.RECORD,
+      ElementKind.INTERFACE
+    ));
+
+    for (final TypeElement type : Elements.allTypes(
+      processing.round(),
+      ElementKind.CLASS,
+      ElementKind.INTERFACE
+    )) {
+      if (isWsController(processing, type)) {
+        final Set<Modifier> modifiers = type.getModifiers() == null ? Set.of() : type.getModifiers();
+        final boolean nestedNonStatic = type.getNestingKind() != null
+          && type.getNestingKind().isNested()
+          && type.getKind() == ElementKind.CLASS
+          && !modifiers.contains(Modifier.STATIC);
+        if (nestedNonStatic) {
+          Diagnostics.error(
+            processing.messager(),
+            type,
+            "Nested @WSController class '" + type.getQualifiedName() + "' must be static"
+          );
+          continue;
+        }
+        if (type.getKind() == ElementKind.INTERFACE || !modifiers.contains(Modifier.ABSTRACT)) {
+          controllers.add(type);
+        }
       }
     }
+  }
 
+  /**
+   * Writes the generated {@link WebSocketRegistrar} for all collected
+   * controllers.
+   *
+   * @param processing  the current processing context
+   * @param controllers collected controllers
+   * @param roots       originating root types
+   */
+  public static void emit(
+    final Processing processing,
+    final Set<TypeElement> controllers,
+    final Collection<TypeElement> roots
+  ) {
     if (controllers.isEmpty()) {
       return;
     }
@@ -84,10 +152,14 @@ public final class WebSocketModel {
       "iridium-ws"
     );
 
-    for (final TypeElement controller : controllers) {
-      final String path = Mirrors.string(controller, WSController.class, "value", "");
+    final List<TypeElement> sorted = controllers.stream()
+      .sorted(Comparator.comparing(type -> type.getQualifiedName().toString()))
+      .toList();
+
+    for (final TypeElement controller : sorted) {
+      final String path = controllerPath(processing, controller);
       for (final ExecutableElement method : handlerMethods(controller)) {
-        emit(processing, registrar, controller, method, path);
+        emitMethod(processing, registrar, controller, method, path);
       }
     }
 
@@ -95,40 +167,54 @@ public final class WebSocketModel {
       return;
     }
 
-    final var roots = Elements.rootTypes(
-      processing.round(), ElementKind.CLASS, ElementKind.RECORD, ElementKind.INTERFACE);
+    final List<TypeElement> rootList = List.copyOf(roots);
     registrar.write(
-      processing.filer(),
-      Elements.generatedPackage(processing, roots, "ws"),
-      roots.toArray(new Element[0])
+      processing,
+      Elements.generatedPackage(processing, rootList, "ws"),
+      rootList.toArray(new Element[0])
     );
   }
 
-  private static void emit(
+  private static boolean isWsController(final Processing processing, final TypeElement type) {
+    return MergedAnnotations.from(processing, type).isPresent(WSController.class)
+      || type.getAnnotation(WSController.class) != null
+      || Mirrors.of(type, WSController.class) != null;
+  }
+
+  private static String controllerPath(final Processing processing, final TypeElement controller) {
+    final Optional<MergedAnnotation> merged = MergedAnnotations.from(processing, controller).get(WSController.class);
+    if (merged.isPresent()) {
+      return merged.get().string("value", "");
+    }
+    return Mirrors.string(controller, WSController.class, "value", "");
+  }
+
+  private static void emitMethod(
     final Processing processing,
     final Registrar registrar,
     final TypeElement controller,
     final ExecutableElement method,
     final String path
   ) {
-    if (Mirrors.of(method, OnOpen.class) != null) {
+    final MergedAnnotations methodAnns = MergedAnnotations.from(processing, method);
+    if (methodAnns.isPresent(OnOpen.class) || Mirrors.of(method, OnOpen.class) != null) {
       open(processing, registrar, controller, method, path);
       return;
     }
 
-    if (Mirrors.of(method, OnClose.class) != null) {
+    if (methodAnns.isPresent(OnClose.class) || Mirrors.of(method, OnClose.class) != null) {
       close(processing, registrar, controller, method, path);
       return;
     }
 
-    if (Mirrors.of(method, OnError.class) != null) {
+    if (methodAnns.isPresent(OnError.class) || Mirrors.of(method, OnError.class) != null) {
       error(processing, registrar, controller, method, path);
       return;
     }
 
-    final TypeMirror message = messageType(processing, method);
+    final TypeMirror message = messageType(processing, method, methodAnns);
     if (message != null) {
-      message(processing, registrar, controller, method, path, message);
+      message(processing, registrar, controller, method, methodAnns, path, message);
     }
   }
 
@@ -160,8 +246,9 @@ public final class WebSocketModel {
     }
 
     final Expr invocation = invoke(registrar, controller, method, arguments);
-    registrar.line(endpoint(registrar, path).invoke(
-      "onOpen", Expr.lambda(List.of(SESSION), invocation)));
+    final Expr registerCall = endpoint(registrar, path).invoke(
+      "onOpen", Expr.lambda(List.of(SESSION), invocation));
+    emitRegistration(processing, registrar, controller, method, registerCall);
   }
 
   private static void close(
@@ -194,8 +281,9 @@ public final class WebSocketModel {
     }
 
     final Expr invocation = invoke(registrar, controller, method, arguments);
-    registrar.line(endpoint(registrar, path).invoke(
-      "onClose", Expr.lambda(List.of(SESSION, STATUS, REASON), invocation)));
+    final Expr registerCall = endpoint(registrar, path).invoke(
+      "onClose", Expr.lambda(List.of(SESSION, STATUS, REASON), invocation));
+    emitRegistration(processing, registrar, controller, method, registerCall);
   }
 
   private static void error(
@@ -226,8 +314,9 @@ public final class WebSocketModel {
     }
 
     final Expr invocation = invoke(registrar, controller, method, arguments);
-    registrar.line(endpoint(registrar, path).invoke(
-      "onError", Expr.lambda(List.of(SESSION, ERROR), invocation)));
+    final Expr registerCall = endpoint(registrar, path).invoke(
+      "onError", Expr.lambda(List.of(SESSION, ERROR), invocation));
+    emitRegistration(processing, registrar, controller, method, registerCall);
   }
 
   private static void message(
@@ -235,6 +324,7 @@ public final class WebSocketModel {
     final Registrar registrar,
     final TypeElement controller,
     final ExecutableElement method,
+    final MergedAnnotations methodAnns,
     final String path,
     final TypeMirror message
   ) {
@@ -262,16 +352,92 @@ public final class WebSocketModel {
     final boolean returnsVoid = method.getReturnType().getKind() == TypeKind.VOID;
     final Expr lambda = Expr.lambda(List.of(SESSION, MESSAGE), invocation);
 
-    final AnnotationMirror sendTo = Mirrors.of(method, SendTo.class);
-    final String target = sendTo == null ? "" : Mirrors.string(sendTo, "value", "");
+    final Optional<MergedAnnotation> mergedSendTo = methodAnns.get(SendTo.class);
+    final String target;
+    if (mergedSendTo.isPresent()) {
+      target = mergedSendTo.get().string("value", "");
+    } else {
+      final AnnotationMirror sendTo = Mirrors.of(method, SendTo.class);
+      target = sendTo == null ? "" : Mirrors.string(sendTo, "value", "");
+    }
 
-    registrar.line(endpoint(registrar, path).invoke(
+    final Expr registerCall = endpoint(registrar, path).invoke(
       returnsVoid ? "onVoidMessage" : "onMessage",
-      Exprs.classLit(Types.of(message)), Exprs.lit(target), lambda));
+      Exprs.classLit(Types.of(message)), Exprs.lit(target), lambda);
+    emitRegistration(processing, registrar, controller, method, registerCall);
+  }
+
+  private static void emitRegistration(
+    final Processing processing,
+    final Registrar registrar,
+    final TypeElement controller,
+    final ExecutableElement method,
+    final Expr registerCall
+  ) {
+    final Optional<Expr> condition = buildPropertyCondition(
+      processing,
+      controller,
+      method,
+      registrar.secondParameter()
+    );
+    if (condition.isPresent()) {
+      registrar.add(Blocks.ifThen(condition.get(), Blocks.expr(registerCall)));
+    } else {
+      registrar.line(registerCall);
+    }
+  }
+
+  private static Optional<Expr> buildPropertyCondition(
+    final Processing processing,
+    final TypeElement controller,
+    final ExecutableElement method,
+    final Expr poolExpr
+  ) {
+    final List<Expr> checks = new ArrayList<>();
+    appendPropertyChecks(processing, controller, poolExpr, checks);
+    appendPropertyChecks(processing, method, poolExpr, checks);
+
+    if (checks.isEmpty()) {
+      return Optional.empty();
+    }
+
+    Expr combined = checks.getFirst();
+    for (int i = 1; i < checks.size(); i++) {
+      combined = combined.and(checks.get(i));
+    }
+    return Optional.of(combined);
+  }
+
+  private static void appendPropertyChecks(
+    final Processing processing,
+    final Element element,
+    final Expr poolExpr,
+    final List<Expr> checks
+  ) {
+    for (final MergedAnnotation prop : MergedAnnotations.from(processing, element).all(RequiresProperty.class)) {
+      final String name = !prop.string("name", "").isBlank()
+        ? prop.string("name", "").trim()
+        : prop.string("value", "").trim();
+      if (name.isBlank()) {
+        Diagnostics.error(processing.messager(), element, "@RequiresProperty must specify a non-blank property name");
+        continue;
+      }
+      checks.add(Exprs.invokeStatic(
+        BeanConditions.class,
+        "matchesProperty",
+        poolExpr,
+        Expr.lit(name),
+        Expr.lit(prop.string("havingValue", "")),
+        Expr.lit(prop.bool("matchIfMissing", false))
+      ));
+    }
   }
 
   private static Expr endpoint(final Registrar registrar, final String path) {
-    return registrar.pool().invoke("endpoint", Exprs.lit(path));
+    final Expr pathExpr = path != null && path.contains("${")
+      ? Exprs.invokeStatic(ConfigLookup.class, "resolvePlaceholders", registrar.secondParameter(), Exprs.lit(path))
+      : Exprs.lit(path);
+    return registrar.pool().invoke("endpoint", pathExpr);
   }
 
   private static Expr invoke(
@@ -286,7 +452,19 @@ public final class WebSocketModel {
     return Exprs.invoke(bean, method.getSimpleName().toString(), arguments);
   }
 
-  private static TypeMirror messageType(final Processing processing, final ExecutableElement method) {
+  private static TypeMirror messageType(
+    final Processing processing,
+    final ExecutableElement method,
+    final MergedAnnotations methodAnns
+  ) {
+    final Optional<MergedAnnotation> mergedOnMessage = methodAnns.get(OnMessage.class);
+    if (mergedOnMessage.isPresent()) {
+      final Optional<TypeMirror> type = mergedOnMessage.get().typeMirror("value");
+      if (type.isPresent() && type.get().getKind() != TypeKind.VOID) {
+        return type.get();
+      }
+    }
+
     final AnnotationMirror onMessage = Mirrors.of(method, OnMessage.class);
     if (onMessage != null) {
       final TypeMirror type = annotationType(processing, onMessage);
@@ -296,6 +474,16 @@ public final class WebSocketModel {
     }
 
     for (final VariableElement parameter : method.getParameters()) {
+      final Optional<MergedAnnotation> paramMerged = MergedAnnotations.from(processing, parameter).get(OnMessage.class);
+      if (paramMerged.isPresent()) {
+        final Optional<TypeMirror> type = paramMerged.get().typeMirror("value");
+        if (type.isEmpty() || type.get().getKind() == TypeKind.VOID) {
+          Diagnostics.error(processing.messager(), parameter, "@OnMessage value must be a message type");
+          return null;
+        }
+        return type.get();
+      }
+
       final AnnotationMirror mirror = Mirrors.of(parameter, OnMessage.class);
       if (mirror != null) {
         final TypeMirror type = annotationType(processing, mirror);

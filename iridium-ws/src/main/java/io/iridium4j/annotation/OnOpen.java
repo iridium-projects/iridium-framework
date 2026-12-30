@@ -11,7 +11,7 @@ import java.lang.annotation.Target;
  * <p>The method must have no parameters and return {@code void} or a message to
  * send to the newly connected client.
  */
-@Target(ElementType.METHOD)
+@Target({ ElementType.METHOD, ElementType.ANNOTATION_TYPE })
 @Retention(RetentionPolicy.CLASS)
 public @interface OnOpen {
 }

@@ -10,7 +10,7 @@ import java.lang.annotation.Target;
 /**
  * Declares the response type a controller method produces.
  */
-@Target(ElementType.METHOD)
+@Target({ ElementType.METHOD, ElementType.ANNOTATION_TYPE })
 @Retention(RetentionPolicy.CLASS)
 public @interface Produces {
 

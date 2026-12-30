@@ -2,6 +2,8 @@ package io.iridium4j.config.processor.walk;
 
 import io.iridium4j.forgery.expr.Expr;
 import io.iridium4j.codegen.model.Diagnostics;
+import io.iridium4j.codegen.model.MergedAnnotation;
+import io.iridium4j.codegen.model.MergedAnnotations;
 import io.iridium4j.codegen.code.Exprs;
 import io.iridium4j.codegen.Processing;
 import io.iridium4j.codegen.model.TypeMirrors;
@@ -118,7 +120,14 @@ public final class ConfigWalk {
        error(type, "configuration type must be a concrete, non-generic class or record");
       return null;
     }
-    final String prefix = type.getAnnotation(ConfigurationProperties.class).value().trim();
+    final String rawPrefix = MergedAnnotations.from(this.context, type)
+      .get(ConfigurationProperties.class)
+      .map(ann -> ann.string("value"))
+      .orElseGet(() -> {
+        final ConfigurationProperties direct = type.getAnnotation(ConfigurationProperties.class);
+        return direct == null ? "" : direct.value();
+      });
+    final String prefix = rawPrefix.trim();
     if (!ConfigBinding.validPrefix(prefix)) {
        error(type, "invalid configuration prefix '" + prefix + "'");
       return null;
@@ -134,11 +143,11 @@ public final class ConfigWalk {
    * @return the value expression, or {@code null} on error
    */
   public Expr bindValue(final VariableElement parameter) {
-    final Value value = parameter.getAnnotation(Value.class);
-    if (value == null) {
+    final String valueExpr = this.resolveValueExpression(parameter, null);
+    if (valueExpr == null) {
       return null;
     }
-    final Matcher matcher = placeholder(parameter, value.value());
+    final Matcher matcher = placeholder(parameter, valueExpr);
     if (matcher == null) {
       return null;
     }
@@ -146,7 +155,7 @@ public final class ConfigWalk {
        error(parameter, "inject @ConfigurationProperties types as constructor parameters");
       return null;
     }
-    final String fallback = matcher.group(2) != null ? matcher.group(2) : ConfigBinding.defaultOf(parameter, null);
+    final String fallback = matcher.group(2) != null ? matcher.group(2) : ConfigBinding.defaultOf(this.context, parameter, null);
     final ConfigBound bound = read(
         parameter,
         parameter.asType(),
@@ -157,6 +166,21 @@ public final class ConfigWalk {
       return null;
     }
     return bound.result() ? bound.code().invoke("unwrap") : bound.code();
+  }
+
+  private String resolveValueExpression(final VariableElement parameter, final RecordComponentElement component) {
+    final Optional<MergedAnnotation> mergedParam = MergedAnnotations.from(this.context, parameter).get(Value.class);
+    if (mergedParam.isPresent()) {
+      return mergedParam.get().string("value");
+    }
+    if (component != null) {
+      final Optional<MergedAnnotation> mergedComp = MergedAnnotations.from(this.context, component).get(Value.class);
+      if (mergedComp.isPresent()) {
+        return mergedComp.get().string("value");
+      }
+    }
+    final Value direct = ConfigBinding.annotation(parameter, component, Value.class);
+    return direct == null ? null : direct.value();
   }
 
   private Expr bindObject(final TypeElement type, final ConfigKey prefix, final boolean assumePresent) {
@@ -247,19 +271,19 @@ public final class ConfigWalk {
        error(parameter, "constructor parameter names are missing; compile with -parameters");
       return null;
     }
-    final Value value = ConfigBinding.annotation(parameter, component, Value.class);
+    final String valueExpr = this.resolveValueExpression(parameter, component);
     final ConfigKey key;
     final String fallback;
-    if (value == null) {
+    if (valueExpr == null) {
       key = prefix.child(property);
-      fallback = ConfigBinding.defaultOf(parameter, component);
+      fallback = ConfigBinding.defaultOf(this.context, parameter, component);
     } else {
-      final Matcher matcher = placeholder(parameter, value.value());
+      final Matcher matcher = placeholder(parameter, valueExpr);
       if (matcher == null) {
         return null;
       }
       key = ConfigKey.literal(matcher.group(1));
-      fallback = matcher.group(2) != null ? matcher.group(2) : ConfigBinding.defaultOf(parameter, component);
+      fallback = matcher.group(2) != null ? matcher.group(2) : ConfigBinding.defaultOf(this.context, parameter, component);
     }
     final ConfigBound bound = read(
         parameter,

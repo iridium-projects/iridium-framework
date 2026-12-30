@@ -1,5 +1,7 @@
 package io.iridium4j.codegen;
 
+import io.iridium4j.codegen.bean.InjectionModel;
+
 import javax.annotation.processing.AbstractProcessor;
 import javax.annotation.processing.Filer;
 import javax.annotation.processing.Messager;
@@ -43,6 +45,10 @@ public abstract class Processor extends AbstractProcessor {
    * Compiler processor options ({@code -Akey=value}).
    */
   protected Map<String, String> options = Map.of();
+  /**
+   * Cached compile-time dependency-injection model for this processor instance.
+   */
+  protected InjectionModel injection;
 
   /**
    * Captures the processing utilities and delegates to the superclass.
@@ -59,6 +65,7 @@ public abstract class Processor extends AbstractProcessor {
 
     final Map<String, String> rawOptions = processingEnv.getOptions();
     this.options = rawOptions == null ? Map.of() : Map.copyOf(rawOptions);
+    this.injection = InjectionModel.load();
   }
 
   /**
@@ -82,6 +89,7 @@ public abstract class Processor extends AbstractProcessor {
     final Set<String> supported = new LinkedHashSet<>(super.getSupportedOptions());
     supported.add(io.iridium4j.codegen.model.Elements.CODEGEN_SCOPE_OPTION);
     supported.add(io.iridium4j.codegen.model.Elements.CODEGEN_MODULE_OPTION);
+    supported.add(io.iridium4j.codegen.model.Elements.CODEGEN_TIMESTAMPS_OPTION);
     return Set.copyOf(supported);
   }
 
@@ -100,7 +108,7 @@ public abstract class Processor extends AbstractProcessor {
   @Override
   public final boolean process(final Set<? extends TypeElement> annotations, final RoundEnvironment roundEnv) {
     final Processing processing = new Processing(
-      this.types, this.elements, this.messager, this.filer, roundEnv, this.options
+      this.types, this.elements, this.messager, this.filer, roundEnv, this.options, this.injection
     );
     try {
       if (roundEnv.processingOver()) {

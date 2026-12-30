@@ -9,7 +9,7 @@ import java.lang.annotation.Target;
  * Binds a controller parameter to the request body.
  */
 @RequestBinding(BindingSource.BODY)
-@Target(ElementType.PARAMETER)
+@Target({ ElementType.PARAMETER, ElementType.ANNOTATION_TYPE })
 @Retention(RetentionPolicy.CLASS)
 public @interface RequestBody {
 

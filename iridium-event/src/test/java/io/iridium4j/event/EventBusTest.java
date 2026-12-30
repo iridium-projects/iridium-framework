@@ -287,7 +287,7 @@ final class EventBusTest {
     });
     bus.addListener(event -> {
       observerSeen.add(event.getClass().getSimpleName());
-      if (event instanceof Payload) {
+      if (event instanceof final Payload payload && payload.value() == 2) {
         asyncDone.countDown();
       }
     });

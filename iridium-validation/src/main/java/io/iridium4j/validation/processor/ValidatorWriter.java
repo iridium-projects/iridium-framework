@@ -1,9 +1,12 @@
 package io.iridium4j.validation.processor;
 
+import io.iridium4j.codegen.Processing;
 import io.iridium4j.codegen.code.Blocks;
 import io.iridium4j.codegen.code.Exprs;
 import io.iridium4j.codegen.code.Types;
 import io.iridium4j.codegen.model.Diagnostics;
+import io.iridium4j.codegen.model.MergedAnnotation;
+import io.iridium4j.codegen.model.MergedAnnotations;
 import io.iridium4j.codegen.model.Mirrors;
 import io.iridium4j.codegen.model.TypeMirrors;
 import io.iridium4j.codegen.write.SourceWriter;
@@ -130,7 +133,7 @@ public final class ValidatorWriter {
 
         final TypeMirror fieldType = this.resolveFieldType(type, enclosed);
         if (Mirrors.hasMeta(enclosed, Constraint.class)
-          || enclosed.getAnnotation(EscapeHtml.class) != null
+          || this.hasEscapeHtml(enclosed)
           || this.hasValidAnnotation(enclosed, fieldType)) {
           return true;
         }
@@ -179,6 +182,25 @@ public final class ValidatorWriter {
   }
 
   /**
+   * Writes a validator for the given type using {@code processing}.
+   *
+   * @param processing the current processing context
+   * @param pkg        the target package
+   * @param type       the type to validate
+   * @param name       the generated validator class name
+   * @return {@code true} if a validator was generated
+   */
+  public boolean write(final Processing processing, final String pkg, final TypeElement type, final String name) {
+    final FieldCollection collected = this.collectFields(type);
+    if (collected.hasError() || collected.fields().isEmpty()) {
+      return false;
+    }
+
+    SourceWriter.writeJava(processing, pkg, name, "iridium-validation", generated -> this.generate(generated, type, collected), type);
+    return true;
+  }
+
+  /**
    * Writes a validator for the given type.
    *
    * @param filer the filer used to emit sources
@@ -218,7 +240,7 @@ public final class ValidatorWriter {
         final TypeMirror fieldType = this.resolveFieldType(source, enclosed);
         final boolean primitive = fieldType != null && fieldType.getKind() != null && fieldType.getKind().isPrimitive();
         final boolean hasConstraint = Mirrors.hasMeta(enclosed, Constraint.class);
-        final boolean hasDirectEscape = enclosed.getAnnotation(EscapeHtml.class) != null;
+        final boolean hasDirectEscape = this.hasEscapeHtml(enclosed);
         final boolean hasValid = this.hasValidAnnotation(enclosed, fieldType);
         final boolean implicitNested = record || hasValid;
         final boolean nestedConstraints = implicitNested && fieldType != null && !primitive && this.typeHasConstraints(fieldType, new HashSet<>());
@@ -297,7 +319,7 @@ public final class ValidatorWriter {
 
   private boolean isFieldRelevant(final Element enclosed, final TypeMirror fieldType, final boolean allowImplicitNested) {
     if (Mirrors.hasMeta(enclosed, Constraint.class)
-      || enclosed.getAnnotation(EscapeHtml.class) != null
+      || this.hasEscapeHtml(enclosed)
       || this.hasValidAnnotation(enclosed, fieldType)) {
       return true;
     }
@@ -475,36 +497,14 @@ public final class ValidatorWriter {
   }
 
   private Stmt cascade(final ValidatedField field) {
-    final Block outer = new Block();
-    final Expr nestedValue = outer.local("nestedValue", field.accessor());
-    outer.if_(nestedValue.ne(Expr.nil()), then -> {
-      final Expr nested = then.local("nested", Exprs.invokeStatic(Validation.class, "validate", nestedValue));
-      then.if_(nested.invoke("isErr"), errBlock -> errBlock.forEach(
-        ConstraintViolation.class,
-        "violation",
-        nested.invoke("unwrapErr"),
-        loop -> {
-          final Expr violation = Exprs.name("violation");
-          final Expr nestedPath = loop.local("nestedPath", String.class, violation.invoke("field"));
-          final Expr fullPath = loop.local(
-            "fullPath",
-            String.class,
-            Exprs.select(
-              nestedPath.eq(Expr.nil()).or(nestedPath.invoke("isEmpty")),
-              Expr.lit(field.name()),
-              Exprs.select(
-                nestedPath.invoke("startsWith", Expr.lit("[")),
-                Expr.lit(field.name()).concat(nestedPath),
-                Expr.lit(field.name() + ".").concat(nestedPath)
-              )
-            )
-          );
-          final Expr invalidValue = Violations.isSensitive(field) ? Expr.nil() : violation.invoke("invalidValue");
-          loop.add(Violations.add(fullPath, violation.invoke("message"), invalidValue));
-        }
-      ));
-    });
-    return Blocks.block(outer.statements().toArray(Stmt[]::new));
+    return Blocks.expr(Expr.template(
+      "$T.cascade($L, $S, $L, $N)",
+      Validation.class,
+      field.accessor(),
+      field.name(),
+      Violations.isSensitive(field),
+      "violations"
+    ));
   }
 
   private List<Expr> escapeArgs(final TypeElement type, final FieldCollection collected) {
@@ -528,13 +528,28 @@ public final class ValidatorWriter {
     final Map<String, String> patterns = new LinkedHashMap<>();
     int index = 0;
     for (final ValidatedField field : fields) {
-      final Pattern pattern = field.element().getAnnotation(Pattern.class);
-      if (pattern != null) {
-        patterns.put("PATTERN_" + index, pattern.regexp());
+      final MergedAnnotations merged = MergedAnnotations.from(this.elements, field.element());
+      final List<MergedAnnotation> mergedPatterns = merged.all(Pattern.class);
+      if (!mergedPatterns.isEmpty()) {
+        int sub = 0;
+        for (final MergedAnnotation mergedPattern : mergedPatterns) {
+          final String regexp = mergedPattern.string("regexp");
+          if (!patterns.containsValue(regexp)) {
+            patterns.put("PATTERN_" + index + (sub == 0 ? "" : "_" + sub), regexp);
+          }
+          sub++;
+        }
+      } else {
+        final Pattern pattern = field.element().getAnnotation(Pattern.class);
+        if (pattern != null && !patterns.containsValue(pattern.regexp())) {
+          patterns.put("PATTERN_" + index, pattern.regexp());
+        }
       }
 
-      if (field.element().getAnnotation(Email.class) != null) {
-        patterns.put("EMAIL_" + index, TextChecks.EMAIL_REGEX);
+      if (merged.isPresent(Email.class) || field.element().getAnnotation(Email.class) != null) {
+        if (!patterns.containsValue(TextChecks.EMAIL_REGEX)) {
+          patterns.put("EMAIL_" + index, TextChecks.EMAIL_REGEX);
+        }
       }
 
       index++;
@@ -543,8 +558,14 @@ public final class ValidatorWriter {
     return patterns;
   }
 
+  private boolean hasEscapeHtml(final Element element) {
+    return element.getAnnotation(EscapeHtml.class) != null
+      || MergedAnnotations.from(this.elements, element).isPresent(EscapeHtml.class);
+  }
+
   private boolean hasValidAnnotation(final Element element, final TypeMirror type) {
-    if (element.getAnnotation(Valid.class) != null) {
+    if (element.getAnnotation(Valid.class) != null
+      || MergedAnnotations.from(this.elements, element).isPresent(Valid.class)) {
       return true;
     }
 
@@ -686,7 +707,7 @@ public final class ValidatorWriter {
           continue;
         }
 
-        if (enclosed.getAnnotation(EscapeHtml.class) != null) {
+        if (this.hasEscapeHtml(enclosed)) {
           return true;
         }
 
@@ -758,6 +779,13 @@ public final class ValidatorWriter {
   }
 
   private boolean hasNonEscapeConstraint(final Element element) {
+    final MergedAnnotations merged = MergedAnnotations.from(this.elements, element);
+    for (final MergedAnnotation ann : merged.allWithMeta(Constraint.class)) {
+      if (!EscapeHtml.class.getCanonicalName().equals(ann.qualifiedName())) {
+        return true;
+      }
+    }
+
     final List<? extends AnnotationMirror> mirrors = element.getAnnotationMirrors();
     if (mirrors == null) {
       return false;

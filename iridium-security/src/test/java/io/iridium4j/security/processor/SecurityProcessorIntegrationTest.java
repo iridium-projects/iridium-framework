@@ -406,6 +406,67 @@ final class SecurityProcessorIntegrationTest {
     }
   }
 
+  @Test
+  void supportsAliasForOverridesOnComposedSecurityHeadersStereotype() throws Exception {
+    try (CompilationResult result = CompilationTester.compile(
+      List.of(new SecurityAnnotationProcessor(), new WebProcessor()),
+      SourceFile.of("app.StrictFrame", """
+        package app;
+
+        import io.iridium4j.codegen.AliasFor;
+        import io.iridium4j.security.annotation.Public;
+        import io.iridium4j.security.annotation.SecurityHeaders;
+        import java.lang.annotation.ElementType;
+        import java.lang.annotation.Retention;
+        import java.lang.annotation.RetentionPolicy;
+        import java.lang.annotation.Target;
+
+        @Public
+        @SecurityHeaders(contentSecurityPolicy = "default-src 'none'")
+        @Target({ ElementType.TYPE, ElementType.METHOD })
+        @Retention(RetentionPolicy.CLASS)
+        public @interface StrictFrame {
+          @AliasFor(annotation = SecurityHeaders.class, attribute = "frameOptions")
+          String frame() default "DENY";
+        }
+        """),
+      SourceFile.of("app.DocsController", """
+        package app;
+
+        import io.iridium4j.web.controller.RestController;
+        import io.iridium4j.web.controller.mapping.GET;
+        import io.iridium4j.web.response.Response;
+
+        @RestController("/docs")
+        public final class DocsController {
+          @StrictFrame(frame = "SAMEORIGIN")
+          @GET("/index")
+          public Response<String> index() {
+            return Response.ok("docs");
+          }
+        }
+        """)
+    )) {
+      result.assertSucceeded();
+      final List<WebRegistrar> registrars = result.loadServices(WebRegistrar.class);
+      final Object controller = result.loadClass("app.DocsController").getDeclaredConstructor().newInstance();
+
+      final BeanPool pool = BeanPool.create();
+      final SecurityConfig config = SecurityConfig.defaults();
+      pool.put("securityConfig", config);
+      pool.put("securityHeaderApplier", new SecurityHeaderApplier(config));
+      pool.put("docsController", controller);
+
+      final Router router = new Router();
+      registrars.getFirst().register(router, pool);
+      HttpTestClient.mock(router).get("/docs/index").send()
+        .expectOk()
+        .expectBodyContains("docs")
+        .expectHeader("Content-Security-Policy", "default-src 'none'")
+        .expectHeader("X-Frame-Options", "SAMEORIGIN");
+    }
+  }
+
   @SuppressWarnings({ "unchecked", "rawtypes" })
   private EnumRoleIndex<?> createIndex(final Class<? extends Enum<?>> roleEnum) {
     return EnumRoleIndex.of((Class) roleEnum);

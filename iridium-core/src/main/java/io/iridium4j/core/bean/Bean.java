@@ -12,7 +12,7 @@ import java.lang.annotation.Target;
  * {@code @Register}. The method name becomes the bean name, and the bean is
  * created by invoking the method on the registered enclosing instance.
  */
-@Target(ElementType.METHOD)
-@Retention(RetentionPolicy.SOURCE)
+@Target({ ElementType.METHOD, ElementType.ANNOTATION_TYPE })
+@Retention(RetentionPolicy.RUNTIME)
 public @interface Bean {
 }

@@ -2,6 +2,7 @@ package io.iridium4j.serialization.processor;
 
 import io.iridium4j.forgery.expr.Expr;
 import io.iridium4j.forgery.model.TypeRef;
+import io.iridium4j.codegen.Processing;
 import io.iridium4j.codegen.code.Exprs;
 import io.iridium4j.codegen.code.Types;
 import io.iridium4j.codegen.model.Diagnostics;
@@ -37,6 +38,34 @@ public final class SerializationWriter {
   }
 
   /**
+   * Writes the serialization target for a type using {@code processing}.
+   *
+   * @param processing the current processing context
+   * @param pkg        the target package
+   * @param type       the annotated type
+   * @param format     the serialization format
+   * @return {@code true} if a target was generated
+   */
+  public boolean write(
+    final Processing processing,
+    final String pkg,
+    final TypeElement type,
+    final Serializable.Format format
+  ) {
+    if (!this.isPublicHierarchy(type)) {
+      Diagnostics.error(
+        this.messager,
+        type,
+        "@Serializable types and their enclosing types must be public"
+      );
+      return false;
+    }
+
+    this.wrapper(processing.filer(), pkg, type, format, Elements.includeTimestamps(processing));
+    return true;
+  }
+
+  /**
    * Writes the serialization target for a type.
    *
    * @param filer the filer used to emit sources
@@ -60,7 +89,7 @@ public final class SerializationWriter {
       return false;
     }
 
-    this.wrapper(filer, pkg, type, format);
+    this.wrapper(filer, pkg, type, format, false);
     return true;
   }
 
@@ -97,13 +126,14 @@ public final class SerializationWriter {
       final Filer filer,
       final String pkg,
       final TypeElement type,
-      final Serializable.Format format
+      final Serializable.Format format,
+      final boolean includeTimestamp
   ) {
     final TypeRef valueType = Types.of(type.asType());
     final String name = targetName(type, format);
     final TypeRef targetType = Types.of(pkg, name);
 
-    SourceWriter.writeJava(filer, pkg, name, "iridium-serialization", generated -> {
+    SourceWriter.writeJava(filer, pkg, name, "iridium-serialization", includeTimestamp, generated -> {
       generated.implements_(Types.parameterized(SerializationTarget.class, valueType));
       generated.field(valueType, "value", field -> field.private_().final_());
 

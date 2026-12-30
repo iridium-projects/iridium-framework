@@ -1,5 +1,6 @@
 package io.iridium4j.validation.processor;
 
+import io.iridium4j.validation.ConstraintValidator;
 import io.iridium4j.validation.annotation.Constraint;
 
 import javax.lang.model.element.AnnotationMirror;
@@ -67,6 +68,11 @@ public final class Mirrors {
 
   private static Constraint constraint() {
     return new Constraint() {
+      @Override
+      public Class<? extends ConstraintValidator<?, ?>>[] validatedBy() {
+        return new Class[0];
+      }
+
       @Override
       public Class<? extends Annotation> annotationType() {
         return Constraint.class;

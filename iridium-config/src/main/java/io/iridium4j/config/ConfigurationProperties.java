@@ -9,7 +9,7 @@ import java.lang.annotation.Target;
  * Marks a class or record as a configuration properties type that is bound from
  * the configuration under a prefix.
  */
-@Target(ElementType.TYPE)
+@Target({ ElementType.TYPE, ElementType.ANNOTATION_TYPE })
 @Retention(RetentionPolicy.RUNTIME)
 public @interface ConfigurationProperties {
 

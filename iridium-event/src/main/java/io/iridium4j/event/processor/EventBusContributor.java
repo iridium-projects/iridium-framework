@@ -5,11 +5,8 @@ import io.iridium4j.codegen.bean.BeanContributor;
 import io.iridium4j.codegen.bean.BeanRegistration;
 import io.iridium4j.codegen.code.Exprs;
 import io.iridium4j.codegen.code.Types;
-import io.iridium4j.codegen.model.Elements;
 import io.iridium4j.core.annotation.Internal;
-import io.iridium4j.core.component.Inject;
 import io.iridium4j.event.EventBus;
-import io.iridium4j.event.Subscribe;
 
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
@@ -30,7 +27,7 @@ public final class EventBusContributor implements BeanContributor {
    */
   @Override
   public void contribute(final BeanRegistration registration) {
-    if (registration.methods(Subscribe.class).isEmpty() || registration.claimed("eventBus")) {
+    if (EventContributor.subscribeMethods(registration).isEmpty() || registration.claimed("eventBus")) {
       return;
     }
 
@@ -49,12 +46,6 @@ public final class EventBusContributor implements BeanContributor {
       return null;
     }
 
-    for (final ExecutableElement candidate : Elements.constructors(type)) {
-      if (candidate.getAnnotation(Inject.class) != null) {
-        return candidate;
-      }
-    }
-
-    return Elements.constructor(type);
+    return registration.processing.injection().findConstructor(type).orElse(null);
   }
 }

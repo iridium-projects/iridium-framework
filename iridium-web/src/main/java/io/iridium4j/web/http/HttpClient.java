@@ -1,5 +1,6 @@
 package io.iridium4j.web.http;
 
+import io.iridium4j.codegen.AliasFor;
 import io.iridium4j.codegen.Register;
 
 import java.lang.annotation.ElementType;
@@ -12,16 +13,17 @@ import java.lang.annotation.Target;
  * abstract method must be annotated with {@link RequestMapping}.
  */
 @Register(suffix = "Client")
-@Target(ElementType.TYPE)
+@Target({ ElementType.TYPE, ElementType.ANNOTATION_TYPE })
 @Retention(RetentionPolicy.CLASS)
 public @interface HttpClient {
 
   /**
    * Name of the generated client bean.
    *
-   * @return the bean name
+   * @return the bean name, empty by default to derive from the interface name
    */
-  String value();
+  @AliasFor(annotation = Register.class, attribute = "value")
+  String value() default "";
 
   /**
    * Base URL prepended to every request path.

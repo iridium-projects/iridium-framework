@@ -2,18 +2,25 @@ package io.iridium4j.web.processor.route;
 
 import io.iridium4j.codegen.Processing;
 import io.iridium4j.codegen.Register;
+import io.iridium4j.codegen.code.Blocks;
 import io.iridium4j.codegen.code.Exprs;
 import io.iridium4j.codegen.model.Diagnostics;
 import io.iridium4j.codegen.model.Elements;
+import io.iridium4j.codegen.model.MergedAnnotation;
+import io.iridium4j.codegen.model.MergedAnnotations;
 import io.iridium4j.codegen.model.Mirrors;
 import io.iridium4j.codegen.model.TypeMirrors;
 import io.iridium4j.codegen.write.Registrar;
 import io.iridium4j.core.bean.Bean;
 import io.iridium4j.core.bean.BeanPool;
 import io.iridium4j.core.component.Middleware;
+import io.iridium4j.core.condition.BeanConditions;
+import io.iridium4j.core.condition.RequiresProperty;
+import io.iridium4j.forgery.expr.Expr;
 import io.iridium4j.web.controller.RestController;
 import io.iridium4j.web.middleware.MiddlewareHandler;
 import io.iridium4j.web.router.Route;
+import io.iridium4j.web.router.RoutePaths;
 import io.iridium4j.web.router.Router;
 import io.iridium4j.web.webserver.WebRegistrar;
 
@@ -25,6 +32,7 @@ import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.TypeMirror;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -67,23 +75,66 @@ public final class WebModel {
     final Set<TypeElement> controllers = new LinkedHashSet<>();
     final Set<TypeElement> typeMiddlewares = new LinkedHashSet<>();
     final Set<ExecutableElement> beanMiddlewares = new LinkedHashSet<>();
+    final Set<TypeElement> roots = new LinkedHashSet<>();
 
-    for (final Element root : processing.round().getRootElements()) {
-      if (root instanceof final TypeElement type) {
-        collect(type, false, processing, controllers, typeMiddlewares, beanMiddlewares);
+    collectRound(processing, controllers, typeMiddlewares, beanMiddlewares, roots);
+    emit(processing, controllers, typeMiddlewares, beanMiddlewares, roots, claimedRoutes);
+  }
+
+  /**
+   * Collects {@link RestController} types, middleware types, {@code @Bean}
+   * middleware factory methods, and root types from the current round into the
+   * supplied accumulator sets.
+   *
+   * @param processing      the annotation-processing context
+   * @param controllers     accumulator for discovered controller types
+   * @param typeMiddlewares accumulator for discovered middleware types
+   * @param beanMiddlewares accumulator for discovered {@code @Bean} middleware methods
+   * @param roots           accumulator for root types used as originating elements
+   */
+  public static void collectRound(
+    final Processing processing,
+    final Set<TypeElement> controllers,
+    final Set<TypeElement> typeMiddlewares,
+    final Set<ExecutableElement> beanMiddlewares,
+    final Set<TypeElement> roots
+  ) {
+    final Set<? extends Element> roundRoots = processing.round().getRootElements();
+    if (roundRoots != null) {
+      for (final Element root : roundRoots) {
+        if (root instanceof final TypeElement type) {
+          final ElementKind kind = type.getKind();
+          if (kind == ElementKind.CLASS || kind == ElementKind.RECORD || kind == ElementKind.INTERFACE) {
+            roots.add(type);
+          }
+          collect(type, false, processing, controllers, typeMiddlewares, beanMiddlewares);
+        }
       }
     }
+  }
 
+  /**
+   * Emits the generated {@link WebRegistrar} for all accumulated controllers
+   * and middlewares.
+   *
+   * @param processing      the annotation-processing context
+   * @param controllers     accumulated controller types
+   * @param typeMiddlewares accumulated middleware types
+   * @param beanMiddlewares accumulated {@code @Bean} middleware factory methods
+   * @param roots           originating root types
+   * @param claimedRoutes   map tracking canonical static route signatures
+   */
+  public static void emit(
+    final Processing processing,
+    final Set<TypeElement> controllers,
+    final Set<TypeElement> typeMiddlewares,
+    final Set<ExecutableElement> beanMiddlewares,
+    final Collection<TypeElement> roots,
+    final Map<String, String> claimedRoutes
+  ) {
     if (controllers.isEmpty() && typeMiddlewares.isEmpty() && beanMiddlewares.isEmpty()) {
       return;
     }
-
-    final var roots = Elements.rootTypes(
-      processing.round(),
-      ElementKind.CLASS,
-      ElementKind.RECORD,
-      ElementKind.INTERFACE
-    );
 
     final var routes = new RouteWriter(processing);
     final Registrar registrar = Registrar.of(
@@ -107,10 +158,11 @@ public final class WebModel {
       return;
     }
 
+    final List<TypeElement> rootList = List.copyOf(roots);
     registrar.write(
-      processing.filer(),
-      Elements.generatedPackage(processing, roots, "web"),
-      roots.toArray(new TypeElement[0])
+      processing,
+      Elements.generatedPackage(processing, rootList, "web"),
+      rootList.toArray(new Element[0])
     );
   }
 
@@ -127,7 +179,9 @@ public final class WebModel {
       && type.getKind() == ElementKind.CLASS
       && !modifiers.contains(Modifier.STATIC);
 
-    final boolean isRestController = type.getAnnotation(RestController.class) != null
+    final MergedAnnotations typeAnnotations = MergedAnnotations.from(processing, type);
+    final boolean isRestController = typeAnnotations.isPresent(RestController.class)
+      || type.getAnnotation(RestController.class) != null
       || Mirrors.of(type, RestController.class) != null;
     if (isRestController) {
       if (nonStaticNestedClass) {
@@ -142,7 +196,8 @@ public final class WebModel {
       }
     }
 
-    final boolean hasMiddleware = type.getAnnotation(Middleware.class) != null
+    final boolean hasMiddleware = typeAnnotations.isPresent(Middleware.class)
+      || type.getAnnotation(Middleware.class) != null
       || Mirrors.of(type, Middleware.class) != null;
     final boolean isMiddlewareHandler = type.asType() != null
       && TypeMirrors.isAssignable(processing.types(), processing.elements(), type.asType(), MiddlewareHandler.class);
@@ -173,7 +228,7 @@ public final class WebModel {
       && type.getKind() == ElementKind.CLASS
       && !modifiers.contains(Modifier.ABSTRACT)
       && !nonStaticNestedClass
-      && isRegisteredBean(type, processing)) {
+      && isRegisteredBean(type, typeAnnotations, processing)) {
       typeMiddlewares.add(type);
     }
 
@@ -184,7 +239,8 @@ public final class WebModel {
 
     for (final Element member : enclosed) {
       if (member instanceof final ExecutableElement method && member.getKind() == ElementKind.METHOD) {
-        final boolean isBean = method.getAnnotation(Bean.class) != null
+        final boolean isBean = MergedAnnotations.from(processing, method).isPresent(Bean.class)
+          || method.getAnnotation(Bean.class) != null
           || Mirrors.of(method, Bean.class) != null;
         if (isBean
           && method.getReturnType() != null
@@ -202,8 +258,12 @@ public final class WebModel {
     }
   }
 
-  private static boolean isRegisteredBean(final TypeElement type, final Processing processing) {
-    if (Mirrors.meta(type, Register.class) != null) {
+  private static boolean isRegisteredBean(
+    final TypeElement type,
+    final MergedAnnotations typeAnnotations,
+    final Processing processing
+  ) {
+    if (typeAnnotations.isPresent(Register.class) || Mirrors.meta(type, Register.class) != null) {
       return true;
     }
 
@@ -234,9 +294,9 @@ public final class WebModel {
         continue;
       }
 
-      final String beanName = Elements.decapitalize(middleware.getSimpleName().toString());
+      final String beanName = middlewareBeanName(middleware, processing);
       final int priority = priorityOf(middleware, processing);
-      final boolean blocking = RouteWriter.isBlocking(middleware);
+      final boolean blocking = RouteWriter.isBlocking(middleware, processing);
       targets.add(new MiddlewareTarget(beanName, blocking, priority, middleware.getQualifiedName().toString()));
     }
 
@@ -267,7 +327,23 @@ public final class WebModel {
     return !targets.isEmpty();
   }
 
+  private static String middlewareBeanName(final TypeElement middleware, final Processing processing) {
+    final Optional<MergedAnnotation> register = MergedAnnotations.from(processing, middleware).get(Register.class);
+    if (register.isPresent()) {
+      final String explicit = register.get().string("value");
+      if (!explicit.isBlank()) {
+        return explicit.trim();
+      }
+    }
+    return Elements.decapitalize(middleware.getSimpleName().toString());
+  }
+
   private static int priorityOf(final Element element, final Processing processing) {
+    final Optional<MergedAnnotation> merged = MergedAnnotations.from(processing, element).get(Middleware.class);
+    if (merged.isPresent()) {
+      return merged.get().integer("priority", 0);
+    }
+
     final Middleware direct = element.getAnnotation(Middleware.class);
     if (direct != null) {
       return direct.priority();
@@ -284,6 +360,10 @@ public final class WebModel {
     if (element instanceof final ExecutableElement method && method.getReturnType() != null) {
       final Optional<TypeElement> returnType = TypeMirrors.asTypeElement(processing.types(), method.getReturnType());
       if (returnType.isPresent()) {
+        final Optional<MergedAnnotation> mergedReturn = MergedAnnotations.from(processing, returnType.get()).get(Middleware.class);
+        if (mergedReturn.isPresent()) {
+          return mergedReturn.get().integer("priority", 0);
+        }
         final Middleware onReturn = returnType.get().getAnnotation(Middleware.class);
         if (onReturn != null) {
           return onReturn.priority();
@@ -295,7 +375,7 @@ public final class WebModel {
   }
 
   private static boolean isBeanMethodBlocking(final ExecutableElement method, final Processing processing) {
-    if (RouteWriter.isBlocking(method)) {
+    if (RouteWriter.isBlocking(method, processing)) {
       return true;
     }
 
@@ -304,7 +384,7 @@ public final class WebModel {
     }
 
     return TypeMirrors.asTypeElement(processing.types(), method.getReturnType())
-      .map(RouteWriter::isBlocking)
+      .map(type -> RouteWriter.isBlocking(type, processing))
       .orElse(false);
   }
 
@@ -325,18 +405,38 @@ public final class WebModel {
         }
 
         final MethodMapping mapping = maybeMapping.get();
-        final String resolvedPath = RouteWriter.resolvePath(prefix, mapping.path());
-        final String signature = Route.canonicalSignature(mapping.httpMethod(), resolvedPath);
-        final String origin = controller.getQualifiedName() + "#" + method.getSimpleName();
-        final String existing = claimedRoutes.putIfAbsent(signature, origin);
-        if (existing != null) {
-          Diagnostics.error(
-            processing.messager(),
-            method,
-            "Duplicate route '" + mapping.httpMethod() + " " + resolvedPath + "' conflicts with " + existing
+        final boolean dynamicPath = prefix.contains("${") || mapping.path().contains("${");
+        final Expr pathExpr;
+        if (dynamicPath) {
+          pathExpr = Exprs.invokeStatic(
+            RoutePaths.class,
+            "resolve",
+            registrar.secondParameter(),
+            Exprs.lit(prefix),
+            Exprs.lit(mapping.path())
           );
-          continue;
+        } else {
+          final String resolvedPath = RouteWriter.resolvePath(prefix, mapping.path());
+          final String signature = Route.canonicalSignature(mapping.httpMethod(), resolvedPath);
+          final String origin = controller.getQualifiedName() + "#" + method.getSimpleName();
+          final String existing = claimedRoutes.putIfAbsent(signature, origin);
+          if (existing != null) {
+            Diagnostics.error(
+              processing.messager(),
+              method,
+              "Duplicate route '" + mapping.httpMethod() + " " + resolvedPath + "' conflicts with " + existing
+            );
+            continue;
+          }
+          pathExpr = Exprs.lit(resolvedPath);
         }
+
+        final Optional<Expr> condition = buildPropertyCondition(
+          processing,
+          controller,
+          method,
+          registrar.secondParameter()
+        );
 
         registered = true;
         registrar.nest(nested -> routes.routeHandler(
@@ -344,16 +444,100 @@ public final class WebModel {
           controller,
           method,
           registrar.secondParameter()
-        ).ifPresent(handler -> registrar.line(registrar.pool().invoke(
-          "register",
-          Exprs.lit(mapping.httpMethod()),
-          Exprs.lit(resolvedPath),
-          handler
-        ))));
+        ).ifPresent(handler -> {
+          final Expr registerCall = registrar.pool().invoke(
+            "register",
+            Exprs.lit(mapping.httpMethod()),
+            pathExpr,
+            handler
+          );
+          if (condition.isPresent()) {
+            registrar.add(Blocks.ifThen(condition.get(), Blocks.expr(registerCall)));
+          } else {
+            registrar.line(registerCall);
+          }
+        }));
       }
     }
 
     return registered;
+  }
+
+  private static Optional<Expr> buildPropertyCondition(
+    final Processing processing,
+    final TypeElement controller,
+    final ExecutableElement method,
+    final Expr poolExpr
+  ) {
+    final List<Expr> checks = new ArrayList<>();
+    appendPropertyChecks(processing, controller, poolExpr, checks);
+    appendPropertyChecks(processing, method, poolExpr, checks);
+
+    if (checks.isEmpty()) {
+      return Optional.empty();
+    }
+
+    Expr combined = checks.getFirst();
+    for (int i = 1; i < checks.size(); i++) {
+      combined = combined.and(checks.get(i));
+    }
+    return Optional.of(combined);
+  }
+
+  private static void appendPropertyChecks(
+    final Processing processing,
+    final Element element,
+    final Expr poolExpr,
+    final List<Expr> checks
+  ) {
+    final List<MergedAnnotation> annotations = MergedAnnotations.from(processing, element).all(RequiresProperty.class);
+    if (!annotations.isEmpty()) {
+      for (final MergedAnnotation prop : annotations) {
+        final String name = resolvePropertyName(prop);
+        if (name.isBlank()) {
+          Diagnostics.error(processing.messager(), element, "@RequiresProperty must specify a non-blank property name");
+          continue;
+        }
+        checks.add(Exprs.invokeStatic(
+          BeanConditions.class,
+          "matchesProperty",
+          poolExpr,
+          Expr.lit(name),
+          Expr.lit(prop.string("havingValue", "")),
+          Expr.lit(prop.bool("matchIfMissing", false))
+        ));
+      }
+      return;
+    }
+
+    final RequiresProperty[] direct = element.getAnnotationsByType(RequiresProperty.class);
+    if (direct != null) {
+      for (final RequiresProperty prop : direct) {
+        final String name = prop.name() != null && !prop.name().isBlank()
+          ? prop.name().trim()
+          : (prop.value() == null ? "" : prop.value().trim());
+        if (name.isBlank()) {
+          Diagnostics.error(processing.messager(), element, "@RequiresProperty must specify a non-blank property name");
+          continue;
+        }
+        checks.add(Exprs.invokeStatic(
+          BeanConditions.class,
+          "matchesProperty",
+          poolExpr,
+          Expr.lit(name),
+          Expr.lit(prop.havingValue()),
+          Expr.lit(prop.matchIfMissing())
+        ));
+      }
+    }
+  }
+
+  private static String resolvePropertyName(final MergedAnnotation annotation) {
+    final String name = annotation.string("name", "");
+    if (!name.isBlank()) {
+      return name.trim();
+    }
+    return annotation.string("value", "").trim();
   }
 
   private record MiddlewareTarget(String beanName, boolean blocking, int priority, String sortKey) {

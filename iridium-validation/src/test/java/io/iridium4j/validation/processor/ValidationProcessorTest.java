@@ -38,7 +38,7 @@ final class ValidationProcessorTest {
     final Filer filer = filer();
     final Messager messager = mock(Messager.class);
     final ValidationProcessor processor = new ValidationProcessor();
-    assertEquals(19, processor.getSupportedAnnotationTypes().size());
+    assertEquals(Set.of("*"), processor.getSupportedAnnotationTypes());
     assertEquals(SourceVersion.latestSupported(), processor.getSupportedSourceVersion());
 
     final TypeElement type = mock(TypeElement.class);

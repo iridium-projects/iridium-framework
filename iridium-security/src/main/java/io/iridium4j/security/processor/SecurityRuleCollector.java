@@ -2,7 +2,8 @@ package io.iridium4j.security.processor;
 
 import io.iridium4j.codegen.Processing;
 import io.iridium4j.codegen.model.Diagnostics;
-import io.iridium4j.codegen.model.Mirrors;
+import io.iridium4j.codegen.model.MergedAnnotation;
+import io.iridium4j.codegen.model.MergedAnnotations;
 import io.iridium4j.codegen.model.TypeMirrors;
 import io.iridium4j.security.annotation.Authenticated;
 import io.iridium4j.security.annotation.Public;
@@ -14,7 +15,6 @@ import io.iridium4j.security.model.SecurityHeaderSpec;
 import io.iridium4j.security.spi.AccessPolicy;
 import io.iridium4j.security.spi.Role;
 
-import javax.lang.model.element.AnnotationMirror;
 import javax.lang.model.element.AnnotationValue;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
@@ -25,23 +25,17 @@ import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.ArrayType;
 import javax.lang.model.type.TypeMirror;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 /**
- * Walks direct and composed meta-annotations on controllers, handler methods,
- * and annotation types to collect and validate security rules at compile time.
+ * Resolves direct and composed security meta-annotations on controllers,
+ * handler methods, and stereotype annotations via {@link MergedAnnotations} to
+ * collect and validate security rules at compile time.
  */
 final class SecurityRuleCollector {
-
-  private static final String PUBLIC_NAME = Public.class.getCanonicalName();
-  private static final String AUTHENTICATED_NAME = Authenticated.class.getCanonicalName();
-  private static final String POLICY_NAME = SecurityPolicy.class.getCanonicalName();
-  private static final String HEADERS_NAME = SecurityHeaders.class.getCanonicalName();
 
   private final Processing processing;
 
@@ -57,8 +51,28 @@ final class SecurityRuleCollector {
    * @return the collected rule specification
    */
   SecurityRuleSpec.Collected collect(final Element target) {
+    final MergedAnnotations merged = MergedAnnotations.from(this.processing, target);
     final CollectorState state = new CollectorState();
-    this.visitAnnotations(target, target.getAnnotationMirrors(), new HashSet<>(), state);
+
+    state.publicEndpoint = merged.isPresent(Public.class);
+    state.authenticated = merged.isPresent(Authenticated.class);
+
+    for (final MergedAnnotation policy : merged.all(SecurityPolicy.class)) {
+      this.readSecurityPolicy(target, policy.typeMirrors("value"), state);
+    }
+
+    final List<MergedAnnotation> headersList = merged.all(SecurityHeaders.class);
+    for (int i = headersList.size() - 1; i >= 0; i--) {
+      state.headers = state.headers.merge(this.readSecurityHeaders(headersList.get(i)));
+    }
+
+    for (final MergedAnnotation roleRule : merged.all(RoleRule.class)) {
+      final MergedAnnotation usage = roleRule.metaSource();
+      if (usage == null || usage.annotationType() == null) {
+        continue;
+      }
+      this.readRoleRuleUsage(target, usage.annotationType(), usage, roleRule, state);
+    }
 
     if (state.publicEndpoint && state.hasAuthRules()) {
       Diagnostics.error(
@@ -181,66 +195,11 @@ final class SecurityRuleCollector {
     return true;
   }
 
-  private void visitAnnotations(
-    final Element reportTarget,
-    final List<? extends AnnotationMirror> mirrors,
-    final Set<String> visiting,
-    final CollectorState state
-  ) {
-    if (mirrors == null || mirrors.isEmpty()) {
-      return;
-    }
-
-    for (final AnnotationMirror mirror : mirrors) {
-      final Element annotationElement = mirror.getAnnotationType().asElement();
-      if (!(annotationElement instanceof final TypeElement annotationType)) {
-        continue;
-      }
-
-      final String fqcn = annotationType.getQualifiedName().toString();
-      if (fqcn.startsWith("java.lang.annotation.") || fqcn.startsWith("io.iridium4j.codegen.")) {
-        continue;
-      }
-
-      if (PUBLIC_NAME.equals(fqcn)) {
-        state.publicEndpoint = true;
-        continue;
-      }
-
-      if (AUTHENTICATED_NAME.equals(fqcn)) {
-        state.authenticated = true;
-        continue;
-      }
-
-      if (POLICY_NAME.equals(fqcn)) {
-        this.readSecurityPolicy(reportTarget, mirror, state);
-        continue;
-      }
-
-      if (HEADERS_NAME.equals(fqcn)) {
-        state.headers = state.headers.merge(this.readSecurityHeaders(mirror));
-        continue;
-      }
-
-      final AnnotationMirror roleRuleMirror = Mirrors.of(annotationType, RoleRule.class);
-      if (roleRuleMirror != null) {
-        this.readRoleRuleUsage(reportTarget, annotationType, mirror, roleRuleMirror, state);
-      }
-
-      if (visiting.add(fqcn)) {
-        final CollectorState nested = new CollectorState();
-        this.visitAnnotations(reportTarget, annotationType.getAnnotationMirrors(), visiting, nested);
-        visiting.remove(fqcn);
-        state.mergeNested(nested);
-      }
-    }
-  }
-
   private void readRoleRuleUsage(
     final Element reportTarget,
     final TypeElement annotationType,
-    final AnnotationMirror usageMirror,
-    final AnnotationMirror roleRuleMirror,
+    final MergedAnnotation usage,
+    final MergedAnnotation roleRule,
     final CollectorState state
   ) {
     if (!this.validateRoleRuleDefinition(annotationType)) {
@@ -248,9 +207,8 @@ final class SecurityRuleCollector {
       return;
     }
 
-    final RoleMatch match = this.readRoleMatch(roleRuleMirror);
-    final Object rawValue = this.readMemberWithDefaults(usageMirror, "value");
-    final List<VariableElement> constants = this.extractEnumConstants(rawValue);
+    final RoleMatch match = roleRule.enumValue("match", RoleMatch.class).orElse(RoleMatch.ANY);
+    final List<VariableElement> constants = this.extractEnumConstants(usage.getValue("value"));
     if (constants.isEmpty()) {
       Diagnostics.error(
         this.processing.messager(),
@@ -279,11 +237,9 @@ final class SecurityRuleCollector {
 
   private void readSecurityPolicy(
     final Element reportTarget,
-    final AnnotationMirror mirror,
+    final List<TypeMirror> types,
     final CollectorState state
   ) {
-    final Object rawValue = this.readMemberWithDefaults(mirror, "value");
-    final List<TypeMirror> types = this.extractTypeMirrors(rawValue);
     if (types.isEmpty()) {
       Diagnostics.error(
         this.processing.messager(),
@@ -337,35 +293,15 @@ final class SecurityRuleCollector {
     }
   }
 
-  private SecurityHeaderSpec readSecurityHeaders(final AnnotationMirror mirror) {
+  private SecurityHeaderSpec readSecurityHeaders(final MergedAnnotation headers) {
     return new SecurityHeaderSpec(
-      Mirrors.string(mirror, "contentSecurityPolicy", ""),
-      Mirrors.string(mirror, "frameOptions", ""),
-      Mirrors.string(mirror, "contentTypeOptions", ""),
-      Mirrors.string(mirror, "referrerPolicy", ""),
-      Mirrors.string(mirror, "strictTransportSecurity", ""),
-      Mirrors.string(mirror, "permissionsPolicy", "")
+      headers.string("contentSecurityPolicy", ""),
+      headers.string("frameOptions", ""),
+      headers.string("contentTypeOptions", ""),
+      headers.string("referrerPolicy", ""),
+      headers.string("strictTransportSecurity", ""),
+      headers.string("permissionsPolicy", "")
     );
-  }
-
-  private RoleMatch readRoleMatch(final AnnotationMirror roleRuleMirror) {
-    final Object value = this.readMemberWithDefaults(roleRuleMirror, "match");
-    if (value instanceof final VariableElement constant) {
-      return RoleMatch.valueOf(constant.getSimpleName().toString());
-    }
-
-    return RoleMatch.ANY;
-  }
-
-  private Object readMemberWithDefaults(final AnnotationMirror mirror, final String name) {
-    if (this.processing.elements() != null) {
-      final Object resolved = Mirrors.member(this.processing.elements(), mirror, name);
-      if (resolved != null) {
-        return resolved;
-      }
-    }
-
-    return Mirrors.memberValue(mirror, name);
   }
 
   private ExecutableElement findValueMember(final TypeElement annotationType) {
@@ -411,28 +347,6 @@ final class SecurityRuleCollector {
     return constants;
   }
 
-  private List<TypeMirror> extractTypeMirrors(final Object rawValue) {
-    if (rawValue instanceof final TypeMirror typeMirror) {
-      return List.of(typeMirror);
-    }
-
-    if (!(rawValue instanceof final List<?> items)) {
-      return List.of();
-    }
-
-    final List<TypeMirror> types = new ArrayList<>(items.size());
-    for (final Object item : items) {
-      if (item instanceof final AnnotationValue annotationValue
-        && annotationValue.getValue() instanceof final TypeMirror typeMirror) {
-        types.add(typeMirror);
-      } else if (item instanceof final TypeMirror typeMirror) {
-        types.add(typeMirror);
-      }
-    }
-
-    return types;
-  }
-
   private static final class CollectorState {
     private boolean publicEndpoint;
     private boolean authenticated;
@@ -443,15 +357,6 @@ final class SecurityRuleCollector {
 
     private boolean hasAuthRules() {
       return this.authenticated || !this.roleEntries.isEmpty() || !this.policyEntries.isEmpty();
-    }
-
-    private void mergeNested(final CollectorState nested) {
-      this.publicEndpoint |= nested.publicEndpoint;
-      this.authenticated |= nested.authenticated;
-      this.roleEntries.addAll(nested.roleEntries);
-      this.policyEntries.putAll(nested.policyEntries);
-      this.headers = nested.headers.merge(this.headers);
-      this.hasError |= nested.hasError;
     }
   }
 }

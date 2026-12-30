@@ -3,6 +3,7 @@ package io.iridium4j.codegen.write;
 import io.iridium4j.forgery.expr.Expr;
 import io.iridium4j.forgery.model.TypeRef;
 import io.iridium4j.forgery.stmt.Block;
+import io.iridium4j.forgery.stmt.Stmt;
 
 import javax.annotation.processing.Filer;
 import javax.lang.model.element.Element;
@@ -10,7 +11,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
+import io.iridium4j.codegen.Processing;
 import io.iridium4j.codegen.code.Exprs;
+import io.iridium4j.codegen.model.Elements;
 
 /**
  * Builds a generated {@code register} implementation that populates a bean
@@ -218,6 +221,92 @@ public final class Registrar {
   }
 
   /**
+   * Records a lazy {@code pool.registerDefault(name, type.class, () -> factory)}
+   * call in the generated registrar.
+   *
+   * @param bean    the bean name
+   * @param type    the bean's declared type
+   * @param factory the expression that produces the bean
+   * @return this registrar, for chaining
+   */
+  public Registrar registerDefault(final String bean, final TypeRef type, final Expr factory) {
+    this.statements.add(body -> body.invoke(
+      this.pool(),
+      "registerDefault",
+      Expr.lit(bean),
+      Exprs.classLit(type),
+      Expr.lambda(List.of(), factory)
+    ));
+    return this;
+  }
+
+  /**
+   * Records a lazy {@code pool.registerDefault(name, type.class, () -> factory)}
+   * call in the generated registrar.
+   *
+   * @param bean    the bean name
+   * @param type    the bean's declared class
+   * @param factory the expression that produces the bean
+   * @return this registrar, for chaining
+   */
+  public Registrar registerDefault(final String bean, final Class<?> type, final Expr factory) {
+    return this.registerDefault(bean, TypeRef.of(type), factory);
+  }
+
+  /**
+   * Records a conditional lazy
+   * {@code pool.registerConditional(name, type.class, defaultBean, condition, () -> factory)}
+   * call in the generated registrar.
+   *
+   * @param bean        the bean name
+   * @param type        the bean's declared type
+   * @param defaultBean whether this bean acts as a fallback default bean
+   * @param condition   a {@code Predicate<BeanPool>} expression evaluated lazily
+   * @param factory     the expression that produces the bean
+   * @return this registrar, for chaining
+   */
+  public Registrar registerConditional(
+    final String bean,
+    final TypeRef type,
+    final boolean defaultBean,
+    final Expr condition,
+    final Expr factory
+  ) {
+    this.statements.add(body -> body.invoke(
+      this.pool(),
+      "registerConditional",
+      Expr.lit(bean),
+      Exprs.classLit(type),
+      Expr.lit(defaultBean),
+      condition,
+      Expr.lambda(List.of(), factory)
+    ));
+    return this;
+  }
+
+  /**
+   * Records a conditional lazy
+   * {@code pool.registerConditional(name, type.class, defaultBean, condition, () -> factory)}
+   * call in the generated registrar.
+   *
+   * @param bean        the bean name
+   * @param type        the bean's declared class
+   * @param defaultBean whether this bean acts as a fallback default bean
+   * @param condition   a {@code Predicate<BeanPool>} expression evaluated lazily
+   * @param factory     the expression that produces the bean
+   * @return this registrar, for chaining
+   */
+  public Registrar registerConditional(
+    final String bean,
+    final Class<?> type,
+    final boolean defaultBean,
+    final Expr condition,
+    final Expr factory
+  ) {
+    return this.registerConditional(bean, TypeRef.of(type), defaultBean, condition, factory);
+  }
+
+  /**
    * Records a {@code pool.onReady(() -> action)} callback in the generated
    * registrar.
    *
@@ -237,6 +326,17 @@ public final class Registrar {
    */
   public Registrar line(final Expr statement) {
     statements.add(body -> body.expr(statement));
+    return this;
+  }
+
+  /**
+   * Adds a raw {@link Stmt} to the generated method body.
+   *
+   * @param statement the statement to emit
+   * @return this registrar, for chaining
+   */
+  public Registrar add(final Stmt statement) {
+    this.statements.add(body -> body.add(statement));
     return this;
   }
 
@@ -261,19 +361,40 @@ public final class Registrar {
   }
 
   /**
+   * Writes the generated implementation and its {@code META-INF/services} entry
+   * using {@code processing}'s filer and timestamp option.
+   *
+   * @param processing the current annotation-processing context
+   * @param pkg        the package of the generated type
+   * @param origins    the originating elements for incremental compilation
+   */
+  public void write(final Processing processing, final String pkg, final Element... origins) {
+    this.write(processing.filer(), pkg, Elements.includeTimestamps(processing), origins);
+  }
+
+  /**
    * Writes the generated implementation and its
    * {@code META-INF/services} entry.
    *
-   * @param filer the file creator
-   * @param pkg the package of the generated type
+   * @param filer   the file creator
+   * @param pkg     the package of the generated type
    * @param origins the originating elements for incremental compilation
    */
   public void write(final Filer filer, final String pkg, final Element... origins) {
-    SourceWriter.writeJava(filer, pkg, name, author, type -> {
-      type.implements_(implemented);
+    this.write(filer, pkg, false, origins);
+  }
 
-      final NestedTypes nestedTypes = SourceWriter.nested(type, author);
-      for (final Consumer<NestedTypes> configure : nested) {
+  private void write(
+    final Filer filer,
+    final String pkg,
+    final boolean includeTimestamp,
+    final Element... origins
+  ) {
+    SourceWriter.writeJava(filer, pkg, this.name, this.author, includeTimestamp, type -> {
+      type.implements_(this.implemented);
+
+      final NestedTypes nestedTypes = SourceWriter.nested(type, this.author, includeTimestamp);
+      for (final Consumer<NestedTypes> configure : this.nested) {
         configure.accept(nestedTypes);
       }
 
@@ -292,6 +413,6 @@ public final class Registrar {
       });
 
     }, origins);
-    SourceWriter.writeService(filer, implemented, pkg + "." + name, origins);
+    SourceWriter.writeService(filer, this.implemented, pkg + "." + this.name, origins);
   }
 }

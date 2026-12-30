@@ -17,13 +17,14 @@ public final class ValidationProcessor extends Processor {
   private final ValidationModel model = new ValidationModel();
 
   /**
-   * Returns the supported constraint annotation names.
+   * Returns the wildcard pattern so composed and custom {@code @Constraint}
+   * stereotypes trigger validator generation automatically.
    *
-   * @return the supported annotation types
+   * @return {@code Set.of("*")}
    */
   @Override
   public Set<String> getSupportedAnnotationTypes() {
-    return ValidationModel.annotations();
+    return Set.of("*");
   }
 
   /**

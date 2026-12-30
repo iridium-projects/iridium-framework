@@ -17,9 +17,9 @@ public final class ConstraintChecks {
   }
 
   /**
-   * Returns all standard checks.
+   * Returns all standard checks, including custom {@code @Constraint(validatedBy = ...)} checks.
    *
-   * @param types the type utilities
+   * @param types    the type utilities
    * @param elements the element utilities
    * @param messager the diagnostics sink
    * @return the ordered list of checks
@@ -28,9 +28,10 @@ public final class ConstraintChecks {
     return List.of(
       new PresenceChecks(types, elements),
       new NumericChecks(types, elements),
-      new TextChecks(),
+      new TextChecks(elements),
       new TemporalChecks(types, elements, messager),
-      new FlagChecks()
+      new FlagChecks(elements),
+      new CustomConstraintCheck(elements)
     );
   }
 }

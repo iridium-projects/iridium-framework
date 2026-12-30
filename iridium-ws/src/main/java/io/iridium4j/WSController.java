@@ -12,7 +12,7 @@ import java.lang.annotation.Target;
  * to. The class, or an implementation of an annotated interface, is a bean.
  */
 @Register(inherited = true)
-@Target(ElementType.TYPE)
+@Target({ ElementType.TYPE, ElementType.ANNOTATION_TYPE })
 @Retention(RetentionPolicy.CLASS)
 public @interface WSController {
 

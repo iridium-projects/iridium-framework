@@ -9,7 +9,7 @@ import java.lang.annotation.Target;
  * Marks a controller method as handling HTTP {@code PUSH} requests.
  */
 @HttpMapping(method = "PUSH")
-@Target(ElementType.METHOD)
+@Target({ ElementType.METHOD, ElementType.ANNOTATION_TYPE })
 @Retention(RetentionPolicy.CLASS)
 public @interface PUSH {
 

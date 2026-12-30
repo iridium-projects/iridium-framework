@@ -65,7 +65,7 @@ final class ValidatorWriterTest {
     assertTrue(writer.write(filer, "app.gen", type, "WidgetValidator"));
     final String source = javaOut.toString();
     assertTrue(source.contains("author = \"iridium-validation\""));
-    assertTrue(source.contains("date = \""));
+    assertFalse(source.contains("date = \""));
   }
 
   @Test

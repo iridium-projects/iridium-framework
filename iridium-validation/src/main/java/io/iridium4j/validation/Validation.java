@@ -1,9 +1,16 @@
 package io.iridium4j.validation;
 
+import io.iridium4j.core.bean.BeanPool;
 import io.iridium4j.core.result.Result;
 
+import java.lang.annotation.Annotation;
 import java.lang.reflect.Array;
+import java.lang.reflect.Field;
+import java.lang.reflect.RecordComponent;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -12,6 +19,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.ServiceLoader;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Entry point for validating objects and escaping their values.
@@ -27,6 +35,8 @@ public final class Validation {
 
   private static volatile ValidatorRegistry registry = new ValidatorRegistry();
   private static volatile boolean initialized = false;
+  private static final ConcurrentHashMap<CustomValidatorKey, ConstraintValidator<Annotation, Object>> CUSTOM_VALIDATORS =
+    new ConcurrentHashMap<>();
 
   private Validation() {
   }
@@ -39,6 +49,7 @@ public final class Validation {
     synchronized (Validation.class) {
       registry = new ValidatorRegistry();
       initialized = false;
+      CUSTOM_VALIDATORS.clear();
     }
   }
 
@@ -71,6 +82,7 @@ public final class Validation {
       final ValidatorRegistry next = loadRegistry();
       registry = next;
       initialized = true;
+      CUSTOM_VALIDATORS.clear();
     }
   }
 
@@ -245,6 +257,169 @@ public final class Validation {
 
       target.add(new ConstraintViolation(fullPath, violation.message(), violation.invalidValue()));
     }
+  }
+
+  /**
+   * Cascades validation into a non-null nested field value, prefixing nested
+   * violation paths with {@code fieldName} and redacting rejected values when
+   * {@code sensitive} is {@code true}.
+   *
+   * @param nestedValue the nested field value (ignored if {@code null})
+   * @param fieldName   the enclosing field name
+   * @param sensitive   whether rejected values must be redacted to {@code null}
+   * @param violations  target list collecting resulting violations
+   */
+  public static void cascade(
+    final Object nestedValue,
+    final String fieldName,
+    final boolean sensitive,
+    final List<ConstraintViolation> violations
+  ) {
+    if (nestedValue == null) {
+      return;
+    }
+    final Result<?, List<ConstraintViolation>> nested = validate(nestedValue);
+    if (!nested.isErr()) {
+      return;
+    }
+    for (final ConstraintViolation violation : nested.unwrapErr()) {
+      final String nestedPath = violation.field();
+      final String fullPath;
+      if (nestedPath == null || nestedPath.isEmpty()) {
+        fullPath = fieldName;
+      } else if (nestedPath.startsWith("[")) {
+        fullPath = fieldName + nestedPath;
+      } else {
+        fullPath = fieldName + "." + nestedPath;
+      }
+      final Object invalidValue = sensitive ? null : violation.invalidValue();
+      violations.add(new ConstraintViolation(fullPath, violation.message(), invalidValue));
+    }
+  }
+
+  /**
+   * Evaluates a custom {@link ConstraintValidator} declared via
+   * {@link io.iridium4j.validation.annotation.Constraint#validatedBy()}.
+   *
+   * @param validatorType  the custom validator implementation class
+   * @param annotationType the custom constraint annotation type
+   * @param ownerType      the class declaring the constrained field
+   * @param fieldName      the constrained field name
+   * @param fieldValue     the field value to validate
+   * @param <A>            the constraint annotation type
+   * @param <T>            the field value type
+   * @return {@code true} if valid, {@code false} if invalid
+   */
+  public static <A extends Annotation, T> boolean validateCustom(
+    final Class<? extends ConstraintValidator<?, ?>> validatorType,
+    final Class<A> annotationType,
+    final Class<?> ownerType,
+    final String fieldName,
+    final T fieldValue
+  ) {
+    final CustomValidatorKey key = new CustomValidatorKey(validatorType, annotationType, ownerType, fieldName);
+    final ConstraintValidator<Annotation, Object> validator = CUSTOM_VALIDATORS.computeIfAbsent(
+      key,
+      Validation::instantiateAndInitialize
+    );
+    return validator.isValid(fieldValue);
+  }
+
+  @SuppressWarnings({ "unchecked", "rawtypes" })
+  private static ConstraintValidator<Annotation, Object> instantiateAndInitialize(final CustomValidatorKey key) {
+    final Optional<?> fromPool = BeanPool.instance().find((Class) key.validatorType());
+    final ConstraintValidator<Annotation, Object> validator;
+    if (fromPool.isPresent()) {
+      validator = (ConstraintValidator<Annotation, Object>) fromPool.get();
+    } else {
+      try {
+        final var ctor = key.validatorType().getDeclaredConstructor();
+        ctor.setAccessible(true);
+        validator = (ConstraintValidator<Annotation, Object>) ctor.newInstance();
+      } catch (final Exception failure) {
+        throw new IllegalStateException(
+          "Failed to instantiate ConstraintValidator " + key.validatorType().getName(),
+          failure
+        );
+      }
+    }
+
+    final Annotation constraint = findFieldAnnotation(key.ownerType(), key.fieldName(), key.annotationType());
+    if (constraint != null) {
+      validator.initialize(constraint);
+    }
+    return validator;
+  }
+
+  private static Annotation findFieldAnnotation(
+    final Class<?> ownerType,
+    final String fieldName,
+    final Class<? extends Annotation> annotationType
+  ) {
+    if (ownerType.isRecord()) {
+      for (final RecordComponent component : ownerType.getRecordComponents()) {
+        if (fieldName.equals(component.getName())) {
+          final Annotation found = findTransitiveAnnotation(component.getAnnotations(), annotationType);
+          if (found != null) {
+            return found;
+          }
+        }
+      }
+    }
+
+    Class<?> current = ownerType;
+    while (current != null && current != Object.class) {
+      try {
+        final Field field = current.getDeclaredField(fieldName);
+        final Annotation found = findTransitiveAnnotation(field.getAnnotations(), annotationType);
+        if (found != null) {
+          return found;
+        }
+      } catch (final NoSuchFieldException ignored) {
+      }
+      current = current.getSuperclass();
+    }
+    return null;
+  }
+
+  private static Annotation findTransitiveAnnotation(
+    final Annotation[] direct,
+    final Class<? extends Annotation> targetType
+  ) {
+    final Deque<Annotation> queue = new ArrayDeque<>();
+    final Set<Class<? extends Annotation>> visited = new HashSet<>();
+    for (final Annotation annotation : direct) {
+      if (targetType.isInstance(annotation)) {
+        return annotation;
+      }
+      if (visited.add(annotation.annotationType())) {
+        queue.addLast(annotation);
+      }
+    }
+    while (!queue.isEmpty()) {
+      final Annotation current = queue.removeFirst();
+      final Class<? extends Annotation> currentType = current.annotationType();
+      if (currentType.getName().startsWith("java.lang.annotation.")) {
+        continue;
+      }
+      for (final Annotation meta : currentType.getAnnotations()) {
+        if (targetType.isInstance(meta)) {
+          return meta;
+        }
+        if (visited.add(meta.annotationType())) {
+          queue.addLast(meta);
+        }
+      }
+    }
+    return null;
+  }
+
+  private record CustomValidatorKey(
+    Class<? extends ConstraintValidator<?, ?>> validatorType,
+    Class<? extends Annotation> annotationType,
+    Class<?> ownerType,
+    String fieldName
+  ) {
   }
 
   /**

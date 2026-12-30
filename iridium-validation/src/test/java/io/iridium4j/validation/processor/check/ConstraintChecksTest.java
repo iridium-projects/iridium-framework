@@ -13,6 +13,6 @@ final class ConstraintChecksTest {
 
   @Test
   void allReturnsEveryCheck() {
-    assertEquals(5, ConstraintChecks.all(mock(Types.class), mock(Elements.class), mock(Messager.class)).size());
+    assertEquals(6, ConstraintChecks.all(mock(Types.class), mock(Elements.class), mock(Messager.class)).size());
   }
 }

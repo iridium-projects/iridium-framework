@@ -1,8 +1,9 @@
 package io.iridium4j.config.processor;
 
 import io.iridium4j.forgery.expr.Expr;
-import io.iridium4j.codegen.model.Elements;
 import io.iridium4j.codegen.Processing;
+import io.iridium4j.codegen.model.Elements;
+import io.iridium4j.codegen.model.MergedAnnotations;
 import io.iridium4j.config.Default;
 import io.iridium4j.core.component.Inject;
 
@@ -92,6 +93,34 @@ public final class ConfigBinding {
    * @return the fallback value or {@code null}
    */
   public static String defaultOf(final VariableElement parameter, final RecordComponentElement component) {
+    return defaultOf(null, parameter, component);
+  }
+
+  /**
+   * Returns the {@code @Default} value declared directly or via composed
+   * meta-annotations on the parameter or record component, or {@code null}
+   * when absent.
+   *
+   * @param processing the processing context (may be {@code null})
+   * @param parameter  the constructor parameter
+   * @param component  the matching record component, if any
+   * @return the fallback value or {@code null}
+   */
+  public static String defaultOf(
+    final Processing processing,
+    final VariableElement parameter,
+    final RecordComponentElement component
+  ) {
+    final var mergedParam = MergedAnnotations.from(processing, parameter).get(Default.class);
+    if (mergedParam.isPresent()) {
+      return mergedParam.get().string("value");
+    }
+    if (component != null) {
+      final var mergedComp = MergedAnnotations.from(processing, component).get(Default.class);
+      if (mergedComp.isPresent()) {
+        return mergedComp.get().string("value");
+      }
+    }
     final Default annotation = annotation(parameter, component, Default.class);
     return annotation == null ? null : annotation.value();
   }

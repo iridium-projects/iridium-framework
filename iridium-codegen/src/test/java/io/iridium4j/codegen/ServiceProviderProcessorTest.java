@@ -113,7 +113,7 @@ final class ServiceProviderProcessorTest {
     final ServiceProcessor processor = new ServiceProcessor();
     processor.process(processing(round, filer));
     processor.finish(processing(round, filer));
-    verify(filer, never()).createResource(any(), any(), any());
+    verify(filer, never()).createResource(any(), any(), any(), any(Element[].class));
   }
 
   @Test
@@ -123,7 +123,7 @@ final class ServiceProviderProcessorTest {
     final RoundEnvironment round = mock(RoundEnvironment.class);
     when(round.getElementsAnnotatedWith(ServiceProvider.class)).thenAnswer(invocation -> java.util.Set.<Element>of(type));
     final Filer filer = mock(Filer.class);
-    when(filer.createResource(eq(StandardLocation.CLASS_OUTPUT), eq(""), eq("META-INF/services/app.Api"))).thenThrow(new IOException("nope"));
+    when(filer.createResource(eq(StandardLocation.CLASS_OUTPUT), eq(""), eq("META-INF/services/app.Api"), any(Element[].class))).thenThrow(new IOException("nope"));
     final ServiceProcessor processor = new ServiceProcessor();
     final Processing processing = processing(round, filer);
     processor.process(processing);
@@ -160,7 +160,7 @@ final class ServiceProviderProcessorTest {
   private static StringWriter writer(final Filer filer, final String path) throws Exception {
     final FileObject file = mock(FileObject.class);
     final StringWriter writer = new StringWriter();
-    when(filer.createResource(StandardLocation.CLASS_OUTPUT, "", path)).thenAnswer(invocation -> file);
+    when(filer.createResource(eq(StandardLocation.CLASS_OUTPUT), eq(""), eq(path), any(Element[].class))).thenAnswer(invocation -> file);
     when(file.openWriter()).thenAnswer(invocation -> writer);
     return writer;
   }

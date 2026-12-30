@@ -9,7 +9,7 @@ import java.lang.annotation.Target;
  * Marks a controller method as handling HTTP {@code HEAD} requests.
  */
 @HttpMapping(method = "HEAD")
-@Target(ElementType.METHOD)
+@Target({ ElementType.METHOD, ElementType.ANNOTATION_TYPE })
 @Retention(RetentionPolicy.CLASS)
 public @interface HEAD {
 

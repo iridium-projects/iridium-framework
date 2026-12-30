@@ -41,11 +41,9 @@ final class RegistrarTest {
 
     final String source = javaOut.toString();
     assertTrue(source.contains("author = \"iridium-test\""));
-    assertTrue(source.contains("date = \""));
+    assertFalse(source.contains("date = \""));
     final int firstAuthor = source.indexOf("author = \"iridium-test\"");
     assertTrue(source.indexOf("author = \"iridium-test\"", firstAuthor + 1) > firstAuthor);
-    final int firstDate = source.indexOf("date = \"");
-    assertTrue(source.indexOf("date = \"", firstDate + 1) > firstDate);
   }
 
   @Test

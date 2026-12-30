@@ -9,7 +9,7 @@ import java.lang.annotation.Target;
  * Marks a type for generation of serialization targets in the selected
  * {@link Format formats}.
  */
-@Target(ElementType.TYPE)
+@Target({ ElementType.TYPE, ElementType.ANNOTATION_TYPE })
 @Retention(RetentionPolicy.CLASS)
 public @interface Serializable {
 

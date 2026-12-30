@@ -1,6 +1,6 @@
 package io.iridium4j.web.processor.route;
 
-import io.iridium4j.core.annotation.Internal;
+import io.iridium4j.core.annotation.Spi;
 
 /**
  * Compile-time service-provider hook allowing framework modules (such as
@@ -8,7 +8,7 @@ import io.iridium4j.core.annotation.Internal;
  * pre-invocation guard statements, and post-invocation response transforms to
  * generated {@link io.iridium4j.web.router.Handler} classes.
  */
-@Internal
+@Spi
 public interface RouteHandlerContributor {
 
   /**

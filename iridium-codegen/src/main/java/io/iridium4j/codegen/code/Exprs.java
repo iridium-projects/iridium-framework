@@ -300,4 +300,16 @@ public final class Exprs {
   public static Expr staticField(final TypeRef owner, final String name) {
     return Expr.staticField(owner, name);
   }
+
+  /**
+   * Creates a parameterized code template expression ({@code $T}, {@code $S},
+   * {@code $N}, {@code $L}, {@code $$}).
+   *
+   * @param format the template format string
+   * @param args   positional placeholder arguments
+   * @return the template expression
+   */
+  public static Expr template(final String format, final Object... args) {
+    return Expr.template(format, args);
+  }
 }

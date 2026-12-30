@@ -81,7 +81,17 @@ final class FactoryContributorTest {
   private static Register register() {
     return new Register() {
       @Override
+      public String value() {
+        return "";
+      }
+
+      @Override
       public String suffix() {
+        return "";
+      }
+
+      @Override
+      public String generatedSubpackage() {
         return "";
       }
 

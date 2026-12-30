@@ -2,7 +2,7 @@ package io.iridium4j.web.processor.binding;
 
 import io.iridium4j.forgery.expr.Expr;
 import io.iridium4j.codegen.write.Body;
-import io.iridium4j.core.annotation.Internal;
+import io.iridium4j.core.annotation.Spi;
 
 import javax.lang.model.element.VariableElement;
 import java.util.Optional;
@@ -11,7 +11,7 @@ import java.util.Optional;
  * Recognizes a category of controller parameters and emits the code that binds
  * them.
  */
-@Internal
+@Spi
 public interface ParameterBinder {
 
   /**

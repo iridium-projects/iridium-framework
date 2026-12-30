@@ -9,7 +9,7 @@ import java.lang.annotation.Target;
  * Declares the HTTP path, content type and method of a generated client
  * method.
  */
-@Target(ElementType.METHOD)
+@Target({ ElementType.METHOD, ElementType.ANNOTATION_TYPE })
 @Retention(RetentionPolicy.CLASS)
 public @interface RequestMapping {
 

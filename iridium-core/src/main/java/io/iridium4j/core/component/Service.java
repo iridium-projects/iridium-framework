@@ -18,7 +18,7 @@ import java.lang.annotation.Target;
  * compile time.
  */
 @Register
-@Target(ElementType.TYPE)
+@Target({ ElementType.TYPE, ElementType.ANNOTATION_TYPE })
 @Retention(RetentionPolicy.RUNTIME)
 public @interface Service {
 }

@@ -4,6 +4,7 @@ import io.iridium4j.codegen.ServiceProvider;
 import io.iridium4j.codegen.bean.BeanContributor;
 import io.iridium4j.codegen.bean.BeanRegistration;
 import io.iridium4j.codegen.code.Types;
+import io.iridium4j.codegen.model.Elements;
 import io.iridium4j.config.ConfigurationProperties;
 import io.iridium4j.core.component.Component;
 
@@ -13,8 +14,8 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 
 /**
- * Registers {@code @ConfigurationProperties} types as beans during annotation
- * processing.
+ * Registers {@code @ConfigurationProperties} types (direct, nested, and
+ * composed via meta-annotations) as beans during annotation processing.
  */
 @ServiceProvider
 public final class ConfigContributor implements BeanContributor {
@@ -29,8 +30,15 @@ public final class ConfigContributor implements BeanContributor {
     final Set<TypeElement> configs = new LinkedHashSet<>();
     configs.addAll(registration.types(ConfigurationProperties.class, ElementKind.CLASS));
     configs.addAll(registration.types(ConfigurationProperties.class, ElementKind.RECORD));
+    configs.addAll(Elements.typesWithAnnotation(
+      registration.processing,
+      ConfigurationProperties.class,
+      ElementKind.CLASS,
+      ElementKind.RECORD
+    ));
+
     for (final TypeElement config : configs) {
-      if (config.getAnnotation(Component.class) != null) {
+      if (config.getAnnotation(Component.class) != null || registration.isRegistered(config)) {
         registration.error(config, "@ConfigurationProperties cannot be combined with @Component");
         continue;
       }

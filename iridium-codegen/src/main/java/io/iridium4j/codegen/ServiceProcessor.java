@@ -31,7 +31,9 @@ public final class ServiceProcessor extends Processor {
   private static final String INCREMENTAL = "META-INF/gradle/incremental.annotation.processors";
 
   private final Map<String, Set<String>> services = new LinkedHashMap<>();
+  private final Map<String, Set<Element>> serviceOrigins = new LinkedHashMap<>();
   private final Map<String, Boolean> incremental = new LinkedHashMap<>();
+  private final Set<Element> incrementalOrigins = new LinkedHashSet<>();
 
   /**
    * Restricts processing to {@link ServiceProvider}.
@@ -62,11 +64,13 @@ public final class ServiceProcessor extends Processor {
       }
 
       for (final String contract : contracts(processing, type)) {
-        services.computeIfAbsent(contract, ignored -> new LinkedHashSet<>()).add(fqcn);
+        this.services.computeIfAbsent(contract, ignored -> new LinkedHashSet<>()).add(fqcn);
+        this.serviceOrigins.computeIfAbsent(contract, ignored -> new LinkedHashSet<>()).add(type);
       }
 
       if (isProcessor(processing, type)) {
-        incremental.put(fqcn, service.isolating());
+        this.incremental.put(fqcn, service.isolating());
+        this.incrementalOrigins.add(type);
       }
     }
   }
@@ -76,20 +80,21 @@ public final class ServiceProcessor extends Processor {
     if (services.isEmpty()) {
       return;
     }
-    for (final Map.Entry<String, Set<String>> entry : services.entrySet()) {
-      write(processing, "META-INF/services/" + entry.getKey(), String.join("\n", entry.getValue()) + "\n");
+    for (final Map.Entry<String, Set<String>> entry : this.services.entrySet()) {
+      final Element[] origins = this.serviceOrigins.getOrDefault(entry.getKey(), Set.of()).toArray(Element[]::new);
+      this.write(processing, "META-INF/services/" + entry.getKey(), String.join("\n", entry.getValue()) + "\n", origins);
     }
 
-    if (!incremental.isEmpty()) {
+    if (!this.incremental.isEmpty()) {
       final StringBuilder gradle = new StringBuilder();
-      for (final Map.Entry<String, Boolean> entry : incremental.entrySet()) {
+      for (final Map.Entry<String, Boolean> entry : this.incremental.entrySet()) {
         gradle.append(entry.getKey())
             .append(',')
             .append(entry.getValue() ? "ISOLATING" : "AGGREGATING")
             .append('\n');
       }
 
-      write(processing, INCREMENTAL, gradle.toString());
+      this.write(processing, INCREMENTAL, gradle.toString(), this.incrementalOrigins.toArray(Element[]::new));
     }
   }
 
@@ -160,9 +165,14 @@ public final class ServiceProcessor extends Processor {
     return false;
   }
 
-  private void write(final Processing processing, final String path, final String content) {
+  private void write(
+    final Processing processing,
+    final String path,
+    final String content,
+    final Element... originatingElements
+  ) {
     try {
-      final var file = processing.filer().createResource(StandardLocation.CLASS_OUTPUT, "", path);
+      final var file = processing.filer().createResource(StandardLocation.CLASS_OUTPUT, "", path, originatingElements);
       try (final Writer writer = file.openWriter()) {
         writer.write(content);
       }

@@ -9,7 +9,7 @@ import java.lang.annotation.Target;
  * Routes the value returned by a controller method to a named destination
  * instead of the current connection.
  */
-@Target(ElementType.METHOD)
+@Target({ ElementType.METHOD, ElementType.ANNOTATION_TYPE })
 @Retention(RetentionPolicy.CLASS)
 public @interface SendTo {
 

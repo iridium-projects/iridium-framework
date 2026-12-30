@@ -4,6 +4,8 @@ import io.iridium4j.forgery.expr.Expr;
 import io.iridium4j.forgery.stmt.Stmt;
 import io.iridium4j.codegen.code.Blocks;
 import io.iridium4j.codegen.code.Exprs;
+import io.iridium4j.codegen.model.MergedAnnotation;
+import io.iridium4j.codegen.model.MergedAnnotations;
 import io.iridium4j.codegen.model.TypeMirrors;
 import io.iridium4j.core.annotation.Internal;
 import io.iridium4j.validation.annotation.*;
@@ -44,38 +46,57 @@ public final class NumericChecks implements ConstraintCheck {
   @Override
   public List<Stmt> emit(final ValidatedField field, final Map<String, String> patterns) {
     final Element element = field.element();
+    final MergedAnnotations merged = MergedAnnotations.from(this.elements, element);
     final Expr acc = field.accessor();
     final List<Stmt> statements = new ArrayList<>();
-    final Min min = element.getAnnotation(Min.class);
 
-    if (min != null) {
-      statements.add(this.bound(field, acc, "must be >= " + min.value(), "<", min.value()));
+    final var mergedMin = merged.get(Min.class);
+    if (mergedMin.isPresent()) {
+      final long val = mergedMin.get().longValue("value");
+      statements.add(this.bound(field, acc, "must be >= " + val, "<", val));
+    } else {
+      final Min min = element.getAnnotation(Min.class);
+      if (min != null) {
+        statements.add(this.bound(field, acc, "must be >= " + min.value(), "<", min.value()));
+      }
     }
 
-    final Max max = element.getAnnotation(Max.class);
-    if (max != null) {
-      statements.add(this.bound(field, acc, "must be <= " + max.value(), ">", max.value()));
+    final var mergedMax = merged.get(Max.class);
+    if (mergedMax.isPresent()) {
+      final long val = mergedMax.get().longValue("value");
+      statements.add(this.bound(field, acc, "must be <= " + val, ">", val));
+    } else {
+      final Max max = element.getAnnotation(Max.class);
+      if (max != null) {
+        statements.add(this.bound(field, acc, "must be <= " + max.value(), ">", max.value()));
+      }
     }
 
-    if (element.getAnnotation(Positive.class) != null) {
+    if (merged.isPresent(Positive.class) || element.getAnnotation(Positive.class) != null) {
       statements.add(this.sign(field, acc, "must be positive", "<=", 0));
     }
 
-    if (element.getAnnotation(Negative.class) != null) {
+    if (merged.isPresent(Negative.class) || element.getAnnotation(Negative.class) != null) {
       statements.add(this.sign(field, acc, "must be negative", ">=", 0));
     }
 
-    if (element.getAnnotation(PositiveOrZero.class) != null) {
+    if (merged.isPresent(PositiveOrZero.class) || element.getAnnotation(PositiveOrZero.class) != null) {
       statements.add(this.sign(field, acc, "must be positive or zero", "<", 0));
     }
 
-    if (element.getAnnotation(NegativeOrZero.class) != null) {
+    if (merged.isPresent(NegativeOrZero.class) || element.getAnnotation(NegativeOrZero.class) != null) {
       statements.add(this.sign(field, acc, "must be negative or zero", ">", 0));
     }
 
-    final Digits digits = element.getAnnotation(Digits.class);
-    if (digits != null) {
-      statements.add(this.digits(field, acc, digits));
+    final var mergedDigits = merged.get(Digits.class);
+    if (mergedDigits.isPresent()) {
+      final MergedAnnotation d = mergedDigits.get();
+      statements.add(this.digits(field, acc, d.integer("integer"), d.integer("fraction")));
+    } else {
+      final Digits digits = element.getAnnotation(Digits.class);
+      if (digits != null) {
+        statements.add(this.digits(field, acc, digits.integer(), digits.fraction()));
+      }
     }
 
     return statements;
@@ -119,13 +140,13 @@ public final class NumericChecks implements ConstraintCheck {
     return Violations.when(full, field, message, acc);
   }
 
-  private Stmt digits(final ValidatedField field, final Expr acc, final Digits digits) {
-    final String message = "numeric value out of bounds (<" + digits.integer() + " digits>.<" + digits.fraction() + " digits>)";
+  private Stmt digits(final ValidatedField field, final Expr acc, final int integerMax, final int fractionMax) {
+    final String message = "numeric value out of bounds (<" + integerMax + " digits>.<" + fractionMax + " digits>)";
     final Expr decimal = this.decimalExpr(field, acc);
     final Expr d = Exprs.name("d");
     final Expr integerDigits = d.invoke("precision").cast(long.class).minus(d.invoke("scale").cast(long.class));
-    final Expr outOfBounds = integerDigits.gt(Expr.lit((long) digits.integer()))
-      .or(d.invoke("scale").gt(Expr.lit(digits.fraction())));
+    final Expr outOfBounds = integerDigits.gt(Expr.lit((long) integerMax))
+      .or(d.invoke("scale").gt(Expr.lit(fractionMax)));
 
     final Stmt check;
     if (this.isFloatingPoint(field)) {

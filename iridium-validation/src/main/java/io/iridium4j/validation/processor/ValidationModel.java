@@ -86,7 +86,7 @@ public final class ValidationModel {
 
       final String validatorPkg = Elements.generatedPackageForType(processing, type, "validation");
       final String validatorName = Elements.generatedNamePrefix(type) + "Validator";
-      if (writer.write(processing.filer(), validatorPkg, type, validatorName)) {
+      if (writer.write(processing, validatorPkg, type, validatorName)) {
         this.generatedValidators.put(type, Types.of(validatorPkg, validatorName));
       }
     }
@@ -119,7 +119,7 @@ public final class ValidationModel {
       ));
     }
 
-    registrar.write(processing.filer(), registrarPkg, this.generatedValidators.keySet().toArray(new TypeElement[0]));
+    registrar.write(processing, registrarPkg, this.generatedValidators.keySet().toArray(new TypeElement[0]));
   }
 
   private List<TypeElement> collectTypes(final RoundEnvironment round) {

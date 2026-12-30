@@ -5,6 +5,8 @@ import io.iridium4j.codegen.Processor;
 import io.iridium4j.codegen.ServiceProvider;
 import io.iridium4j.codegen.model.Diagnostics;
 import io.iridium4j.codegen.model.Elements;
+import io.iridium4j.codegen.model.MergedAnnotation;
+import io.iridium4j.codegen.model.MergedAnnotations;
 import io.iridium4j.core.util.ServiceUtils;
 import io.iridium4j.serialization.Serializable;
 import io.iridium4j.serialization.codegen.SerializationContributor;
@@ -16,13 +18,14 @@ import javax.lang.model.element.TypeElement;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 
 /**
  * Annotation processor that generates {@link
  * io.iridium4j.serialization.SerializationTarget} implementations for
- * {@link Serializable} types and delegates format handling to discovered
- * {@link SerializationContributor}s.
+ * {@link Serializable} types (directly or via composed meta-annotations) and
+ * delegates format handling to discovered {@link SerializationContributor}s.
  */
 @ServiceProvider
 public final class SerializationProcessor extends Processor {
@@ -31,13 +34,14 @@ public final class SerializationProcessor extends Processor {
   private List<SerializationContributor> contributors;
 
   /**
-   * Returns the {@link Serializable} annotation name.
+   * Returns the wildcard pattern so composed {@link Serializable} stereotypes
+   * are discovered across annotation hierarchies.
    *
-   * @return the supported annotation types
+   * @return {@code Set.of("*")}
    */
   @Override
   public Set<String> getSupportedAnnotationTypes() {
-    return Set.of(Serializable.class.getCanonicalName());
+    return Set.of("*");
   }
 
   /**
@@ -54,6 +58,7 @@ public final class SerializationProcessor extends Processor {
         types.add(type);
       }
     }
+    types.addAll(Elements.typesWithAnnotation(processing, Serializable.class, ElementKind.CLASS, ElementKind.RECORD));
 
     if (types.isEmpty()) {
       return;
@@ -61,12 +66,11 @@ public final class SerializationProcessor extends Processor {
 
     final SerializationWriter writer = new SerializationWriter(processing.messager());
     for (final TypeElement type : types) {
-      final Serializable annotation = type.getAnnotation(Serializable.class);
-      if (annotation == null) {
+      final Set<Serializable.Format> formats = this.resolveFormats(processing, type);
+      if (formats == null) {
         continue;
       }
 
-      final Set<Serializable.Format> formats = new LinkedHashSet<>(List.of(annotation.value()));
       if (formats.isEmpty()) {
         Diagnostics.error(processing.messager(), type, "@Serializable must select at least one format");
         continue;
@@ -82,7 +86,7 @@ public final class SerializationProcessor extends Processor {
           type,
           "serialization." + format.name().toLowerCase(Locale.ROOT)
         );
-        if (!writer.write(processing.filer(), formatPkg, type, format)) {
+        if (!writer.write(processing, formatPkg, type, format)) {
           continue;
         }
 
@@ -110,6 +114,18 @@ public final class SerializationProcessor extends Processor {
         }
       }
     }
+  }
+
+  private Set<Serializable.Format> resolveFormats(final Processing processing, final TypeElement type) {
+    final Optional<MergedAnnotation> merged = MergedAnnotations.from(processing, type).get(Serializable.class);
+    if (merged.isPresent()) {
+      return new LinkedHashSet<>(merged.get().enumConstants("value", Serializable.Format.class));
+    }
+    final Serializable direct = type.getAnnotation(Serializable.class);
+    if (direct == null) {
+      return null;
+    }
+    return new LinkedHashSet<>(List.of(direct.value()));
   }
 
   /**

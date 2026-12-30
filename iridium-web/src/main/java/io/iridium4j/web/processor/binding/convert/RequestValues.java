@@ -1,13 +1,13 @@
 package io.iridium4j.web.processor.binding.convert;
 
 import io.iridium4j.forgery.expr.Expr;
-import io.iridium4j.core.annotation.Internal;
+import io.iridium4j.core.annotation.Spi;
 
 /**
  * Emits expressions that read one or many request values and build error
  * responses.
  */
-@Internal
+@Spi
 public interface RequestValues {
 
   /**

@@ -5,6 +5,7 @@ import io.iridium4j.forgery.stmt.Stmt;
 import io.iridium4j.codegen.code.Exprs;
 import io.iridium4j.codegen.code.Types;
 import io.iridium4j.codegen.model.Diagnostics;
+import io.iridium4j.codegen.model.MergedAnnotations;
 import io.iridium4j.codegen.model.TypeMirrors;
 import io.iridium4j.core.annotation.Internal;
 import io.iridium4j.validation.annotation.Future;
@@ -45,12 +46,13 @@ public final class TemporalChecks implements ConstraintCheck {
   @Override
   public List<Stmt> emit(final ValidatedField field, final Map<String, String> patterns) {
     final List<Stmt> statements = new ArrayList<>();
-    if (field.element().getAnnotation(Past.class) != null) {
-      statements.add(check(field, true));
+    final MergedAnnotations merged = MergedAnnotations.from(this.elements, field.element());
+    if (merged.isPresent(Past.class) || field.element().getAnnotation(Past.class) != null) {
+      statements.add(this.check(field, true));
     }
 
-    if (field.element().getAnnotation(Future.class) != null) {
-      statements.add(check(field, false));
+    if (merged.isPresent(Future.class) || field.element().getAnnotation(Future.class) != null) {
+      statements.add(this.check(field, false));
     }
 
     return statements;

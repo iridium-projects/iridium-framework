@@ -1,19 +1,24 @@
 package io.iridium4j.event.processor;
 
-import io.iridium4j.forgery.expr.Expr;
-import io.iridium4j.forgery.model.TypeRef;
+import io.iridium4j.codegen.Processing;
 import io.iridium4j.codegen.ServiceProvider;
 import io.iridium4j.codegen.bean.BeanContributor;
 import io.iridium4j.codegen.bean.BeanRegistration;
 import io.iridium4j.codegen.code.Exprs;
 import io.iridium4j.codegen.code.Types;
+import io.iridium4j.codegen.model.Elements;
+import io.iridium4j.codegen.model.MergedAnnotations;
 import io.iridium4j.core.annotation.Internal;
 import io.iridium4j.event.Event;
 import io.iridium4j.event.EventBus;
 import io.iridium4j.event.EventDefinition;
 import io.iridium4j.event.EventHandler;
 import io.iridium4j.event.Subscribe;
+import io.iridium4j.forgery.expr.Expr;
+import io.iridium4j.forgery.model.TypeRef;
 
+import javax.lang.model.element.Element;
+import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
@@ -23,16 +28,44 @@ import javax.lang.model.type.TypeMirror;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Generates event definitions and handler wiring for {@code @Subscribe}
- * methods during annotation processing.
+ * methods (directly or via composed meta-annotations) during annotation
+ * processing.
  */
 @Internal
 @ServiceProvider
 public final class EventContributor implements BeanContributor {
+
+  /**
+   * Discovers all {@link Subscribe} methods in the current round, including
+   * methods carrying composed meta-annotations.
+   *
+   * @param registration the bean registration context
+   * @return matching methods in encounter order
+   */
+  static Set<ExecutableElement> subscribeMethods(final BeanRegistration registration) {
+    final Set<ExecutableElement> methods = new LinkedHashSet<>(registration.methods(Subscribe.class));
+    for (final TypeElement type : Elements.allTypes(registration.processing.round(), ElementKind.CLASS, ElementKind.RECORD)) {
+      final List<? extends Element> enclosed = type.getEnclosedElements();
+      if (enclosed == null) {
+        continue;
+      }
+      for (final Element member : enclosed) {
+        if (member.getKind() == ElementKind.METHOD
+          && member instanceof final ExecutableElement method
+          && MergedAnnotations.from(registration.processing, method).isPresent(Subscribe.class)) {
+          methods.add(method);
+        }
+      }
+    }
+    return methods;
+  }
 
   /**
    * Generates and registers a definition for each subscribed event type.
@@ -43,7 +76,7 @@ public final class EventContributor implements BeanContributor {
   public void contribute(final BeanRegistration registration) {
     final Map<TypeMirror, List<ExecutableElement>> byType = new HashMap<>();
     final Map<TypeMirror, TypeMirror> keys = new IdentityHashMap<>();
-    for (final ExecutableElement method : registration.methods(Subscribe.class)) {
+    for (final ExecutableElement method : subscribeMethods(registration)) {
       final TypeMirror type = eventType(registration, method);
       if (type == null) {
         continue;
@@ -97,7 +130,7 @@ public final class EventContributor implements BeanContributor {
       return null;
     }
 
-    if (!annotated(type)) {
+    if (!annotated(registration.processing, type)) {
       registration.error(method, "@Subscribe methods must take an @Event type");
       return null;
     }
@@ -105,9 +138,12 @@ public final class EventContributor implements BeanContributor {
     return type;
   }
 
-  private static boolean annotated(final TypeMirror type) {
-    return type instanceof final DeclaredType declared
-        && declared.asElement().getAnnotation(Event.class) != null;
+  private static boolean annotated(final Processing processing, final TypeMirror type) {
+    if (!(type instanceof final DeclaredType declared) || declared.asElement() == null) {
+      return false;
+    }
+    return declared.asElement().getAnnotation(Event.class) != null
+      || MergedAnnotations.from(processing, declared.asElement()).isPresent(Event.class);
   }
 
   private static TypeMirror key(final BeanRegistration registration, final Map<TypeMirror, TypeMirror> keys, final TypeMirror type) {
@@ -126,13 +162,18 @@ public final class EventContributor implements BeanContributor {
     for (final ExecutableElement method : handlers) {
       final TypeElement owner = (TypeElement) method.getEnclosingElement();
       final String name = method.getParameters().getFirst().getSimpleName().toString();
-      final Subscribe subscribe = method.getAnnotation(Subscribe.class);
-      final int priority = subscribe == null ? 0 : subscribe.priority();
+      final int priority = MergedAnnotations.from(registration.processing, method)
+        .get(Subscribe.class)
+        .map(ann -> ann.integer("priority", 0))
+        .orElseGet(() -> {
+          final Subscribe subscribe = method.getAnnotation(Subscribe.class);
+          return subscribe == null ? 0 : subscribe.priority();
+        });
 
       final Expr lambda = Exprs.lambda(name, Exprs.invoke(
-          registration.get(owner),
-          method.getSimpleName().toString(),
-          List.of(Exprs.name(name).cast(eventType))));
+        registration.get(owner),
+        method.getSimpleName().toString(),
+        List.of(Exprs.name(name).cast(eventType))));
 
       if (priority == 0) {
         exprs.add(lambda);
