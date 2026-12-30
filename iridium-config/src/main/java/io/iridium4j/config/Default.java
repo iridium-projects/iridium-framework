@@ -9,7 +9,7 @@ import java.lang.annotation.Target;
  * Declares a fallback value for a configuration property or record component
  * when the key is not defined.
  */
-@Target({ ElementType.PARAMETER, ElementType.RECORD_COMPONENT })
+@Target({ElementType.PARAMETER, ElementType.RECORD_COMPONENT})
 @Retention(RetentionPolicy.RUNTIME)
 public @interface Default {
 
